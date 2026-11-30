@@ -1,13 +1,19 @@
-import { Redirect, useLocalSearchParams } from "expo-router";
+import { useRouter } from 'expo-router';
+import { PlatformStatusScreen } from '../components/PlatformStatusScreen';
+import { colors } from '../theme/tokens';
 
 export default function CatchAllPage() {
-  const params = useLocalSearchParams();
-  const searchParams = new URLSearchParams(params as Record<string, string>).toString();
-  
-  // Preserve all query parameters and redirect to login
-  if (searchParams) {
-    return <Redirect href={{ pathname: "/(auth)/login", params: params }} />;
-  }
-  
-  return <Redirect href="/(auth)/login" />;
+  const router = useRouter();
+
+  return (
+    <PlatformStatusScreen
+      code="404"
+      title="Page not found"
+      description="This link may be incorrect or out of date. Go home to continue."
+      actionLabel="Go home"
+      actionVariant="danger"
+      accentColor={colors.danger}
+      onAction={() => router.replace('/')}
+    />
+  );
 }
