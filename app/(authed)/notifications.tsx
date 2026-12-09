@@ -4,7 +4,6 @@ import {
   Text,
   ScrollView,
   TouchableOpacity,
-  ActivityIndicator,
   StyleSheet,
   SafeAreaView,
   StatusBar,
@@ -17,6 +16,7 @@ import { useRouter } from 'expo-router';
 import { useAuth } from '../../context/authContext';
 import { API_URL } from '../../config';
 import DesktopPageShell from '../../components/game/DesktopPageShell';
+import { AdaptiveLoadingState, SkeletonRow } from '../../components/SkeletonLoading';
 
 export default function NotificationsScreen() {
   const router = useRouter();
@@ -102,9 +102,15 @@ export default function NotificationsScreen() {
 
       {/* Main Body */}
       {loading ? (
-        <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color="#00DAF3" />
-        </View>
+        <AdaptiveLoadingState label={isEN ? 'Still loading notifications' : 'ማስታወቂያዎች እየጫኑ ነው'}>
+          <View style={styles.centerContainer}>
+            <View style={styles.loadingList}>
+              <SkeletonRow />
+              <SkeletonRow />
+              <SkeletonRow />
+            </View>
+          </View>
+        </AdaptiveLoadingState>
       ) : notifications.length === 0 ? (
         <ScrollView
           contentContainerStyle={styles.emptyScroll}
@@ -283,6 +289,10 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  loadingList: {
+    width: '100%',
+    paddingHorizontal: 16,
   },
   emptyScroll: {
     flexGrow: 1,

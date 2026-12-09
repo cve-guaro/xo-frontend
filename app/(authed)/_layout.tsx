@@ -13,6 +13,8 @@ import { useBackgroundMusic } from "../../context/BackgroundMusicProvider";
 import { API_URL } from "../../config";
 import { useToast } from "../../context/ToastContext";
 import { BREAKPOINTS } from "../../constants/breakpoints";
+import { RouteLoadingSkeleton } from "../../components/SkeletonLoading";
+import BannedAccountBanner, { isAccountBanned } from "../../components/BannedAccountBanner";
 
 // Lazy load heavy components on web to optimize bundle size, evaluations, and TBT
 const WebDepositModal = Platform.OS === 'web'
@@ -52,10 +54,11 @@ const IncomingSpinInviteModal = Platform.OS === 'web'
   : require("../../components/game/IncomingSpinInviteModal").default;
 
 
-    const SidebarItem = ({ icon, label, isActive, onPress, badge, collapsed, isDesktop }: { icon: any; label: string; isActive: boolean; onPress: () => void; badge?: string; collapsed?: boolean; isDesktop?: boolean }) => {
+    const SidebarItem = ({ icon, label, isActive, onPress, badge, collapsed, isDesktop, disabled }: { icon: any; label: string; isActive: boolean; onPress: () => void; badge?: string; collapsed?: boolean; isDesktop?: boolean; disabled?: boolean }) => {
   return (
     <WebPressable
-      onPress={onPress}
+      onPress={disabled ? undefined : onPress}
+      disabled={disabled}
       style={({ hovered }: { pressed: boolean; hovered: boolean }) => [
         {
           flexDirection: 'row',
@@ -65,9 +68,10 @@ const IncomingSpinInviteModal = Platform.OS === 'web'
           marginHorizontal: collapsed ? 0 : 8,
           borderRadius: 8,
           justifyContent: collapsed ? 'center' : 'flex-start',
+          opacity: disabled ? 0.4 : 1,
           backgroundColor: isActive
             ? 'rgba(0, 218, 243, 0.08)'
-            : hovered
+            : hovered && !disabled
               ? 'rgba(255, 255, 255, 0.03)'
               : 'transparent',
           borderLeftWidth: isActive ? 3 : 0,
@@ -197,6 +201,13 @@ function GlobalNotiGate() {
         info(payload?.title || "Notification", payload?.message || String(payload || ""));
       } else if (type === "balance_update") {
         refreshProfile?.();
+      } else if (type === "account_ban_updated") {
+        refreshProfile?.(true);
+        if (payload?.banned) {
+          warning("Account Restricted", "Your account access has been restricted by an administrator.");
+        } else {
+          success("Access Restored", "Your account restriction has been lifted.");
+        }
       }
     });
     return unsub;
@@ -208,7 +219,8 @@ function GlobalNotiGate() {
 function GlobalInvitesGate() {
   const { onMessage, send } = useSocketActions();
   const { isGameActive } = useSocketState();
-  const { token } = useAuth();
+  const { token, user } = useAuth();
+  const userBanned = isAccountBanned(user);
   const pathname = usePathname();
   const router = useRouter();
   const [rematchOffer, setRematchOffer] = useState<{ visible: boolean; fromName?: string; amount?: number; fromUserId?: string } | null>(null);
@@ -240,11 +252,13 @@ function GlobalInvitesGate() {
       } else if (msg.type === 'friend_invite_declined') {
         setIncomingInvite(null);
       } else if (msg.type === 'spin:invite_received') {
-        setIncomingSpinInvite(msg.payload);
+        if (!userBanned) {
+          setIncomingSpinInvite(msg.payload);
+        }
       }
     });
     return unsub;
-  }, [onMessage, isGameActive, pathname]);
+  }, [onMessage, isGameActive, pathname, userBanned]);
 
   const handleRematchAccept = useCallback(() => {
     if (!rematchOffer?.fromUserId || !token) return;
@@ -283,18 +297,44 @@ function GlobalInvitesGate() {
   }, [incomingInvite, token, send]);
 
   const handleSpinAccept = useCallback(() => {
-    if (!incomingSpinInvite) return;
-    const mode = incomingSpinInvite.mode || '5_PLAYER';
+    if (!incomingSpinInvite || userBanned) return;
+    const inv = incomingSpinInvite;
+    const mode = inv.mode || '5_PLAYER';
+    const stakeVal = Number(inv.entryAmount || (mode === '5_PLAYER' ? 100 : 50));
+    send('spin:invite_accept', {
+      inviteId: inv.inviteId,
+      roundId: inv.roundId,
+      targetUserId: inv.fromUserId,
+      senderId: inv.fromUserId,
+      fromUsername: user?.username || 'Player',
+      token,
+    });
     router.push({
-      pathname: '/home/spin',
-      params: { mode, autoJoin: '1' }
+      pathname: '/(authed)/home/spin',
+      params: {
+        mode,
+        stake: String(stakeVal),
+        ...(inv.roundId ? { roundId: String(inv.roundId) } : {}),
+        autoJoin: '1',
+        joinNonce: `inv_${Date.now()}`,
+      },
     } as any);
     setIncomingSpinInvite(null);
-  }, [incomingSpinInvite, router]);
+  }, [incomingSpinInvite, router, send, token, user?.username, userBanned]);
 
   const handleSpinDecline = useCallback(() => {
+    if (incomingSpinInvite) {
+      send('spin:invite_decline', {
+        inviteId: incomingSpinInvite.inviteId,
+        roundId: incomingSpinInvite.roundId,
+        targetUserId: incomingSpinInvite.fromUserId,
+        senderId: incomingSpinInvite.fromUserId,
+        fromUsername: user?.username || 'Player',
+        token,
+      });
+    }
     setIncomingSpinInvite(null);
-  }, []);
+  }, [incomingSpinInvite, send, token, user?.username]);
 
   // Auto-expire incoming friend invite after 45 seconds
   useEffect(() => {
@@ -608,6 +648,8 @@ export default function AuthedLayout() {
     router.push(path as any);
   }, [playTabSound, router]);
 
+  const isBanned = isAccountBanned(user);
+
   if (!user) return <Redirect href="/(auth)/login" />;
 
   // ✅ Mandatory Onboarding: If user has no username/display_name, force them to account page
@@ -621,9 +663,12 @@ export default function AuthedLayout() {
       <GlobalNotiGate />
       <NotificationsPopover visible={notificationsVisible} onClose={() => setNotificationsVisible(false)} onUnreadCountChange={setUnreadCount} />
       <WelcomeBonusModal visible={welcomeBonusVisible} onClose={handleCloseWelcomeBonus} />
-      <View style={{ flex: 1, backgroundColor: '#0a0a14', padding: showResponsiveLayout && !isAdminRoute && !isGameplayRoute && !isHistoryRoute && !isLeaderboardRoute && !isAccountRoute && !isSpinRoute && !isTransactionsRoute && !isGameRoute ? 12 : 0 }}>
+      <View style={{ flex: 1, backgroundColor: '#060613', padding: showResponsiveLayout && !isAdminRoute && !isGameplayRoute && !isHistoryRoute && !isLeaderboardRoute && !isAccountRoute && !isSpinRoute && !isTransactionsRoute && !isGameRoute ? 12 : 0 }}>
+        {!isAdminRoute && isBanned && <BannedAccountBanner />}
         {isAdminRoute || isGameplayRoute || isHistoryRoute || isLeaderboardRoute || isAccountRoute || isSpinRoute || isTransactionsRoute || isGameRoute ? (
-          <Slot />
+          <React.Suspense fallback={<RouteLoadingSkeleton />}>
+            <Slot />
+          </React.Suspense>
         ) : showResponsiveLayout ? (
           <View style={{ flex: 1, gap: 16 }}>
             {/* Top Header Panel Card */}
@@ -633,7 +678,7 @@ export default function AuthedLayout() {
               justifyContent: 'space-between',
               alignItems: 'center',
               paddingHorizontal: 16,
-              backgroundColor: '#111115',
+              backgroundColor: '#060613',
               borderRadius: 12,
               borderWidth: 1,
               borderColor: 'rgba(255, 255, 255, 0.05)',
@@ -749,8 +794,8 @@ export default function AuthedLayout() {
                     <View style={{ height: 12 }} />
                     {isDesktop && <Text style={{ paddingHorizontal: 20, color: 'rgba(255,255,255,0.3)', fontSize: 9, fontWeight: '800', letterSpacing: 1, marginBottom: 6 }}>WALLET</Text>}
 
-                    <SidebarItem isDesktop={isDesktop} collapsed={!isDesktop} icon="wallet-outline" label={isEN ? "Deposit" : "ገንዘብ አስገባ"} isActive={depositVisible} onPress={() => setDepositVisible(true)} />
-                    <SidebarItem isDesktop={isDesktop} collapsed={!isDesktop} icon="cash-outline" label={isEN ? "Withdraw" : "ገንዘብ አውጣ"} isActive={withdrawVisible} onPress={() => setWithdrawVisible(true)} />
+                    <SidebarItem isDesktop={isDesktop} collapsed={!isDesktop} icon="wallet-outline" label={isEN ? "Deposit" : "ገንዘብ አስገባ"} isActive={depositVisible} disabled={isBanned} onPress={() => { if (!isBanned) setDepositVisible(true); }} />
+                    <SidebarItem isDesktop={isDesktop} collapsed={!isDesktop} icon="cash-outline" label={isEN ? "Withdraw" : "ገንዘብ አውጣ"} isActive={withdrawVisible} disabled={isBanned} onPress={() => { if (!isBanned) setWithdrawVisible(true); }} />
 
                     {(user?.role === 'admin' || user?.role === 'superadmin' || user?.role === 'maintenance') && (
                       <>
@@ -764,7 +809,9 @@ export default function AuthedLayout() {
 
               {/* Slot content */}
               <View style={{ flex: 1, backgroundColor: '#111115', borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.05)', overflow: 'hidden' }}>
-                <Slot />
+                <React.Suspense fallback={<RouteLoadingSkeleton />}>
+                  <Slot />
+                </React.Suspense>
               </View>
             </View>
           </View>
@@ -794,8 +841,8 @@ export default function AuthedLayout() {
                   <View style={{ height: 12 }} />
                   {isDesktop && <Text style={{ paddingHorizontal: 20, color: 'rgba(255,255,255,0.3)', fontSize: 9, fontWeight: '800', letterSpacing: 1, marginBottom: 6 }}>WALLET</Text>}
 
-                  <SidebarItem isDesktop={isDesktop} collapsed={!isDesktop} icon="wallet-outline" label={isEN ? "Deposit" : "ገንዘብ አስገባ"} isActive={depositVisible} onPress={() => setDepositVisible(true)} />
-                  <SidebarItem isDesktop={isDesktop} collapsed={!isDesktop} icon="cash-outline" label={isEN ? "Withdraw" : "ገንዘብ አውጣ"} isActive={withdrawVisible} onPress={() => setWithdrawVisible(true)} />
+                  <SidebarItem isDesktop={isDesktop} collapsed={!isDesktop} icon="wallet-outline" label={isEN ? "Deposit" : "ገንዘብ አስገባ"} isActive={depositVisible} disabled={isBanned} onPress={() => { if (!isBanned) setDepositVisible(true); }} />
+                  <SidebarItem isDesktop={isDesktop} collapsed={!isDesktop} icon="cash-outline" label={isEN ? "Withdraw" : "ገንዘብ አውጣ"} isActive={withdrawVisible} disabled={isBanned} onPress={() => { if (!isBanned) setWithdrawVisible(true); }} />
 
                   {(user?.role === 'admin' || user?.role === 'superadmin' || user?.role === 'maintenance') && (
                     <>
@@ -807,8 +854,10 @@ export default function AuthedLayout() {
               </View>
             )}
 
-            <View style={{ flex: 1, backgroundColor: '#0c0c1f', overflow: 'hidden', paddingTop: (isDesktop || isTablet) && !isAdminRoute ? 72 : 0 }}>
-              <Slot />
+            <View style={{ flex: 1, backgroundColor: '#060613', overflow: 'hidden', paddingTop: (isDesktop || isTablet) && !isAdminRoute ? 72 : 0 }}>
+              <React.Suspense fallback={<RouteLoadingSkeleton />}>
+                <Slot />
+              </React.Suspense>
             </View>
           </View>
         )}

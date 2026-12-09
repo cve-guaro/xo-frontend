@@ -16,7 +16,11 @@ import {
 
 let PrimeChart: any = null;
 if (Platform.OS === 'web') {
-  PrimeChart = React.lazy(() => import('primereact/chart').then(m => ({ default: m.Chart })));
+  try {
+    PrimeChart = require('primereact/chart')?.Chart || null;
+  } catch (e) {
+    console.warn('[AdminFinancial] Failed to load primereact/chart:', e);
+  }
 }
 
 const fmt = (n: number) => Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 });

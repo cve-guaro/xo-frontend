@@ -479,7 +479,7 @@ export default function GamesHistory() {
     return (
       <View style={s.rootContainer}>
         {/* Dark background */}
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: "#0a0e1a" }]} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: "#060613" }]} />
 
         {/* Modals */}
         <WebDepositModal visible={depositVisible} onClose={() => setDepositVisible(false)} user={user} token={token || undefined} onSuccess={refreshProfile} />
@@ -1142,7 +1142,7 @@ export default function GamesHistory() {
 }
 
 const s = StyleSheet.create({
-  rootContainer: { flex: 1, backgroundColor: "#0a0e1a" },
+  rootContainer: { flex: 1, backgroundColor: "#060613" },
 
   // Header Style (Same as gameplay header)
   header: {

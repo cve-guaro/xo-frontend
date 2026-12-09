@@ -90,6 +90,27 @@ const LOGO_CSS = `
   46%, 74%  { opacity: 1; transform: translate(0, 0); }
   85%, 100% { opacity: 0; transform: translate(2px, 28px); }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .xoet-x1-stroke,
+  .xoet-x2-stroke,
+  .xoet-o-stroke {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .xoet-x-group,
+  .xoet-o-group,
+  .xoet-et-group {
+    animation: none;
+    filter: none;
+  }
+  .xoet-et-e,
+  .xoet-et-t {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}
 `;
 
 const LOGO_HTML = `<style>${LOGO_CSS}</style>

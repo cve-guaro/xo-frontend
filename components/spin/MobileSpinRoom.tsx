@@ -100,9 +100,9 @@ export const MobileSpinRoom: React.FC<MobileSpinRoomProps> = ({
   const myStake = is5Player
     ? (myPlayer ? 100 : (round ? 0 : 100))
     : (myPlayer ? Number(myPlayer.stake || 0) : (round ? 0 : betAmount));
-  const totalPotStake = activePlayers.reduce((s: number, p: any) => s + (Number(p.stake) || 0), 0) || 80;
+  const totalPotStake = activePlayers.reduce((s: number, p: any) => s + (Number(p.stake) || 0), 0);
   const myWinPercent = is5Player
-    ? (activePlayers.length > 0 ? Math.round(100 / activePlayers.length) : 20)
+    ? (activePlayers.length > 0 && myPlayer ? Math.round(100 / activePlayers.length) : 0)
     : (totalPotStake > 0 && myStake > 0 ? Math.round((myStake / totalPotStake) * 100) : 0);
 
   return (

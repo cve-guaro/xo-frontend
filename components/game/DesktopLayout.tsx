@@ -12,6 +12,7 @@ import {
   Text,
   ScrollView,
   TouchableOpacity,
+  Pressable,
   StyleSheet,
   Platform,
   Image,
@@ -43,6 +44,7 @@ import DesktopSidebar, { LeaderboardItem } from "./DesktopSidebar";
 import SpinBetSelectModal from "./SpinBetSelectModal";
 import RpsBetSelectModal from "./RpsBetSelectModal";
 import PromotionalBannersRow from "../home/PromotionalBannersRow";
+import { isAccountBanned } from "../BannedAccountBanner";
 import LatestWinningsCard from "./LatestWinningsCard";
 import { useSidebarCollapse } from "../../hooks/useSidebarCollapse";
 import type { RoomConfig, SheetStep } from "./gameplayConstants";
@@ -130,6 +132,254 @@ type DesktopLayoutProps = {
   setNotificationsVisible?: (v: boolean) => void;
 };
 
+type ShowcaseCardProps = {
+  index: number;
+  revealed: boolean;
+  badgeLabel: string;
+  badgeDotColor?: string;
+  title: string;
+  subtitle: string;
+  bgImage: any;
+  fgImage: any;
+  accentColor: string;
+  buttonColors: [string, string];
+  buttonTextColor?: string;
+  buttonIcon: React.ComponentProps<typeof Ionicons>['name'];
+  buttonLabel: string;
+  isOutlineCta?: boolean;
+  highlighted?: boolean;
+  accountBanned: boolean;
+  secondaryLabel?: string;
+  footerLabel?: string;
+  onPlay: () => void;
+  onSecondary?: () => void;
+};
+
+function DesktopGameShowcaseCard({
+  index,
+  revealed,
+  badgeLabel,
+  badgeDotColor = '#EF4444',
+  title,
+  subtitle,
+  bgImage,
+  fgImage,
+  accentColor,
+  buttonColors,
+  buttonTextColor = '#FFFFFF',
+  buttonIcon,
+  buttonLabel,
+  isOutlineCta = false,
+  highlighted,
+  accountBanned,
+  secondaryLabel,
+  footerLabel,
+  onPlay,
+  onSecondary,
+}: ShowcaseCardProps) {
+  const revealAnim = useRef(new Animated.Value(revealed ? 1 : 0)).current;
+  const hoverAnim = useRef(new Animated.Value(0)).current;
+  const [hovered, setHovered] = useState(false);
+
+  useEffect(() => {
+    if (!revealed) return;
+    Animated.timing(revealAnim, {
+      toValue: 1,
+      duration: 240,
+      delay: index * 65,
+      useNativeDriver: false,
+    }).start();
+  }, [revealed, index, revealAnim]);
+
+  const handleHoverIn = () => {
+    setHovered(true);
+    Animated.timing(hoverAnim, {
+      toValue: 1,
+      duration: 160,
+      useNativeDriver: false,
+    }).start();
+  };
+
+  const handleHoverOut = () => {
+    setHovered(false);
+    Animated.timing(hoverAnim, {
+      toValue: 0,
+      duration: 180,
+      useNativeDriver: false,
+    }).start();
+  };
+
+  const revealTranslateY = revealAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [16, 0],
+  });
+
+  const hoverTranslateY = hoverAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, -5],
+  });
+
+  const hoverScale = hoverAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 1.018],
+  });
+
+  const artScale = hoverAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 1.05],
+  });
+
+  return (
+    <Animated.View
+      style={[
+        s.showcaseColWrap,
+        {
+          opacity: revealAnim,
+          transform: [
+            { translateY: Animated.add(revealTranslateY, hoverTranslateY) },
+            { scale: hoverScale },
+          ],
+        },
+      ]}
+    >
+      <Pressable
+        onPress={() => {
+          if (!accountBanned) onPlay();
+        }}
+        onHoverIn={handleHoverIn}
+        onHoverOut={handleHoverOut}
+        disabled={accountBanned}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: accountBanned }}
+        style={[
+          s.showcaseCardPressable,
+          { borderColor: hovered || highlighted ? accentColor : `${accentColor}55` },
+          highlighted && { borderWidth: 2 },
+          accountBanned && { opacity: 0.72 },
+        ]}
+      >
+        {/* Full-bleed radial artwork plate */}
+        <Image source={bgImage} style={s.cardBackgroundImg} resizeMode="cover" />
+        <LinearGradient
+          colors={['rgba(6, 9, 20, 0.22)', 'rgba(6, 9, 20, 0.34)', 'rgba(6, 9, 20, 0.90)']}
+          locations={[0, 0.48, 1]}
+          style={StyleSheet.absoluteFillObject}
+        />
+
+        {/* Top Row: Dark live badge pill on left + optional secondary pill on right */}
+        <View style={s.showcaseTopBar}>
+          <View style={s.showcaseLivePill}>
+            <View style={[s.showcaseLiveDot, { backgroundColor: badgeDotColor }]} />
+            <Text style={s.showcaseLiveText}>{badgeLabel}</Text>
+          </View>
+
+          {secondaryLabel && onSecondary && (
+            <TouchableOpacity
+              onPress={(e: any) => {
+                e?.stopPropagation?.();
+                if (!accountBanned) onSecondary();
+              }}
+              disabled={accountBanned}
+              activeOpacity={0.85}
+              style={[s.showcaseSecondaryPill, accountBanned && { opacity: 0.45 }]}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: accountBanned }}
+            >
+              <Ionicons name="people" size={12} color="#E2E8F0" />
+              <Text style={s.showcaseSecondaryText}>{secondaryLabel}</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+
+        {/* Centered floating foreground artwork */}
+        <Animated.View style={[s.showcaseArtCenter, { transform: [{ scale: artScale }] }]}>
+          <Image source={fgImage} style={s.showcaseArtImg} resizeMode="contain" />
+        </Animated.View>
+
+        {/* Bottom Info + Full-Width Primary CTA Button */}
+        <View style={s.showcaseFooterInner}>
+          <Text style={s.showcaseTitle} numberOfLines={1}>
+            {title}
+          </Text>
+          <Text style={s.showcaseSubtitle} numberOfLines={1}>
+            {subtitle}
+          </Text>
+
+          <TouchableOpacity
+            onPress={(e: any) => {
+              e?.stopPropagation?.();
+              if (!accountBanned) onPlay();
+            }}
+            disabled={accountBanned}
+            activeOpacity={0.86}
+            style={[
+              s.showcaseCtaBtn,
+              isOutlineCta && {
+                backgroundColor: `${accentColor}1E`,
+                borderWidth: 1,
+                borderColor: `${accentColor}70`,
+              },
+              accountBanned && { opacity: 0.45 },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={`${buttonLabel} ${title}`}
+            accessibilityState={{ disabled: accountBanned }}
+          >
+            {isOutlineCta ? (
+              <View style={s.showcaseCtaInner}>
+                <Ionicons
+                  name={accountBanned ? 'lock-closed' : buttonIcon}
+                  size={15}
+                  color={buttonTextColor}
+                />
+                <Text style={[s.showcaseCtaText, { color: buttonTextColor }]}>{buttonLabel}</Text>
+              </View>
+            ) : (
+              <LinearGradient
+                colors={accountBanned ? ['#334155', '#1E293B'] : buttonColors}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={s.showcaseCtaGrad}
+              >
+                <Ionicons
+                  name={accountBanned ? 'lock-closed' : buttonIcon}
+                  size={15}
+                  color={buttonTextColor}
+                />
+                <Text style={[s.showcaseCtaText, { color: buttonTextColor }]}>{buttonLabel}</Text>
+              </LinearGradient>
+            )}
+          </TouchableOpacity>
+        </View>
+      </Pressable>
+
+      {/* Optional Footer Action Pill Below Card (e.g. Play with Friends) */}
+      {footerLabel && onSecondary && (
+        <TouchableOpacity
+          onPress={() => {
+            if (!accountBanned) onSecondary();
+          }}
+          disabled={accountBanned}
+          activeOpacity={0.85}
+          style={[
+            s.showcaseExternalFooterBtn,
+            {
+              borderColor: `${accentColor}44`,
+              backgroundColor: `${accentColor}12`,
+            },
+            accountBanned && { opacity: 0.45 },
+          ]}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: accountBanned }}
+        >
+          <Ionicons name="people-outline" size={14} color={accentColor} />
+          <Text style={[s.showcaseExternalFooterText, { color: '#E2E8F0' }]}>{footerLabel}</Text>
+        </TouchableOpacity>
+      )}
+    </Animated.View>
+  );
+}
+
 export default function DesktopLayout(props: DesktopLayoutProps) {
   const {
     user,
@@ -174,7 +424,8 @@ export default function DesktopLayout(props: DesktopLayoutProps) {
     setNotificationsVisible = () => {},
   } = props;
 
-  const { width: winW } = useWindowDimensions();
+  const { width: winW, height: winH } = useWindowDimensions();
+  const accountBanned = Boolean(props.isBanned || isAccountBanned(user));
   const { isCollapsed: sidebarCollapsed, toggleCollapsed: toggleSidebarCollapse } = useSidebarCollapse();
   const isRail = (winW >= 768 && winW < 1024) || sidebarCollapsed;
   const sidebarWidth = isRail ? 72 : 260;
@@ -186,10 +437,33 @@ export default function DesktopLayout(props: DesktopLayoutProps) {
   const [rpsBetModalVisible, setRpsBetModalVisible] = useState(false);
   const [friendGameType, setFriendGameType] = useState<"xo" | "rps">("xo");
   const [highlightedGame, setHighlightedGame] = useState<DesktopTabType | null>(null);
+  const [gamesRevealed, setGamesRevealed] = useState(false);
   const mainScrollRef = useRef<ScrollView>(null);
   const contentContainerYRef = useRef(0);
   const gamesSectionYRef = useRef(0);
   const highlightTimerRef = useRef<any>(null);
+
+  const checkGamesScrollReveal = useCallback(
+    (scrollY: number) => {
+      if (gamesRevealed) return;
+      const gamesAbsY = contentContainerYRef.current + gamesSectionYRef.current;
+      if (gamesSectionYRef.current > 0 && scrollY + winH >= gamesAbsY + 40) {
+        setGamesRevealed(true);
+      }
+    },
+    [gamesRevealed, winH]
+  );
+
+  useEffect(() => {
+    if (gamesRevealed) return;
+    const t = setTimeout(() => {
+      const gamesAbsY = contentContainerYRef.current + gamesSectionYRef.current;
+      if (gamesAbsY === 0 || gamesAbsY < winH * 1.15) {
+        setGamesRevealed(true);
+      }
+    }, 260);
+    return () => clearTimeout(t);
+  }, [gamesRevealed, winH]);
 
   const scrollToGameSection = useCallback((gameId: DesktopTabType) => {
     setFilterCategory("all");
@@ -271,6 +545,7 @@ export default function DesktopLayout(props: DesktopLayoutProps) {
 
   // Handler for opening Friend Match modal for either XO or RPS
   const handleOpenFriendMatch = (game: "xo" | "rps") => {
+    if (accountBanned) return;
     try {
       playTickSound();
     } catch {}
@@ -572,6 +847,10 @@ export default function DesktopLayout(props: DesktopLayoutProps) {
             style={s.mainScrollView}
             contentContainerStyle={s.scrollContent}
             showsVerticalScrollIndicator={false}
+            scrollEventThrottle={32}
+            onScroll={(e) => {
+              checkGamesScrollReveal(e.nativeEvent.contentOffset.y);
+            }}
           >
           {/* ──────────────── SECTION A: FEATURED GAME CAROUSEL (3 CARDS ONLY) ──────────────── */}
           <View style={[s.carouselWrapper, { height: carouselHeight }]}>
@@ -662,11 +941,20 @@ export default function DesktopLayout(props: DesktopLayoutProps) {
                 "xo battle tic tac toe classic".includes(normalizedSearch) ||
                 normalizedSearch.includes("xo"));
 
-            const showSpin =
+            const showRealSpin =
               (filterCategory === "all" || filterCategory === "luck") &&
               (!normalizedSearch ||
-                "spin & win spin win lucky wheel multiplier".includes(normalizedSearch) ||
-                normalizedSearch.includes("spin"));
+                "spin & win real spin lucky wheel multiplier".includes(normalizedSearch) ||
+                normalizedSearch.includes("spin") ||
+                normalizedSearch.includes("real"));
+
+            const showFiveSpin =
+              (filterCategory === "all" || filterCategory === "luck") &&
+              (!normalizedSearch ||
+                "spin & win 5 people spin five people lucky wheel".includes(normalizedSearch) ||
+                normalizedSearch.includes("spin") ||
+                normalizedSearch.includes("5") ||
+                normalizedSearch.includes("people"));
 
             const showRps =
               (filterCategory === "all" || filterCategory === "1v1") &&
@@ -677,20 +965,23 @@ export default function DesktopLayout(props: DesktopLayoutProps) {
                 normalizedSearch.includes("paper") ||
                 normalizedSearch.includes("scissor"));
 
-            const visibleCount = (showXo ? 1 : 0) + (showSpin ? 1 : 0) + (showRps ? 1 : 0);
+            const visibleCount =
+              (showXo ? 1 : 0) + (showRealSpin ? 1 : 0) + (showFiveSpin ? 1 : 0) + (showRps ? 1 : 0);
 
             return (
               <View
                 style={s.gamesSection}
-                onLayout={(e) => { gamesSectionYRef.current = e.nativeEvent.layout.y; }}
+                onLayout={(e) => {
+                  gamesSectionYRef.current = e.nativeEvent.layout.y;
+                  if (!gamesRevealed && contentContainerYRef.current + e.nativeEvent.layout.y < winH * 1.15) {
+                    setGamesRevealed(true);
+                  }
+                }}
               >
                 {/* ──── GAMES HEADER ROW: Title + Search Bar + Category Filters (All, Luck, 1v1) ──── */}
                 <View style={s.gamesHeaderRow}>
                   <View style={s.gamesTitleWrap}>
                     <Text style={s.gamesHeading}>Games</Text>
-                    <View style={s.gamesCountBadge}>
-                      <Text style={s.gamesCountText}>{visibleCount}</Text>
-                    </View>
                   </View>
 
                   <View style={s.gamesControlsRow}>
@@ -755,141 +1046,127 @@ export default function DesktopLayout(props: DesktopLayoutProps) {
                   </View>
                 </View>
 
-                {/* ──── GAMES CARDS GRID ──── */}
+                {/* ──── GAMES CARDS GRID (4-CARD BALANCED LAYOUT) ──── */}
                 {visibleCount > 0 ? (
                   <View style={s.gamesGridRow}>
-                    {/* 1. XO BATTLE CARD */}
                     {showXo && (
-                      <View style={[s.gameCard, highlightedGame === "XO_GAME" && { borderColor: "#00DAF3", borderWidth: 2 }]}>
-                        {/* Background Plate */}
-                        <Image source={xoBg} style={s.cardBackgroundImg} resizeMode="cover" />
-                        <View style={[StyleSheet.absoluteFillObject, { backgroundColor: "rgba(5, 8, 15, 0.28)" }]} />
-
-                        {/* Sized Foreground Art Illustration */}
-                        <View style={s.gameCardArtWrap}>
-                          <Image source={xoFg} style={s.gameCardArtImg} resizeMode="contain" />
-                        </View>
-
-                        {/* Title and Action Buttons */}
-                        <View style={s.gameCardInfoWrap}>
-                          <Text style={s.gameCardTitle}>XO BATTLE</Text>
-
-                          <View style={s.gameButtonsRow}>
-                            <TouchableOpacity
-                              onPress={() => {
-                                try {
-                                  playTickSound();
-                                } catch {}
-                                haptics.tap();
-                                openRoomSheet("STAKES");
-                              }}
-                              style={s.btnCyan}
-                              activeOpacity={0.85}
-                            >
-                              <Text style={s.btnCyanText}>PLAY NOW</Text>
-                            </TouchableOpacity>
-
-                            <TouchableOpacity
-                              onPress={() => handleOpenFriendMatch("xo")}
-                              style={s.btnOutline}
-                              activeOpacity={0.85}
-                            >
-                              <Text style={s.btnOutlineText}>PLAY WITH FRIENDS</Text>
-                            </TouchableOpacity>
-                          </View>
-                        </View>
-                      </View>
+                      <DesktopGameShowcaseCard
+                        index={0}
+                        revealed={gamesRevealed}
+                        badgeLabel="LIVE • 1V1"
+                        badgeDotColor="#00DAF3"
+                        title="XO BATTLE"
+                        subtitle="25 – 250 ETB • Instant Match"
+                        bgImage={xoBg}
+                        fgImage={xoFg}
+                        accentColor="#00DAF3"
+                        buttonColors={["#00C6F9", "#0284C7"]}
+                        buttonTextColor="#FFFFFF"
+                        buttonIcon="play"
+                        buttonLabel="Play Now"
+                        highlighted={highlightedGame === "XO_GAME"}
+                        accountBanned={accountBanned}
+                        secondaryLabel="With Friends"
+                        footerLabel="Play with Friends"
+                        onPlay={() => {
+                          if (accountBanned) return;
+                          try { playTickSound(); } catch {}
+                          haptics.tap();
+                          openRoomSheet("STAKES");
+                        }}
+                        onSecondary={() => {
+                          if (accountBanned) return;
+                          handleOpenFriendMatch("xo");
+                        }}
+                      />
                     )}
 
-                    {/* 2. SPIN & WIN CARD */}
-                    {showSpin && (
-                      <View style={[s.gameCard, highlightedGame === "SPIN" && { borderColor: "#FF3B57", borderWidth: 2 }]}>
-                        <Image source={spinBg} style={s.cardBackgroundImg} resizeMode="cover" />
-                        <View style={[StyleSheet.absoluteFillObject, { backgroundColor: "rgba(5, 8, 15, 0.28)" }]} />
-
-                        <View style={s.gameCardArtWrap}>
-                          <Image source={spinFg} style={s.gameCardArtImg} resizeMode="contain" />
-                        </View>
-
-                        <View style={s.gameCardInfoWrap}>
-                          <Text style={s.gameCardTitle}>
-                            SPIN <Text style={{ color: "#FF3B57" }}>&</Text> WIN
-                          </Text>
-
-                          <View style={s.gameButtonsRow}>
-                            <TouchableOpacity
-                              onPress={() => {
-                                try {
-                                  playTickSound();
-                                } catch {}
-                                haptics.tap();
-                                setSpinBetModalVisible(true);
-                              }}
-                              style={s.btnRed}
-                              activeOpacity={0.85}
-                            >
-                              <Text style={s.btnRedText}>REAL SPIN</Text>
-                            </TouchableOpacity>
-
-                            <TouchableOpacity
-                              onPress={() => {
-                                try {
-                                  playTickSound();
-                                } catch {}
-                                haptics.tap();
-                                router.push({
-                                  pathname: "/(authed)/home/spin",
-                                  params: { mode: "5_PLAYER" },
-                                } as any);
-                              }}
-                              style={s.btnOutline}
-                              activeOpacity={0.85}
-                            >
-                              <Text style={s.btnOutlineText}>5 PEOPLE</Text>
-                            </TouchableOpacity>
-                          </View>
-                        </View>
-                      </View>
+                    {showRealSpin && (
+                      <DesktopGameShowcaseCard
+                        index={1}
+                        revealed={gamesRevealed}
+                        badgeLabel="LIVE • WHEEL"
+                        badgeDotColor="#FF3B57"
+                        title="SPIN & WIN"
+                        subtitle="Real Spin • 20 – 1,000 ETB"
+                        bgImage={spinBg}
+                        fgImage={spinFg}
+                        accentColor="#FF3B57"
+                        buttonColors={["#FF4B6E", "#E11D48"]}
+                        buttonTextColor="#FFFFFF"
+                        buttonIcon="refresh"
+                        buttonLabel="Real Spin"
+                        highlighted={highlightedGame === "SPIN"}
+                        accountBanned={accountBanned}
+                        onPlay={() => {
+                          if (accountBanned) return;
+                          try { playTickSound(); } catch {}
+                          haptics.tap();
+                          setSpinBetModalVisible(true);
+                        }}
+                      />
                     )}
 
-                    {/* 3. RPS BATTLE CARD */}
+                    {showFiveSpin && (
+                      <DesktopGameShowcaseCard
+                        index={2}
+                        revealed={gamesRevealed}
+                        badgeLabel="LIVE • 5 PEOPLE"
+                        badgeDotColor="#FB7185"
+                        title="SPIN & WIN"
+                        subtitle="5 People Spin • 20 – 1,000 ETB"
+                        bgImage={spinBg}
+                        fgImage={spinFg}
+                        accentColor="#E11D48"
+                        buttonColors={["#E11D48", "#9F1239"]}
+                        buttonTextColor="#FFFFFF"
+                        buttonIcon="people"
+                        buttonLabel="5 People Spin"
+                        isOutlineCta={true}
+                        highlighted={highlightedGame === "SPIN"}
+                        accountBanned={accountBanned}
+                        onPlay={() => {
+                          if (accountBanned) return;
+                          try { playTickSound(); } catch {}
+                          haptics.tap();
+                          router.push({
+                            pathname: "/(authed)/home/spin",
+                            params: { mode: "5_PLAYER" },
+                          } as any);
+                        }}
+                      />
+                    )}
+
                     {showRps && (
-                      <View style={[s.gameCard, highlightedGame === "RPS" && { borderColor: "#F59E0B", borderWidth: 2 }]}>
-                        <Image source={rpsBg} style={s.cardBackgroundImg} resizeMode="cover" />
-                        <View style={[StyleSheet.absoluteFillObject, { backgroundColor: "rgba(5, 8, 15, 0.28)" }]} />
-
-                        <View style={s.gameCardArtWrap}>
-                          <Image source={rpsFg} style={s.gameCardArtImg} resizeMode="contain" />
-                        </View>
-
-                        <View style={s.gameCardInfoWrap}>
-                          <Text style={s.gameCardTitle}>RPS BATTLE</Text>
-
-                          <View style={s.gameButtonsRow}>
-                            <TouchableOpacity
-                              onPress={() => {
-                                try {
-                                  playTickSound();
-                                } catch {}
-                                haptics.tap();
-                                setRpsBetModalVisible(true);
-                              }}
-                              style={s.btnYellow}
-                              activeOpacity={0.85}
-                            >
-                              <Text style={s.btnYellowText}>PLAY NOW</Text>
-                            </TouchableOpacity>
-
-                            <TouchableOpacity
-                              onPress={() => handleOpenFriendMatch("rps")}
-                              style={s.btnOutline}
-                              activeOpacity={0.85}
-                            >
-                              <Text style={s.btnOutlineText}>PLAY WITH FRIENDS</Text>
-                            </TouchableOpacity>
-                          </View>
-                        </View>
-                      </View>
+                      <DesktopGameShowcaseCard
+                        index={3}
+                        revealed={gamesRevealed}
+                        badgeLabel="LIVE • DUEL"
+                        badgeDotColor="#F59E0B"
+                        title="RPS BATTLE"
+                        subtitle="10 – 500 ETB • Best of 3"
+                        bgImage={rpsBg}
+                        fgImage={rpsFg}
+                        accentColor="#F59E0B"
+                        buttonColors={["#FBBF24", "#D97706"]}
+                        buttonTextColor="#FFFFFF"
+                        buttonIcon="play"
+                        buttonLabel="Play Now"
+                        highlighted={highlightedGame === "RPS"}
+                        accountBanned={accountBanned}
+                        secondaryLabel="With Friends"
+                        footerLabel="Play with Friends"
+                        onPlay={() => {
+                          if (accountBanned) return;
+                          try { playTickSound(); } catch {}
+                          haptics.tap();
+                          setRpsBetModalVisible(true);
+                        }}
+                        onSecondary={() => {
+                          if (accountBanned) return;
+                          handleOpenFriendMatch("rps");
+                        }}
+                      />
                     )}
                   </View>
                 ) : (
@@ -918,7 +1195,7 @@ export default function DesktopLayout(props: DesktopLayoutProps) {
             );
           })()}
 
-          <LatestWinningsCard isEN={isEN} style={{ marginTop: 20 }} />
+          <LatestWinningsCard isEN={isEN} style={{ marginTop: 28 }} />
           </View>
         </ScrollView>
       </View>
@@ -960,18 +1237,18 @@ const s = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingBottom: 40,
+    paddingBottom: 48,
   },
   contentContainer: {
     width: "100%",
-    paddingHorizontal: 24,
+    paddingHorizontal: 28,
     maxWidth: 1600,
     alignSelf: "center",
   },
   bannersWrapper: {
     width: "100%",
-    marginTop: 18,
-    marginBottom: 6,
+    marginTop: 22,
+    marginBottom: 8,
   },
 
   // ──────────────── SECTION A: Featured Carousel ────────────────
@@ -1094,15 +1371,15 @@ const s = StyleSheet.create({
   // ──────────────── SECTION B: Games Section ────────────────
   gamesSection: {
     width: "100%",
-    marginTop: 14,
+    marginTop: 24,
   },
   gamesHeaderRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 16,
+    marginBottom: 20,
     flexWrap: "wrap",
-    gap: 12,
+    gap: 14,
   },
   gamesTitleWrap: {
     flexDirection: "row",
@@ -1184,25 +1461,148 @@ const s = StyleSheet.create({
   },
   gamesGridRow: {
     flexDirection: "row",
-    gap: 16,
+    gap: 18,
     width: "100%",
     flexWrap: "wrap",
+    alignItems: "flex-start",
   },
-  gameCard: {
+  showcaseColWrap: {
     flex: 1,
-    minWidth: 260,
-    maxWidth: 420,
-    height: 304,
-    borderRadius: 20,
+    minWidth: 230,
+    maxWidth: 380,
+    gap: 10,
+  },
+  showcaseCardPressable: {
+    height: 310,
+    borderRadius: 18,
     borderWidth: 1.5,
-    borderColor: "#1E293B",
+    borderColor: "rgba(255,255,255,0.12)",
     overflow: "hidden",
-    position: "relative",
-    backgroundColor: "#111C27",
-    paddingTop: 12,
-    paddingBottom: 16,
-    paddingHorizontal: 14,
+    backgroundColor: "#0D1320",
     justifyContent: "space-between",
+    position: "relative",
+    ...(Platform.OS === "web" ? ({ cursor: "pointer" } as any) : {}),
+  },
+  showcaseTopBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 14,
+    paddingTop: 14,
+    zIndex: 6,
+  },
+  showcaseLivePill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "rgba(8, 12, 24, 0.72)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.14)",
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  showcaseLiveDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  showcaseLiveText: {
+    color: "#F8FAFC",
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.6,
+  },
+  showcaseSecondaryPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: "rgba(8, 12, 24, 0.72)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.16)",
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  showcaseSecondaryText: {
+    color: "#E2E8F0",
+    fontSize: 10.5,
+    fontWeight: "700",
+  },
+  showcaseArtCenter: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 4,
+    paddingHorizontal: 12,
+  },
+  showcaseArtImg: {
+    width: 158,
+    height: 142,
+  },
+  showcaseFooterInner: {
+    paddingHorizontal: 16,
+    paddingBottom: 16,
+    paddingTop: 6,
+    alignItems: "center",
+    gap: 4,
+    zIndex: 6,
+  },
+  showcaseTitle: {
+    color: "#FFFFFF",
+    fontSize: 18,
+    fontWeight: "900",
+    letterSpacing: 0.5,
+    textAlign: "center",
+  },
+  showcaseSubtitle: {
+    color: "#CBD5E1",
+    fontSize: 11.5,
+    fontWeight: "600",
+    textAlign: "center",
+    marginBottom: 8,
+  },
+  showcaseCtaBtn: {
+    width: "100%",
+    height: 40,
+    borderRadius: 12,
+    overflow: "hidden",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  showcaseCtaGrad: {
+    width: "100%",
+    height: "100%",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+  },
+  showcaseCtaInner: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+  },
+  showcaseCtaText: {
+    fontSize: 13,
+    fontWeight: "800",
+    letterSpacing: 0.4,
+  },
+  showcaseExternalFooterBtn: {
+    width: "100%",
+    height: 38,
+    borderRadius: 12,
+    borderWidth: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 7,
+  },
+  showcaseExternalFooterText: {
+    fontSize: 12,
+    fontWeight: "700",
+    letterSpacing: 0.3,
   },
   noGamesWrap: {
     backgroundColor: "#111C27",

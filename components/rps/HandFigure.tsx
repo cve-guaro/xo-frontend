@@ -1,22 +1,26 @@
 // components/rps/HandFigure.tsx
-// ────────────────────────────────────────────────────────────────────────────
-// Vector Hand Figure implemented with react-native-svg and Animated.
-// Supports 4 poses: 'fist' | 'rock' | 'paper' | 'scissors'.
-// ────────────────────────────────────────────────────────────────────────────
-import React, { useEffect, useRef } from 'react';
-import { View, StyleSheet, Animated, Easing } from 'react-native';
-import Svg, { G, Rect, Path } from 'react-native-svg';
+// Articulated SVG Hand Figure matching rock-paper-scissors-ui-design timeline
+import React, { memo, useEffect, useRef } from 'react';
+import { View, StyleSheet, Animated, Easing, Platform } from 'react-native';
+import Svg, { G, Rect, Path, Defs, RadialGradient, Stop, Circle } from 'react-native-svg';
 import { Pose, Phase, RoundOutcome } from '../../lib/rps/rpsTypes';
-import { colors } from '../../theme/tokens';
+import { rpsPalette } from './rpsDesignTokens';
 
 interface HandFigureProps {
   side: 'top' | 'bottom';
   pose: Pose;
   phase: Phase;
   locked: boolean;
+  bothLocked?: boolean;
   outcome?: RoundOutcome | null;
-  shakeCount?: number; // 3, 2, 1 beat
-  scale?: number;
+  handWidth: number;
+  handHeight: number;
+  edgeInset?: number;
+  selectionPulse?: number;
+  mode: 'hud' | 'play' | 'result';
+  playShift: number;
+  resultShift: number;
+  finalLift: number;
 }
 
 const FINGERS = [
@@ -40,122 +44,321 @@ const THUMB: Record<Pose, number> = {
   scissors: -70,
 };
 
-export const HandFigure: React.FC<HandFigureProps> = ({
+const STRIKE_DISTANCES = [24, 30, 36];
+
+export const HandFigure = memo(function HandFigure({
   side,
   pose,
   phase,
   locked,
+  bothLocked = false,
   outcome,
-  shakeCount,
-  scale = 1,
-}) => {
+  handWidth,
+  handHeight,
+  edgeInset = 40,
+  selectionPulse = 0,
+  mode,
+  playShift,
+  resultShift,
+  finalLift,
+}: HandFigureProps) {
   const isTop = side === 'top';
-  const shakeAnim = useRef(new Animated.Value(0)).current;
-  const scaleAnim = useRef(new Animated.Value(1)).current;
-  const pulseAnim = useRef(new Animated.Value(0)).current;
+  const toward = isTop ? 1 : -1;
+  const useNative = Platform.OS !== 'web';
 
-  // Colors from design tokens
-  const fillColor = '#F4F5F8'; // Off-white hand surface
-  const rimColor = isTop ? colors.primary : colors.violet; // Cyan for opponent, Violet for player
-  const inkColor = '#10101F'; // Deep ink for creases
-  const isWinner = outcome === (isTop ? 'lose' : 'win');
-  const isLoser = outcome === (isTop ? 'win' : 'lose');
+  const rimColor = isTop ? rpsPalette.cyan : rpsPalette.crimson;
+  const fillColor = rpsPalette.offwhite;
+  const inkColor = rpsPalette.handInk;
 
-  // Trigger shake animation when in 'reveal' phase or when shakeCount changes
+  const resolved = pose !== 'fist' && (phase === 'roundResult' || phase === 'final');
+  const isWinner = resolved && (isTop ? outcome === 'lose' : outcome === 'win');
+  const isLoser = resolved && (isTop ? outcome === 'win' : outcome === 'lose');
+  const isDraw = resolved && outcome === 'draw';
+
+  // Stage vertical rest shift matching --play-shift, --result-shift, --final-lift
+  const targetStageY =
+    phase === 'final'
+      ? isTop
+        ? -20
+        : -finalLift
+      : mode === 'play'
+      ? toward * playShift
+      : mode === 'result'
+      ? toward * resultShift
+      : 0;
+  const targetStageScale = phase === 'final' ? 0.8 : 1;
+
+  // Outcome push/retract + opacity
+  const targetOutcomeY =
+    phase === 'final'
+      ? isWinner
+        ? -12
+        : isLoser
+        ? 24
+        : 0
+      : isWinner
+      ? toward * 14
+      : isLoser
+      ? -toward * 16
+      : isDraw
+      ? toward * 6
+      : 0;
+  const targetVisualOpacity = isLoser ? 0.4 : 1;
+
+  // Anticipation pull back when both locked / shaking
+  const anticipating = (phase === 'locked' && bothLocked) || phase === 'reveal';
+  const targetAnticipationY = anticipating ? -toward * 12 : 0;
+
+  const stageY = useRef(new Animated.Value(targetStageY)).current;
+  const stageScale = useRef(new Animated.Value(targetStageScale)).current;
+  const outcomeY = useRef(new Animated.Value(targetOutcomeY)).current;
+  const anticipationY = useRef(new Animated.Value(targetAnticipationY)).current;
+  const visualOpacity = useRef(new Animated.Value(targetVisualOpacity)).current;
+
+  const motionY = useRef(new Animated.Value(0)).current;
+  const motionX = useRef(new Animated.Value(0)).current;
+  const motionRot = useRef(new Animated.Value(0)).current;
+  const squeezeScale = useRef(new Animated.Value(1)).current;
+  const impactGlowOpacity = useRef(new Animated.Value(0)).current;
+
+  // Smooth stage position / outcome transitions
   useEffect(() => {
-    if (phase === 'reveal') {
-      // 3-beat fist shake (up-down rhythmic strike)
-      const shakeSequence = Animated.sequence([
-        Animated.timing(shakeAnim, {
-          toValue: isTop ? 28 : -28,
-          duration: 220,
-          easing: Easing.out(Easing.quad),
-          useNativeDriver: true,
-        }),
-        Animated.timing(shakeAnim, {
-          toValue: isTop ? -10 : 10,
-          duration: 180,
-          easing: Easing.in(Easing.quad),
-          useNativeDriver: true,
-        }),
-        Animated.timing(shakeAnim, {
-          toValue: 0,
-          duration: 150,
-          easing: Easing.out(Easing.quad),
-          useNativeDriver: true,
-        }),
-      ]);
+    Animated.parallel([
+      Animated.timing(stageY, {
+        toValue: targetStageY,
+        duration: mode === 'result' || phase === 'final' ? 300 : 200,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: useNative,
+      }),
+      Animated.timing(stageScale, {
+        toValue: targetStageScale,
+        duration: 300,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: useNative,
+      }),
+      Animated.timing(outcomeY, {
+        toValue: targetOutcomeY,
+        duration: 300,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: useNative,
+      }),
+      Animated.timing(anticipationY, {
+        toValue: targetAnticipationY,
+        duration: 150,
+        easing: anticipating ? Easing.in(Easing.cubic) : Easing.out(Easing.cubic),
+        useNativeDriver: useNative,
+      }),
+      Animated.timing(visualOpacity, {
+        toValue: targetVisualOpacity,
+        duration: 300,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: useNative,
+      }),
+    ]).start();
+  }, [
+    targetStageY,
+    targetStageScale,
+    targetOutcomeY,
+    targetAnticipationY,
+    targetVisualOpacity,
+    mode,
+    phase,
+    anticipating,
+    useNative,
+    stageY,
+    stageScale,
+    outcomeY,
+    anticipationY,
+    visualOpacity,
+  ]);
 
-      Animated.loop(shakeSequence, { iterations: 3 }).start();
-    } else {
-      shakeAnim.setValue(0);
+  // Gentle alive float when choosing / unlocked
+  useEffect(() => {
+    const alive = (phase === 'choose' || phase === 'locked') && !locked;
+    if (!alive) {
+      motionX.setValue(0);
+      motionY.setValue(0);
+      motionRot.setValue(0);
+      return;
     }
-  }, [phase, isTop]);
 
-  // Winner celebratory bounce
+    const loop = isTop
+      ? Animated.loop(
+          Animated.sequence([
+            Animated.parallel([
+              Animated.timing(motionX, { toValue: 10, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: useNative }),
+              Animated.timing(motionY, { toValue: 6, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: useNative }),
+              Animated.timing(motionRot, { toValue: 3, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: useNative }),
+            ]),
+            Animated.parallel([
+              Animated.timing(motionX, { toValue: -10, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: useNative }),
+              Animated.timing(motionY, { toValue: -6, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: useNative }),
+              Animated.timing(motionRot, { toValue: -3, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: useNative }),
+            ]),
+            Animated.parallel([
+              Animated.timing(motionX, { toValue: 0, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: useNative }),
+              Animated.timing(motionY, { toValue: 0, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: useNative }),
+              Animated.timing(motionRot, { toValue: 0, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: useNative }),
+            ]),
+          ])
+        )
+      : Animated.loop(
+          Animated.sequence([
+            Animated.parallel([
+              Animated.timing(motionY, { toValue: -3, duration: 900, easing: Easing.inOut(Easing.sin), useNativeDriver: useNative }),
+              Animated.timing(motionRot, { toValue: -1, duration: 900, easing: Easing.inOut(Easing.sin), useNativeDriver: useNative }),
+            ]),
+            Animated.parallel([
+              Animated.timing(motionY, { toValue: 3, duration: 900, easing: Easing.inOut(Easing.sin), useNativeDriver: useNative }),
+              Animated.timing(motionRot, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.sin), useNativeDriver: useNative }),
+            ]),
+            Animated.parallel([
+              Animated.timing(motionY, { toValue: 0, duration: 800, easing: Easing.inOut(Easing.sin), useNativeDriver: useNative }),
+              Animated.timing(motionRot, { toValue: 0, duration: 800, easing: Easing.inOut(Easing.sin), useNativeDriver: useNative }),
+            ]),
+          ])
+        );
+
+    loop.start();
+    return () => loop.stop();
+  }, [phase, locked, isTop, useNative, motionX, motionY, motionRot]);
+
+  // Selection pulse (tapping a move gives tactile 100ms squeeze)
   useEffect(() => {
-    if (phase === 'roundResult' && isWinner) {
+    if (isTop || !selectionPulse || phase !== 'choose') return;
+    Animated.sequence([
+      Animated.timing(squeezeScale, { toValue: 0.96, duration: 55, useNativeDriver: useNative }),
+      Animated.timing(squeezeScale, { toValue: 1, duration: 75, useNativeDriver: useNative }),
+    ]).start();
+  }, [selectionPulse, isTop, phase, useNative, squeezeScale]);
+
+  // 3-beat rhythmic fist shake during 'reveal' (3000ms) matching strikeFrames
+  useEffect(() => {
+    if (phase !== 'reveal') {
+      impactGlowOpacity.setValue(0);
+      return;
+    }
+
+    const beats = STRIKE_DISTANCES.map((dist) =>
       Animated.sequence([
-        Animated.timing(scaleAnim, {
-          toValue: 1.12,
-          duration: 200,
-          easing: Easing.out(Easing.back(1.5)),
-          useNativeDriver: true,
-        }),
-        Animated.timing(scaleAnim, {
-          toValue: 1.05,
-          duration: 200,
-          useNativeDriver: true,
-        }),
-      ]).start();
-    } else if (phase === 'roundResult' && isLoser) {
-      Animated.timing(scaleAnim, {
-        toValue: 0.92,
-        duration: 250,
-        useNativeDriver: true,
-      }).start();
-    } else {
-      scaleAnim.setValue(1);
-    }
-  }, [phase, isWinner, isLoser]);
+        Animated.parallel([
+          Animated.timing(motionY, { toValue: -toward * dist, duration: 300, easing: Easing.out(Easing.quad), useNativeDriver: useNative }),
+          Animated.timing(motionRot, { toValue: -toward, duration: 300, easing: Easing.out(Easing.quad), useNativeDriver: useNative }),
+        ]),
+        Animated.parallel([
+          Animated.timing(motionY, { toValue: toward * dist, duration: 150, easing: Easing.in(Easing.quad), useNativeDriver: useNative }),
+          Animated.timing(motionRot, { toValue: toward * 2, duration: 150, easing: Easing.in(Easing.quad), useNativeDriver: useNative }),
+          Animated.sequence([
+            Animated.timing(impactGlowOpacity, { toValue: 0.55, duration: 50, useNativeDriver: useNative }),
+            Animated.timing(impactGlowOpacity, { toValue: 0, duration: 100, useNativeDriver: useNative }),
+          ]),
+        ]),
+        Animated.delay(100),
+        Animated.parallel([
+          Animated.timing(motionY, { toValue: 0, duration: 450, easing: Easing.out(Easing.quad), useNativeDriver: useNative }),
+          Animated.timing(motionRot, { toValue: 0, duration: 450, easing: Easing.out(Easing.quad), useNativeDriver: useNative }),
+        ]),
+      ])
+    );
 
-  // Selection pulse animation when locking
+    const seq = Animated.sequence(beats);
+    seq.start();
+    return () => seq.stop();
+  }, [phase, toward, useNative, motionY, motionRot, impactGlowOpacity]);
+
+  // Rock reveal clench pulse
   useEffect(() => {
-    if (locked) {
+    if (pose === 'rock' && phase === 'roundResult') {
       Animated.sequence([
-        Animated.timing(pulseAnim, {
-          toValue: 1,
-          duration: 120,
-          useNativeDriver: true,
-        }),
-        Animated.timing(pulseAnim, {
-          toValue: 0,
-          duration: 180,
-          useNativeDriver: true,
-        }),
+        Animated.timing(squeezeScale, { toValue: 1.06, duration: 80, easing: Easing.out(Easing.cubic), useNativeDriver: useNative }),
+        Animated.timing(squeezeScale, { toValue: 1, duration: 100, easing: Easing.out(Easing.cubic), useNativeDriver: useNative }),
       ]).start();
     }
-  }, [locked]);
+  }, [pose, phase, useNative, squeezeScale]);
 
-  // Dynamic finger angles
-  const effectivePose = phase === 'reveal' ? 'fist' : pose;
+  const effectivePose: Pose = phase === 'reveal' ? 'fist' : pose;
   const angles = effectivePose === 'fist' && locked ? ANGLES.rock : ANGLES[effectivePose];
   const thumbAngle = effectivePose === 'fist' && locked ? -15 : THUMB[effectivePose];
+  const rotDeg = motionRot.interpolate({
+    inputRange: [-10, 10],
+    outputRange: ['-10deg', '10deg'],
+  });
+
+  const rimGlowOpacity = isWinner ? 1 : isDraw ? 0.45 : 0;
 
   return (
     <Animated.View
+      pointerEvents="none"
       style={[
-        styles.container,
+        styles.figureWrap,
         {
+          width: handWidth,
+          height: handHeight,
+          left: '50%',
+          marginLeft: -handWidth / 2,
+          ...(isTop ? { top: -edgeInset } : { bottom: -edgeInset }),
+          opacity: visualOpacity,
           transform: [
-            { scaleY: isTop ? -1 : 1 }, // Flip opponent hand upside down
-            { translateY: shakeAnim },
-            { scale: scaleAnim },
+            { translateY: stageY },
+            { scale: stageScale },
+            { translateY: outcomeY },
+            { translateY: anticipationY },
+            { translateX: motionX },
+            { translateY: motionY },
+            { rotate: rotDeg },
+            { scale: squeezeScale },
+            ...(isTop ? [{ rotate: '180deg' }] : []),
           ],
         },
       ]}
     >
-      <Svg width={Math.round(140 * scale)} height={Math.round(220 * scale)} viewBox="0 0 200 320">
+      {/* Winner / Draw Radial Rim Glow */}
+      {(isWinner || isDraw) && (
+        <View
+          style={{
+            position: 'absolute',
+            top: -handHeight * 0.08,
+            left: -handWidth * 0.18,
+            width: handWidth * 1.36,
+            height: handHeight * 0.84,
+            opacity: rimGlowOpacity,
+          }}
+        >
+          <Svg width="100%" height="100%" viewBox="0 0 100 100">
+            <Defs>
+              <RadialGradient id={`rimGlow_${side}`} cx="50%" cy="50%" r="50%">
+                <Stop offset="0%" stopColor={rimColor} stopOpacity={0.36} />
+                <Stop offset="100%" stopColor={rimColor} stopOpacity={0} />
+              </RadialGradient>
+            </Defs>
+            <Circle cx={50} cy={50} r={48} fill={`url(#rimGlow_${side})`} />
+          </Svg>
+        </View>
+      )}
+
+      {/* Shake Impact Glow */}
+      <Animated.View
+        style={{
+          position: 'absolute',
+          top: -handHeight * 0.08,
+          left: -handWidth * 0.18,
+          width: handWidth * 1.36,
+          height: handHeight * 0.84,
+          opacity: impactGlowOpacity,
+        }}
+      >
+        <Svg width="100%" height="100%" viewBox="0 0 100 100">
+          <Defs>
+            <RadialGradient id={`impactGlow_${side}`} cx="50%" cy="50%" r="50%">
+              <Stop offset="0%" stopColor={rimColor} stopOpacity={0.5} />
+              <Stop offset="100%" stopColor={rimColor} stopOpacity={0} />
+            </RadialGradient>
+          </Defs>
+          <Circle cx={50} cy={50} r={48} fill={`url(#impactGlow_${side})`} />
+        </Svg>
+      </Animated.View>
+
+      <Svg width={handWidth} height={handHeight} viewBox="0 0 200 320">
         {/* Forearm */}
         <G>
           <Rect
@@ -165,19 +368,17 @@ export const HandFigure: React.FC<HandFigureProps> = ({
             height={180}
             rx={22}
             fill={fillColor}
-            stroke={isWinner ? colors.success : rimColor}
-            strokeWidth={isWinner ? 7 : 5}
+            stroke={rimColor}
+            strokeWidth={5}
+            strokeLinejoin="round"
           />
         </G>
 
-        {/* 4 Fingers */}
+        {/* 4 Articulated Fingers */}
         {FINGERS.map((finger, i) => {
           const rot = angles[i] || 0;
           return (
-            <G
-              key={finger.name}
-              transform={`rotate(${rot}, ${finger.pivotX}, ${finger.pivotY})`}
-            >
+            <G key={finger.name} transform={`rotate(${rot}, ${finger.pivotX}, ${finger.pivotY})`}>
               <Rect
                 x={finger.x}
                 y={finger.y}
@@ -185,8 +386,9 @@ export const HandFigure: React.FC<HandFigureProps> = ({
                 height={finger.h}
                 rx={finger.w / 2}
                 fill={fillColor}
-                stroke={isWinner ? colors.success : rimColor}
-                strokeWidth={isWinner ? 7 : 5}
+                stroke={rimColor}
+                strokeWidth={5}
+                strokeLinejoin="round"
               />
               <Path
                 d={`M${finger.x + 5} ${finger.y + finger.h - 18} Q${finger.x + finger.w / 2} ${finger.y + finger.h - 14} ${finger.x + finger.w - 5} ${finger.y + finger.h - 18}`}
@@ -199,13 +401,13 @@ export const HandFigure: React.FC<HandFigureProps> = ({
           );
         })}
 
-        {/* Palm */}
+        {/* Palm (masks curled finger shafts while open fingertips stay visible) */}
         <G>
           <Path
             d="M55 121 Q55 104 75 104 H128 Q149 104 149 124 V151 Q149 180 121 180 H82 Q55 180 55 153 Z"
             fill={fillColor}
-            stroke={isWinner ? colors.success : rimColor}
-            strokeWidth={isWinner ? 7 : 5}
+            stroke={rimColor}
+            strokeWidth={5}
             strokeLinejoin="round"
           />
           <Path
@@ -222,8 +424,8 @@ export const HandFigure: React.FC<HandFigureProps> = ({
           <Path
             d="M144 142 C142 127 145 111 153 103 C162 98 170 105 170 115 V144 C170 159 158 166 146 159 Z"
             fill={fillColor}
-            stroke={isWinner ? colors.success : rimColor}
-            strokeWidth={isWinner ? 7 : 5}
+            stroke={rimColor}
+            strokeWidth={5}
             strokeLinejoin="round"
           />
           <Path
@@ -236,7 +438,7 @@ export const HandFigure: React.FC<HandFigureProps> = ({
         </G>
 
         {/* Knuckles */}
-        <G opacity={effectivePose === 'rock' ? 0.7 : locked ? 0.4 : 0}>
+        <G opacity={effectivePose === 'rock' ? 0.7 : locked ? 0.35 : 0}>
           <Path
             d="M68 106 Q75 102 82 106 M89 102 Q97 99 104 103 M111 101 Q119 99 126 104 M132 109 Q139 105 145 110"
             fill="none"
@@ -248,11 +450,10 @@ export const HandFigure: React.FC<HandFigureProps> = ({
       </Svg>
     </Animated.View>
   );
-};
+});
 
 const styles = StyleSheet.create({
-  container: {
-    alignItems: 'center',
-    justifyContent: 'center',
+  figureWrap: {
+    position: 'absolute',
   },
 });

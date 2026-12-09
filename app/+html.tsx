@@ -1,6 +1,7 @@
 // app/+html.tsx — Root HTML Layout for Web Production Optimizations
 import { ScrollViewStyleReset } from "expo-router/html";
 import React from "react";
+import { AnimatedXoetLogo } from "../components/ui/AnimatedXoetLogo";
 
 export default function HTML({ children }: { children: React.ReactNode }) {
   return (
@@ -48,6 +49,17 @@ export default function HTML({ children }: { children: React.ReactNode }) {
                 max-width: 100vw !important;
                 overflow-x: hidden !important;
                 font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+              }
+
+              #xoet-static-loader {
+                position: fixed;
+                inset: 0;
+                z-index: 2147483647;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                background: #060614;
               }
               
               /* Reset input focus borders globally to prevent awkward inner borders on React Native Web */
@@ -106,7 +118,12 @@ export default function HTML({ children }: { children: React.ReactNode }) {
           }}
         />
       </head>
-      <body suppressHydrationWarning>{children}</body>
+      <body suppressHydrationWarning>
+        <div id="xoet-static-loader" role="status" aria-label="Loading XO Ethiopia">
+          <AnimatedXoetLogo maxWidth={240} />
+        </div>
+        {children}
+      </body>
     </html>
   );
 }

@@ -84,12 +84,12 @@ const MatchFoundToast = React.forwardRef<MatchFoundToastHandle, Props>(
           toValue: 1,
           tension: 160,
           friction: 14,
-          useNativeDriver: true,
+          useNativeDriver: Platform.OS !== "web",
         }).start();
 
         hideTimerRef.current = setTimeout(() => {
           if (!mountedRef.current) return;
-          Animated.timing(a, { toValue: 0, duration: 160, useNativeDriver: true }).start(() => {
+          Animated.timing(a, { toValue: 0, duration: 160, useNativeDriver: Platform.OS !== "web" }).start(() => {
             if (!mountedRef.current) return;
             setVisible(false);
           });

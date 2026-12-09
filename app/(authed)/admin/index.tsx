@@ -18,6 +18,10 @@ import Svg, { Path } from 'react-native-svg';
 import {
   AdminPanel, AdminKpiCard, AdminPill, AdminButton, AdminMeter, AdminDelta, AdminPager,
 } from '../../../components/admin/ui';
+import ActionConfirmModal from '../../../components/ActionConfirmModal';
+import LiveGameInspectorModal, { type LiveMatchTarget } from '../../../components/admin/LiveGameInspectorModal';
+import LiveMatchesTable from '../../../components/admin/LiveMatchesTable';
+import SystemTopBanner, { type BannerVariant } from '../../../components/SystemTopBanner';
 
 // ── Formatters ───────────────────────────────────────────────────────
 const fmt = (n: number) => Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
@@ -60,10 +64,14 @@ function Sparkline({ data, width = 80, height = 30, color = '#FF2D55' }: { data:
   );
 }
 
-// ── Lazy Chart.js (web only) ─────────────────────────────────────────
+// ── Chart.js (web only, static require to avoid Metro async chunk timeout/module mismatch) ──
 let PrimeChart: any = null;
 if (Platform.OS === 'web') {
-  PrimeChart = React.lazy(() => import('primereact/chart').then(m => ({ default: m.Chart })));
+  try {
+    PrimeChart = require('primereact/chart')?.Chart || null;
+  } catch (e) {
+    console.warn('[AdminOverview] Failed to load primereact/chart:', e);
+  }
 }
 
 // ── Skeleton loader ──────────────────────────────────────────────────
@@ -126,7 +134,28 @@ export default function AdminOverview() {
   const [timeframe, setTimeframe] = useState<'day' | 'week' | 'month'>('week');
   const [dauData, setDauData] = useState<any[]>([]);
   const [activityTab, setActivityTab] = useState<'cashouts' | 'ledger'>('cashouts');
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [toastBanner, setToastBanner] = useState<{
+    variant: BannerVariant;
+    title: string;
+    subtitle: string;
+    actionLabel?: string;
+    onActionPress?: () => void;
+    iconName?: React.ComponentProps<typeof Ionicons>['name'];
+  } | null>(null);
+  const toastTimerRef = useRef<any>(null);
+
+  const showTopBanner = useCallback((banner: {
+    variant: BannerVariant;
+    title: string;
+    subtitle: string;
+    actionLabel?: string;
+    onActionPress?: () => void;
+    iconName?: React.ComponentProps<typeof Ionicons>['name'];
+  }, durationMs = 4500) => {
+    setToastBanner(banner);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToastBanner(null), durationMs);
+  }, []);
 
   // ── Data fetching ──────────────────────────────────────────────────
   const fetchData = useCallback(async (showR = false) => {
@@ -140,18 +169,36 @@ export default function AdminOverview() {
         fetch(`${API_URL}/admin/dau-list`, { headers: h }),
         fetch(`${API_URL}/admin/live-queue-stats`, { headers: h }),
       ]);
-      if (sR.ok) setStats(await sR.json());
+      let sJson: any = null;
+      let lJson: any = null;
+      if (sR.ok) {
+        sJson = await sR.json();
+        setStats(sJson);
+      }
       if (rR.ok) { const d = await rR.json(); setRecentData({ users: d.users || [], transactions: d.transactions || [] }); }
-      if (lR.ok) setLive(await lR.json());
+      if (lR.ok) {
+        lJson = await lR.json();
+        setLive(lJson);
+      }
       if (dR.ok) { const d = await dR.json(); setDauData(d.dauList || []); }
       if (qR.ok) setLiveQueueStats(await qR.json());
       if (showR) {
-        setToastMsg('Dashboard metrics updated successfully');
-        setTimeout(() => setToastMsg(null), 3000);
+        const online = Number(lJson?.onlineUsers ?? live?.onlineUsers ?? 0);
+        const matches = Number(lJson?.activeMatches ?? sJson?.activeGames ?? live?.activeMatches ?? 0);
+        const pending = Number(sJson?.pendingWithdrawals ?? stats?.pendingWithdrawals ?? 0);
+        const failed = Number(sJson?.failedWithdrawals ?? stats?.failedWithdrawals ?? 0);
+        showTopBanner({
+          variant: failed > 0 ? 'red' : 'dark',
+          title: failed > 0 ? 'Attention: Failed Payouts Detected' : 'Live Platform Snapshot',
+          subtitle: `${online} online players • ${matches} live matches • ${pending} pending cashouts${failed > 0 ? ` • ${failed} failed` : ''}`,
+          actionLabel: pending > 0 || failed > 0 ? 'Review' : 'Engine',
+          onActionPress: () => router.push((pending > 0 || failed > 0 ? '/admin/financial' : '/admin/controls') as any),
+          iconName: failed > 0 ? 'warning-outline' : 'pulse-outline',
+        });
       }
     } catch (e) { console.log(e); }
     finally { setLoading(false); setRefreshing(false); }
-  }, [token, timeframe]);
+  }, [token, timeframe, showTopBanner, router]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
   useEffect(() => { const id = setInterval(() => fetchData(), 15000); return () => clearInterval(id); }, [fetchData]);
@@ -238,26 +285,43 @@ export default function AdminOverview() {
   const searchingPlayers = liveQueueStats?.searchingPlayers || [];
   const [liveGameTypeTab, setLiveGameTypeTab] = useState<'xo' | 'rps' | 'spin'>('xo');
   const [cancelingGameId, setCancelingGameId] = useState<string | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<{ gameType: string; roomId: string } | null>(null);
+  const [inspectTarget, setInspectTarget] = useState<LiveMatchTarget | null>(null);
+  const { showAlert } = useAuth();
 
-  const handleForceCancelGame = async (gameType: string, roomId: string) => {
-    if (Platform.OS === 'web' && !window.confirm(`Are you sure you want to FORCE-CANCEL and refund room ${roomId.slice(0, 8)}... (${gameType.toUpperCase()})?`)) {
-      return;
-    }
+  const handleForceCancelGame = (gameType: string, roomId: string) => {
+    setCancelTarget({ gameType, roomId });
+  };
+
+  const confirmForceCancelGame = async () => {
+    if (!cancelTarget) return;
+    const { gameType, roomId } = cancelTarget;
     setCancelingGameId(roomId);
     try {
       const res = await fetch(`${API_URL}/admin/game/force-cancel`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, 'x-platform': 'web' },
         body: JSON.stringify({ gameType, roomId, reason: 'Admin dashboard overview force-cancel' }),
       });
-      const data = await res.json();
-      if (data.success) {
-        fetchData(true);
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && (data.ok || data.success)) {
+        setCancelTarget(null);
+        showTopBanner({
+          variant: 'softIndigo',
+          title: 'Live Match Canceled & Refunded',
+          subtitle: data.message || `Cancelled & refunded ${gameType.toUpperCase()} room ${String(roomId).slice(0, 8)}`,
+          actionLabel: 'Engine',
+          onActionPress: () => router.push('/admin/controls' as any),
+          iconName: 'checkmark-circle-outline',
+        });
+        fetchData(false);
       } else {
-        alert(data.error || 'Failed to cancel game');
+        setCancelTarget(null);
+        showAlert('Cancel Failed', data.error || 'Failed to cancel game');
       }
     } catch (err: any) {
-      alert(err.message || 'Network error');
+      setCancelTarget(null);
+      showAlert('Network Error', err?.message || 'Network error while cancelling game');
     } finally {
       setCancelingGameId(null);
     }
@@ -315,45 +379,33 @@ export default function AdminOverview() {
       contentContainerStyle={{ padding: isMobile ? 16 : 24, paddingBottom: 100 }}
       showsVerticalScrollIndicator={false}
     >
-      {/* ─── Pending alert banner ───────────────────────────────── */}
-      {d.pending > 0 && (
-        <TouchableOpacity
-          style={[st.alertBanner, { borderColor: 'rgba(240,149,12,0.3)' }]}
-          onPress={() => router.push('/admin/financial' as any)}
-          activeOpacity={0.8}
-        >
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
-            <View style={[st.alertIcon, { backgroundColor: 'rgba(240,149,12,0.15)' }]}>
-              <Ionicons name="notifications" size={18} color={C.accentGold} />
-            </View>
-            <View>
-              <Text style={[st.alertTitle, { color: C.onSurface }]}>{d.pending} pending approvals</Text>
-              <Text style={[st.alertSub, { color: C.onSurfaceVariant }]}>
-                Withdrawals: {d.pendingList.length}, Verifications: {d.pending - d.pendingList.length}
-              </Text>
-            </View>
-          </View>
-          <AdminButton tone="brand" onPress={() => router.push('/admin/financial' as any)}>Review</AdminButton>
-        </TouchableOpacity>
+      {/* ─── Essential Urgent Alert Banner ───────────────────────── */}
+      {(d.pending > 0 || d.failedWithdrawals > 0) && (
+        <SystemTopBanner
+          variant={d.failedWithdrawals > 0 ? 'red' : 'indigo'}
+          title={d.failedWithdrawals > 0 ? 'Urgent Payout Failures' : `${d.pending} Pending Approvals`}
+          subtitle={`Withdrawals: ${d.pendingList.length}, Verifications: ${Math.max(0, d.pending - d.pendingList.length)}${d.failedWithdrawals > 0 ? ` • ${d.failedWithdrawals} failed cashouts` : ''}`}
+          actionLabel="Review Now"
+          onActionPress={() => router.push('/admin/financial' as any)}
+          dismissible={false}
+          iconName={d.failedWithdrawals > 0 ? 'alert-circle-outline' : 'notifications-outline'}
+          style={{ marginHorizontal: 0, marginTop: 0, marginBottom: 14 }}
+        />
       )}
 
-      {/* ─── Toast Feedback Banner ─────────────────────────────────── */}
-      {toastMsg && (
-        <View style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 10,
-          backgroundColor: 'rgba(83, 205, 150, 0.15)',
-          borderWidth: 1,
-          borderColor: 'rgba(83, 205, 150, 0.35)',
-          paddingHorizontal: 14,
-          paddingVertical: 10,
-          borderRadius: 10,
-          marginBottom: 16,
-        }}>
-          <Ionicons name="checkmark-circle" size={17} color={C.success} />
-          <Text style={{ fontSize: 12, fontWeight: '700', color: C.success }}>{toastMsg}</Text>
-        </View>
+      {/* ─── Action / Live Snapshot Top Notification Banner ────────── */}
+      {toastBanner && (
+        <SystemTopBanner
+          variant={toastBanner.variant}
+          title={toastBanner.title}
+          subtitle={toastBanner.subtitle}
+          actionLabel={toastBanner.actionLabel}
+          onActionPress={toastBanner.onActionPress}
+          dismissible={true}
+          onDismiss={() => setToastBanner(null)}
+          iconName={toastBanner.iconName}
+          style={{ marginHorizontal: 0, marginTop: 0, marginBottom: 16 }}
+        />
       )}
 
       {/* ─── Dashboard header ──────────────────────────────────── */}
@@ -705,70 +757,23 @@ export default function AdminOverview() {
               </View>
             )}
 
-            {/* Live active games table with Admin Action controls (Cancel & Refund) */}
+            {/* Live active games table with Click-to-Inspect & Cancel Controls */}
             {liveGamesList.length > 0 && (
-              <View style={{ marginTop: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: C.border, gap: 6 }}>
+              <View style={{ marginTop: 10, paddingTop: 12, borderTopWidth: 1, borderTopColor: C.border, gap: 8 }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                   <Text style={{ color: C.onSurfaceVariant, fontSize: 10.5, fontWeight: '800', letterSpacing: 0.5, textTransform: 'uppercase' }}>
-                    Active Live Matches & Controls ({liveGamesList.length})
+                    Active Live Matches ({liveGamesList.length})
                   </Text>
-                  <Text style={{ fontSize: 10, color: C.onSurfaceVariant }}>Admin force-cancel enabled</Text>
+                  <Text style={{ fontSize: 10, color: C.accentCyan, fontWeight: '600' }}>
+                    Click any row to inspect players & live board
+                  </Text>
                 </View>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-                  {liveGamesList.map((g: any, i: number) => {
-                    const roomId = g.matchId || g.id || String(i);
-                    const isCanceling = cancelingGameId === roomId;
-                    return (
-                      <View
-                        key={roomId}
-                        style={{
-                          padding: 10,
-                          borderRadius: 8,
-                          backgroundColor: C.surfaceContainerLowest,
-                          borderWidth: 1,
-                          borderColor: C.border,
-                          minWidth: 200,
-                          gap: 5,
-                        }}
-                      >
-                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <Text style={{ color: C.primary, fontSize: 10.5, fontWeight: '800' }}>
-                            {g.gameType?.toUpperCase() || 'XO'} · {g.betAmount || g.pot || 0} ETB
-                          </Text>
-                          <AdminPill tone="positive" dot>Live</AdminPill>
-                        </View>
-                        <Text style={{ color: C.onSurface, fontSize: 11, fontWeight: '600' }} numberOfLines={1}>
-                          {g.player1Name ? `${g.player1Name} vs ${g.player2Name || 'P2'}` : `${g.playersCount || (g.players && g.players.length) || 0} players`}
-                        </Text>
-                        <Text style={{ color: C.onSurfaceVariant, fontSize: 9.5 }}>
-                          Room: {String(roomId).slice(0, 10)}...
-                        </Text>
-                        <TouchableOpacity
-                          onPress={() => handleForceCancelGame(g.gameType || 'xo', roomId)}
-                          disabled={isCanceling}
-                          style={{
-                            marginTop: 4,
-                            paddingVertical: 4,
-                            paddingHorizontal: 8,
-                            borderRadius: 5,
-                            backgroundColor: 'rgba(239, 68, 68, 0.12)',
-                            borderWidth: 1,
-                            borderColor: 'rgba(239, 68, 68, 0.35)',
-                            alignItems: 'center',
-                          }}
-                        >
-                          {isCanceling ? (
-                            <ActivityIndicator size="small" color="#ef4444" />
-                          ) : (
-                            <Text style={{ fontSize: 10, fontWeight: '700', color: '#ef4444' }}>
-                              Cancel & Refund
-                            </Text>
-                          )}
-                        </TouchableOpacity>
-                      </View>
-                    );
-                  })}
-                </ScrollView>
+                <LiveMatchesTable
+                  matches={liveGamesList}
+                  onInspect={(target) => setInspectTarget(target)}
+                  onCancel={(gType, rId) => handleForceCancelGame(gType, rId)}
+                  cancelingMatchId={cancelingGameId}
+                />
               </View>
             )}
           </View>
@@ -968,6 +973,33 @@ export default function AdminOverview() {
         <Text style={{ color: C.onSurfaceVariant, fontSize: 10.5 }}>XO Ethiopia operator console</Text>
         <Text style={{ color: C.onSurfaceVariant, fontSize: 10.5 }}>Amounts in ETB · GGR = 20% of wager handle</Text>
       </View>
+
+      <LiveGameInspectorModal
+        target={inspectTarget}
+        onClose={() => setInspectTarget(null)}
+        onOpenUserDetail={(uid) => router.push(`/admin/user-detail?id=${uid}` as any)}
+        onRequestCancel={(gType, rId) => {
+          setInspectTarget(null);
+          handleForceCancelGame(gType, rId);
+        }}
+        cancelingMatchId={cancelingGameId}
+      />
+
+      <ActionConfirmModal
+        visible={!!cancelTarget}
+        title="Cancel & Refund Match"
+        message={
+          cancelTarget
+            ? `Force-cancel ${cancelTarget.gameType.toUpperCase()} match (${cancelTarget.roomId.slice(0, 12)}...) and refund player stakes?`
+            : ''
+        }
+        confirmText="Cancel & Refund"
+        confirmColor="red"
+        iconName="close-circle-outline"
+        isLoading={!!cancelTarget && cancelingGameId === cancelTarget.roomId}
+        onCancel={() => setCancelTarget(null)}
+        onConfirm={confirmForceCancelGame}
+      />
     </ScrollView>
   );
 }

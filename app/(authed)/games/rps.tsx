@@ -10,24 +10,17 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
-  TouchableOpacity,
   Platform,
-  Image,
-  useWindowDimensions,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Feather, Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-
-const rpsBg = require('../../../assets/dashboard/rps-background.webp');
 
 import { useAuth } from '../../../context/authContext';
 import { useSocketActions } from '../../../context/socketContext';
 import { useToast } from '../../../context/ToastContext';
-import { colors, radius, space } from '../../../theme/tokens';
+import { colors } from '../../../theme/tokens';
 import { playWinSound, playLoseSound, playTickSound } from '../../../lib/pinTickAudio';
 import { triggerWinCelebration } from '../../../components/ui/confetti';
 
@@ -42,15 +35,9 @@ import {
   BET_TIERS,
   calculatePrize,
   getMoveDescription,
-  capitalize,
 } from '../../../lib/rps/rpsEngine';
 
-import { HandFigure } from '../../../components/rps/HandFigure';
-import { ScoreBar, TimerBar } from '../../../components/rps/Bars';
-import { ChoiceRow, LockInButton } from '../../../components/rps/ChoiceRow';
 import {
-  ReadyCountdownOverlay,
-  RoundResultBanner,
   MatchFinalSheet,
   RpsLeaveConfirmModal,
 } from '../../../components/rps/RPSOverlays';
@@ -58,11 +45,10 @@ import DesktopRpsArena from '../../../components/rps/DesktopRpsArena';
 import FriendMatchModal from '../../../components/game/FriendMatchModal';
 import SearchingView from '../../../components/game/SearchingView';
 import RpsBetSelectModal from '../../../components/game/RpsBetSelectModal';
+import { isAccountBanned } from '../../../components/BannedAccountBanner';
 
 export default function RPSScreen() {
   const router = useRouter();
-  const { width } = useWindowDimensions();
-  const isDesktop = Platform.OS === 'web' && width >= 768;
   const params = useLocalSearchParams<{
     roomId?: string;
     stakeAmount?: string;
@@ -87,6 +73,8 @@ export default function RPSScreen() {
 
   // ── State ──────────────────────────────────────────────────────────────────
   const [phase, setPhase] = useState<Phase>('idle');
+  const phaseRef = useRef<Phase>('idle');
+  phaseRef.current = phase;
   const [selectedTier, setSelectedTier] = useState<number>(BET_TIERS[0]);
 
   // Match state
@@ -99,6 +87,8 @@ export default function RPSScreen() {
 
   // Timers & Countdown
   const [countdownNum, setCountdownNum] = useState<number>(3);
+  const [shakeTick, setShakeTick] = useState<number | null>(null);
+  const [selectionPulse, setSelectionPulse] = useState<number>(0);
   const [secondsRemaining, setSecondsRemaining] = useState<number>(10);
   const chooseTimerRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -108,6 +98,8 @@ export default function RPSScreen() {
     desc: string;
   } | null>(null);
   const [showFinalSheet, setShowFinalSheet] = useState<boolean>(false);
+  const showFinalSheetRef = useRef<boolean>(false);
+  showFinalSheetRef.current = showFinalSheet;
   const [showLeaveConfirm, setShowLeaveConfirm] = useState<boolean>(false);
   const [friendModalVisible, setFriendModalVisible] = useState<boolean>(false);
   const [inviteResult, setInviteResult] = useState<any>(null);
@@ -357,6 +349,7 @@ export default function RPSScreen() {
         }
 
         case 'rps:match_cancelled': {
+          if (phaseRef.current === 'final' || showFinalSheetRef.current) break;
           toast.warning('Match cancelled', msg.payload?.reason || 'The match was cancelled.');
           resetToLobby();
           refreshProfile();
@@ -432,6 +425,25 @@ export default function RPSScreen() {
       return () => clearTimeout(timer);
     }
   }, [phase, countdownNum]);
+
+  // ── 3-2-1 Strike Beat Counter during Reveal Shake (3000ms) ────────────────
+  useEffect(() => {
+    if (phase !== 'reveal') {
+      setShakeTick(null);
+      return;
+    }
+    setShakeTick(null);
+    const t1 = setTimeout(() => { setShakeTick(3); playTickSound(); }, 450);
+    const t2 = setTimeout(() => { setShakeTick(2); playTickSound(); }, 1450);
+    const t3 = setTimeout(() => { setShakeTick(1); playTickSound(); }, 2450);
+    const t4 = setTimeout(() => setShakeTick(null), 2950);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      clearTimeout(t3);
+      clearTimeout(t4);
+    };
+  }, [phase]);
 
   // ── Actions ───────────────────────────────────────────────────────────────
   const handleFindMatch = async (overrideStake?: number) => {
@@ -527,23 +539,19 @@ export default function RPSScreen() {
     setShowLeaveConfirm(false);
   };
 
-  // ── Poses for Hand Figures ────────────────────────────────────────────────
+  // ── Poses for Hand Figures (kept fist until simultaneous reveal) ──────────
   const getPlayerPose = (): Pose => {
-    if (phase === 'reveal') return 'fist';
     if ((phase === 'roundResult' || phase === 'final') && match?.lastRound) {
       return match.lastRound.choiceYou;
     }
-    if (isLocked && selectedChoice) return selectedChoice;
-    if (selectedChoice) return selectedChoice;
     return 'fist';
   };
 
   const getOpponentPose = (): Pose => {
-    if (phase === 'reveal') return 'fist';
     if ((phase === 'roundResult' || phase === 'final') && match?.lastRound) {
       return match.lastRound.choiceOpponent;
     }
-    return 'fist'; // Hidden until reveal
+    return 'fist';
   };
 
   // ── Render: Searching State (Standard XOET Radar Scan View) ───────────────
@@ -563,6 +571,7 @@ export default function RPSScreen() {
   // ── Render: Idle / Pre-match State (Clean Popup Modal, No Foreign Lobby) ──
   if (phase === 'idle') {
     const totalBalance = (user?.available_balance || 0) + (user?.bonus_balance || 0);
+    const banned = isAccountBanned(user);
 
     return (
       <SafeAreaView style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
@@ -570,13 +579,22 @@ export default function RPSScreen() {
           visible={true}
           onClose={() => safeGoBack()}
           onConfirm={(stake: number) => {
+            if (banned) {
+              toast.error('Account restricted', 'Your account is banned and cannot play games.');
+              return;
+            }
             setSelectedTier(stake);
             void handleFindMatch(stake);
           }}
           onOpenFriendMatch={(stake?: number) => {
+            if (banned) {
+              toast.error('Account restricted', 'Your account is banned and cannot play games.');
+              return;
+            }
             if (typeof stake === 'number') setSelectedTier(stake);
             setFriendModalVisible(true);
           }}
+          disabled={banned}
           userBalance={totalBalance}
           language="en"
           defaultAmount={selectedTier}
@@ -592,172 +610,42 @@ export default function RPSScreen() {
     );
   }
 
-  // ── Render: Live Match Stage ──────────────────────────────────────────────
+  // ── Render: Live Match Stage (Unified rock-paper-scissors-ui-design) ───────
   const { fee, prize } = calculatePrize(match?.stakeAmount || selectedTier);
 
+  const StageRoot = Platform.OS === 'web' ? View : SafeAreaView;
+
   return (
-    <SafeAreaView style={[styles.container, isDesktop && { backgroundColor: colors.bgDeep }]}>
-      {/* Background Plate & Ambient Overlay on Mobile only */}
-      {!isDesktop && (
-        <>
-          <Image source={rpsBg} style={styles.bgPlate} resizeMode="cover" />
-          <View style={styles.bgOverlay} />
-        </>
-      )}
-
-      {isDesktop ? (
-        <DesktopRpsArena
-          phase={phase}
-          round={match?.currentRound || 1}
-          bestOf={match?.bestOf || 3}
-          potAmount={calculatePrize(match?.stakeAmount || selectedTier).pot}
-          scoreYou={match?.scoreYou || 0}
-          scoreOpponent={match?.scoreOpponent || 0}
-          winsNeeded={match?.winsNeeded || 2}
-          youName={user?.display_name || user?.username || 'You'}
-          opponentName={match?.opponentUsername || 'Opponent'}
-          youAvatar={user?.avatar}
-          opponentAvatar={(match as any)?.opponentAvatar}
-          selectedChoice={selectedChoice}
-          isLocked={isLocked}
-          opponentLocked={opponentLocked}
-          secondsRemaining={secondsRemaining}
-          totalSeconds={10}
-          opponentPose={getOpponentPose()}
-          playerPose={getPlayerPose()}
-          roundOutcome={match?.lastRound?.outcome}
-          onSelectChoice={handleLockChoice}
-          onLockChoice={handleLockChoice}
-          onLeaveGame={handleLeaveGame}
-        />
-      ) : (
-        <View style={styles.arenaWrapper}>
-          {/* Game Header */}
-          <View style={styles.gameHeader}>
-            <TouchableOpacity
-              onPress={handleLeaveGame}
-              style={styles.backButton}
-              accessibilityRole="button"
-              accessibilityLabel="Leave match"
-            >
-              <Feather name="arrow-left" size={20} color={colors.textSoft} />
-            </TouchableOpacity>
-
-            <View style={styles.matchMetaRow}>
-              <View style={styles.roundBadge}>
-                <Text style={styles.matchRoundText}>
-                  Round {match?.currentRound || 1} of {match?.bestOf || 3}
-                </Text>
-              </View>
-              <View style={styles.potBadge}>
-                <Ionicons name="trophy" size={12} color={colors.gold} />
-                <Text style={styles.matchPotText}>Pot: {calculatePrize(match?.stakeAmount || selectedTier).pot} ETB</Text>
-              </View>
-            </View>
-
-            <View style={styles.statusBadge}>
-              <Text style={styles.statusBadgeText}>{capitalize(phase)}</Text>
-            </View>
-          </View>
-
-          {/* Score Bar */}
-          <ScoreBar
-            scoreYou={match?.scoreYou || 0}
-            scoreOpponent={match?.scoreOpponent || 0}
-            winsNeeded={match?.winsNeeded || 2}
-            youName={user?.display_name || user?.username || 'You'}
-            opponentName={match?.opponentUsername || 'Opponent'}
-            youAvatar={user?.avatar}
-            opponentAvatar={(match as any)?.opponentAvatar}
-          />
-
-          {/* Game Stage (Hands with Center Clash Line) */}
-          <View style={styles.gameStage}>
-            {/* Opponent Hand (Top) */}
-            <View style={styles.opponentHandArea}>
-              <HandFigure
-                side="top"
-                pose={getOpponentPose()}
-                phase={phase}
-                locked={opponentLocked}
-                outcome={match?.lastRound?.outcome}
-                scale={1}
-              />
-              {opponentLocked && phase === 'choose' && (
-                <View style={styles.opponentLockedBadge}>
-                  <Feather name="check" size={12} color={colors.success} />
-                  <Text style={styles.opponentLockedText}>Opponent locked</Text>
-                </View>
-              )}
-            </View>
-
-            {/* Center Clash Dividing Line */}
-            <View style={styles.centerClashLineWrap}>
-              <View style={styles.clashLineBeam} />
-              <View style={styles.clashCenterNode}>
-                <Ionicons name="flash" size={13} color={colors.primary} />
-              </View>
-            </View>
-
-            {/* Player Hand (Bottom) */}
-            <View style={styles.playerHandArea}>
-              <HandFigure
-                side="bottom"
-                pose={getPlayerPose()}
-                phase={phase}
-                locked={isLocked}
-                outcome={match?.lastRound?.outcome}
-                scale={1}
-              />
-            </View>
-          </View>
-
-          {/* Bottom Controls Area */}
-          <View style={styles.bottomControlsArea}>
-            {/* Timer Bar (during choose phase) */}
-            {phase === 'choose' && (
-              <TimerBar secondsRemaining={secondsRemaining} totalSeconds={10} />
-            )}
-
-            {/* Choice Row */}
-            <ChoiceRow
-              selected={selectedChoice}
-              locked={isLocked}
-              disabled={phase !== 'choose'}
-              onSelect={(choice) => setSelectedChoice(choice)}
-            />
-
-            {/* Lock In Button */}
-            <LockInButton
-              phase={phase}
-              selected={selectedChoice}
-              locked={isLocked}
-              onLock={handleLockChoice}
-            />
-          </View>
-        </View>
-      )}
-
-      {/* Countdown Overlay */}
-      {phase === 'countdown' && countdownNum > 0 && (
-        <ReadyCountdownOverlay count={countdownNum} bestOf={match?.bestOf || 3} />
-      )}
-
-      {/* Center Reveal Animation Badge */}
-      {phase === 'reveal' && (
-        <View style={styles.shootBadge}>
-          <Ionicons name="flash" size={16} color={colors.primary} />
-          <Text style={styles.shootBadgeText}>Reveal</Text>
-        </View>
-      )}
-
-      {/* Center Round Banner */}
-      {roundBanner && phase === 'roundResult' && (
-        <RoundResultBanner
-          outcome={roundBanner.outcome}
-          moveDescription={roundBanner.desc}
-        />
-      )}
+    <StageRoot style={styles.container}>
+      <DesktopRpsArena
+        phase={phase}
+        countdownNum={countdownNum}
+        shakeTick={shakeTick}
+        round={match?.currentRound || 1}
+        bestOf={match?.bestOf || 3}
+        potAmount={calculatePrize(match?.stakeAmount || selectedTier).pot}
+        scoreYou={match?.scoreYou || 0}
+        scoreOpponent={match?.scoreOpponent || 0}
+        winsNeeded={match?.winsNeeded || 2}
+        youName={user?.display_name || user?.username || 'You'}
+        opponentName={match?.opponentUsername || 'Opponent'}
+        selectedChoice={selectedChoice}
+        selectionPulse={selectionPulse}
+        isLocked={isLocked}
+        opponentLocked={opponentLocked}
+        secondsRemaining={secondsRemaining}
+        totalSeconds={10}
+        opponentPose={getOpponentPose()}
+        playerPose={getPlayerPose()}
+        roundOutcome={match?.lastRound?.outcome}
+        roundMoveDesc={roundBanner?.desc}
+        onSelectChoice={(choice) => {
+          setSelectedChoice(choice);
+          setSelectionPulse((v) => v + 1);
+        }}
+        onLockChoice={() => handleLockChoice()}
+        onLeaveGame={handleLeaveGame}
+      />
 
       {/* Forfeit Confirmation Modal */}
       <RpsLeaveConfirmModal
@@ -788,187 +676,15 @@ export default function RPSScreen() {
           safeGoBack();
         }}
       />
-    </SafeAreaView>
+    </StageRoot>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.bgDeep,
-  },
-  backButton: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.pill,
-    backgroundColor: colors.card,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  bgPlate: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
     width: '100%',
-    height: '100%',
-  },
-  bgOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(8, 11, 18, 0.82)',
-  },
-  arenaWrapper: {
-    flex: 1,
-    width: '100%',
-    justifyContent: 'space-between',
-  },
-  gameHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: space.lg,
-    paddingVertical: space.md,
-    width: '100%',
-  },
-  matchMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-  },
-  roundBadge: {
-    backgroundColor: colors.cardRaised,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    paddingHorizontal: space.md,
-    paddingVertical: space.xs,
-    borderRadius: radius.md,
-  },
-  potBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.xs,
-    backgroundColor: colors.tintGold,
-    borderWidth: 1,
-    borderColor: colors.gold,
-    paddingHorizontal: space.md,
-    paddingVertical: space.xs,
-    borderRadius: radius.md,
-  },
-  matchRoundText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  matchPotText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: colors.gold,
-  },
-  statusBadge: {
-    paddingHorizontal: space.md,
-    paddingVertical: space.xs,
-    borderRadius: radius.md,
-    backgroundColor: colors.tintPrimary,
-    borderWidth: 1,
-    borderColor: colors.primary,
-  },
-  statusBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.primary,
-  },
-  gameStage: {
-    flex: 1,
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: space.md,
-    position: 'relative',
-    width: '100%',
-  },
-  opponentHandArea: {
-    alignItems: 'center',
-    justifyContent: 'flex-start',
-    zIndex: 2,
-  },
-  centerClashLineWrap: {
-    position: 'absolute',
-    top: '50%',
-    left: 0,
-    right: 0,
-    height: 24,
-    marginTop: -12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 1,
-  },
-  clashLineBeam: {
-    position: 'absolute',
-    left: space.lg,
-    right: space.lg,
-    height: 2,
-    backgroundColor: colors.borderStrong,
-  },
-  clashCenterNode: {
-    width: 28,
-    height: 28,
-    borderRadius: radius.pill,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  shootBadge: {
-    position: 'absolute',
-    top: '44%',
-    zIndex: 20,
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    backgroundColor: colors.card,
-    paddingHorizontal: space.xxl,
-    paddingVertical: space.md,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.primary,
-  },
-  shootBadgeText: {
-    color: colors.text,
-    fontSize: 15,
-    fontWeight: '800',
-  },
-  opponentLockedBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.xs,
-    backgroundColor: colors.card,
-    paddingHorizontal: space.md,
-    paddingVertical: space.xs,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.success,
-    marginTop: space.xs,
-  },
-  opponentLockedText: {
-    fontSize: 11,
-    color: colors.success,
-    fontWeight: '700',
-  },
-  playerHandArea: {
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    zIndex: 2,
-  },
-  bottomControlsArea: {
-    width: '100%',
-    paddingBottom: space.sm,
+    backgroundColor: '#08070f',
+    ...(Platform.OS === 'web' ? ({ height: '100dvh', minHeight: '100dvh' } as any) : {}),
   },
 });

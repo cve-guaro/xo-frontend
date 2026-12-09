@@ -56,6 +56,10 @@ export default function UserDetail() {
   const [txDetailModal, setTxDetailModal] = useState<any>(null);
   const [boardStep, setBoardStep] = useState(0);
   const [confirmAction, setConfirmAction] = useState<'ban' | 'delete' | null>(null);
+  const [banModalVisible, setBanModalVisible] = useState(false);
+  const [banTypeChoice, setBanTypeChoice] = useState<'temporary' | 'permanent'>('temporary');
+  const [banDurationHours, setBanDurationHours] = useState<string>('24');
+  const [banReasonInput, setBanReasonInput] = useState<string>('');
 
   const fetchData = useCallback(async () => {
     if (!userId) { setLoading(false); return; }
@@ -253,7 +257,16 @@ export default function UserDetail() {
               borderColor: isBanned ? alpha(C.success, 0.3) : alpha(C.error, 0.3),
             }}
             disabled={actionLoading}
-            onPress={() => setConfirmAction('ban')}
+            onPress={() => {
+              if (isBanned) {
+                setConfirmAction('ban');
+              } else {
+                setBanTypeChoice('temporary');
+                setBanDurationHours('24');
+                setBanReasonInput('');
+                setBanModalVisible(true);
+              }
+            }}
           >
             <Ionicons name={isBanned ? "checkmark-circle-outline" : "ban-outline"} size={14} color={isBanned ? C.success : C.error} />
             <Text style={{ color: isBanned ? C.success : C.error, fontSize: 11.5, fontWeight: '700' }}>
@@ -731,6 +744,180 @@ export default function UserDetail() {
           </Modal>
         );
       })()}
+
+      {/* Ban Configuration Modal (Temporary vs Permanent + Duration + Reason) */}
+      <Modal
+        visible={banModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => !actionLoading && setBanModalVisible(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', alignItems: 'center', padding: 24 }}>
+          <View style={[s.modalContainer, { backgroundColor: C.surface, borderColor: C.border, width: '100%', maxWidth: 460 }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Ionicons name="ban-outline" size={20} color={C.error} />
+                <Text style={[s.modalTitle, { color: C.onSurface, marginBottom: 0 }]}>Ban Player</Text>
+              </View>
+              <TouchableOpacity onPress={() => !actionLoading && setBanModalVisible(false)} style={s.modalCloseBtn}>
+                <Ionicons name="close" size={20} color={C.onSurfaceVariant} />
+              </TouchableOpacity>
+            </View>
+
+            <Text style={{ color: C.onSurfaceVariant, fontSize: 12, marginBottom: 14, lineHeight: 18 }}>
+              Banned users cannot play XO, Spin, or RPS, cannot deposit or withdraw, and cannot edit their profile. They also receive an inbox notice and top banner.
+            </Text>
+
+            <Text style={[s.fieldLabel, { color: C.onSurfaceVariant }]}>BAN TYPE</Text>
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
+              <TouchableOpacity
+                onPress={() => setBanTypeChoice('temporary')}
+                style={{
+                  flex: 1,
+                  paddingVertical: 10,
+                  paddingHorizontal: 12,
+                  borderRadius: 10,
+                  borderWidth: 1.5,
+                  borderColor: banTypeChoice === 'temporary' ? '#F59E0B' : C.border,
+                  backgroundColor: banTypeChoice === 'temporary' ? 'rgba(245, 158, 11, 0.14)' : C.surfaceContainerLow,
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{ color: banTypeChoice === 'temporary' ? '#FBBF24' : C.onSurface, fontSize: 12, fontWeight: '800' }}>
+                  Temporary Ban
+                </Text>
+                <Text style={{ color: C.onSurfaceVariant, fontSize: 10, marginTop: 2 }}>Yellow banner · Auto-expires</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => setBanTypeChoice('permanent')}
+                style={{
+                  flex: 1,
+                  paddingVertical: 10,
+                  paddingHorizontal: 12,
+                  borderRadius: 10,
+                  borderWidth: 1.5,
+                  borderColor: banTypeChoice === 'permanent' ? C.error : C.border,
+                  backgroundColor: banTypeChoice === 'permanent' ? 'rgba(239, 68, 68, 0.14)' : C.surfaceContainerLow,
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{ color: banTypeChoice === 'permanent' ? '#F87171' : C.onSurface, fontSize: 12, fontWeight: '800' }}>
+                  Permanent Ban
+                </Text>
+                <Text style={{ color: C.onSurfaceVariant, fontSize: 10, marginTop: 2 }}>Red banner · Until unbanned</Text>
+              </TouchableOpacity>
+            </View>
+
+            {banTypeChoice === 'temporary' && (
+              <View style={{ marginBottom: 14 }}>
+                <Text style={[s.fieldLabel, { color: C.onSurfaceVariant }]}>DURATION (HOURS)</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                  {[
+                    { label: '6h', val: '6' },
+                    { label: '24h', val: '24' },
+                    { label: '3 days', val: '72' },
+                    { label: '7 days', val: '168' },
+                    { label: '30 days', val: '720' },
+                  ].map((p) => {
+                    const active = banDurationHours === p.val;
+                    return (
+                      <TouchableOpacity
+                        key={p.val}
+                        onPress={() => setBanDurationHours(p.val)}
+                        style={{
+                          paddingHorizontal: 10,
+                          paddingVertical: 6,
+                          borderRadius: 8,
+                          borderWidth: 1,
+                          borderColor: active ? '#F59E0B' : C.border,
+                          backgroundColor: active ? 'rgba(245, 158, 11, 0.16)' : C.surfaceContainerLow,
+                        }}
+                      >
+                        <Text style={{ color: active ? '#FBBF24' : C.onSurfaceVariant, fontSize: 11, fontWeight: '700' }}>
+                          {p.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+                <View style={[s.fieldInput, { backgroundColor: C.surfaceContainerLowest, borderColor: C.border }]}>
+                  <TextInput
+                    style={[s.textInput, { color: C.onSurface }]}
+                    value={banDurationHours}
+                    onChangeText={(txt) => setBanDurationHours(txt.replace(/[^0-9]/g, ''))}
+                    keyboardType="numeric"
+                    placeholder="Hours (e.g. 24)"
+                    placeholderTextColor={C.onSurfaceVariant}
+                  />
+                </View>
+              </View>
+            )}
+
+            <Text style={[s.fieldLabel, { color: C.onSurfaceVariant }]}>REASON (OPTIONAL)</Text>
+            <View style={[s.fieldInput, { backgroundColor: C.surfaceContainerLowest, borderColor: C.border, marginBottom: 14 }]}>
+              <TextInput
+                style={[s.textInput, { color: C.onSurface }]}
+                value={banReasonInput}
+                onChangeText={setBanReasonInput}
+                placeholder="e.g. Policy violation or suspicious activity"
+                placeholderTextColor={C.onSurfaceVariant}
+              />
+            </View>
+
+            <View style={s.modalActions}>
+              <TouchableOpacity
+                onPress={() => setBanModalVisible(false)}
+                disabled={actionLoading}
+                style={[s.modalBtnCancel, { backgroundColor: C.surfaceContainerLow, borderWidth: 1, borderColor: C.border }]}
+              >
+                <Text style={[s.modalBtnText, { color: C.onSurfaceVariant }]}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                disabled={actionLoading || (banTypeChoice === 'temporary' && !(Number(banDurationHours) > 0))}
+                onPress={async () => {
+                  setActionLoading(true);
+                  try {
+                    const hrs = Number(banDurationHours) || 24;
+                    const res = await fetch(`${API_URL}/admin/users/${userId}/ban`, {
+                      method: 'PATCH',
+                      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'x-platform': 'web' },
+                      body: JSON.stringify({
+                        banned: true,
+                        banType: banTypeChoice,
+                        durationHours: banTypeChoice === 'temporary' ? hrs : null,
+                        reason: banReasonInput.trim() || undefined,
+                      }),
+                    });
+                    if (!res.ok) {
+                      const errData = await res.json().catch(() => ({}));
+                      Alert.alert('Ban failed', errData?.error || 'Could not update ban status.');
+                    } else {
+                      await fetchData();
+                      setBanModalVisible(false);
+                    }
+                  } catch (e) {
+                    console.error(e);
+                  } finally {
+                    setActionLoading(false);
+                  }
+                }}
+                style={[
+                  s.modalBtnSave,
+                  {
+                    backgroundColor: banTypeChoice === 'temporary' ? '#D97706' : C.error,
+                    opacity: actionLoading || (banTypeChoice === 'temporary' && !(Number(banDurationHours) > 0)) ? 0.55 : 1,
+                  },
+                ]}
+              >
+                <Text style={s.modalBtnText}>
+                  {actionLoading ? 'Applying...' : banTypeChoice === 'temporary' ? 'Apply Temp Ban' : 'Apply Perm Ban'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       <ActionConfirmModal
         visible={!!confirmAction}

@@ -245,16 +245,24 @@ export default function User360View({
                       <Text style={[s.profileUsername, { color: P.text }]} numberOfLines={1}>
                         {targetUser?.display_name || targetUser?.username || 'Player'}
                       </Text>
-                      <View style={[s.statusBadge, { backgroundColor: isBanned ? P.dangerSubtle : P.successSubtle }]}>
-                        <View style={[s.statusDot, { backgroundColor: isBanned ? P.danger : P.success }]} />
-                        <Text style={[s.statusBadgeText, { color: isBanned ? P.danger : P.success }]}>
-                          {isBanned ? 'Suspended' : 'Active'}
+                      <View style={[s.statusBadge, { backgroundColor: isBanned ? (targetUser?.ban_type === 'temporary' ? P.warningSubtle : P.dangerSubtle) : P.successSubtle }]}>
+                        <View style={[s.statusDot, { backgroundColor: isBanned ? (targetUser?.ban_type === 'temporary' ? P.warning : P.danger) : P.success }]} />
+                        <Text style={[s.statusBadgeText, { color: isBanned ? (targetUser?.ban_type === 'temporary' ? P.warning : P.danger) : P.success }]}>
+                          {isBanned ? (targetUser?.ban_type === 'temporary' ? 'Temp Banned' : 'Perm Banned') : 'Active'}
                         </Text>
                       </View>
                     </View>
                     <Text style={[s.profilePhone, { color: P.textMuted }]}>
                       @{targetUser?.username || 'unknown'} · {targetUser?.number || 'No phone'}
                     </Text>
+                    {isBanned && (targetUser?.banned_until || targetUser?.ban_reason) && (
+                      <Text style={{ color: targetUser?.ban_type === 'temporary' ? P.warning : P.danger, fontSize: 11, fontWeight: '600', marginTop: 2 }}>
+                        {targetUser?.ban_type === 'temporary' && targetUser?.banned_until
+                          ? `Until ${new Date(targetUser.banned_until).toLocaleString()}`
+                          : 'Permanent suspension'}
+                        {targetUser?.ban_reason ? ` · ${targetUser.ban_reason}` : ''}
+                      </Text>
+                    )}
                   </View>
                 </View>
 

@@ -39,6 +39,7 @@ interface InviteFriendsModalProps {
   onClose: () => void;
   mode: "5_PLAYER" | "RAIL";
   entryAmount?: number;
+  roundId?: string;
   onInviteSent?: (targetUserId: string, targetUsername: string) => void;
 }
 
@@ -47,6 +48,7 @@ export default function InviteFriendsModal({
   onClose,
   mode,
   entryAmount = 100,
+  roundId,
   onInviteSent,
 }: InviteFriendsModalProps) {
   const { user, token, language } = useAuth();
@@ -213,6 +215,7 @@ export default function InviteFriendsModal({
         targetUserId: item.id,
         mode,
         entryAmount,
+        ...(roundId ? { roundId } : {}),
         token,
       });
 

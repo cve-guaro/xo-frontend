@@ -83,6 +83,7 @@ import LatestWinningsCard from "../../../components/game/LatestWinningsCard";
 import PromotionalBannersRow from "../../../components/home/PromotionalBannersRow";
 import Avatar from "../../../components/ui/Avatar";
 import { SegmentedTabs, CtaButton } from "../../../theme/ui";
+import { RouteLoadingSkeleton } from "../../../components/SkeletonLoading";
 import { colors } from "../../../theme/tokens";
 
 
@@ -1033,17 +1034,7 @@ export default function Landing() {
 
 
   if (booting) {
-    return (
-      <View style={styles.boot}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 3, marginBottom: 14 }}>
-          <Text style={{ color: "#FF1744", fontSize: 26, fontWeight: "900", fontFamily: "Space Grotesk, sans-serif" }}>X</Text>
-          <Text style={{ color: "#00BFFF", fontSize: 26, fontWeight: "900", fontFamily: "Space Grotesk, sans-serif" }}>O</Text>
-          <Text style={{ color: "#FFFFFF", fontSize: 16, fontWeight: "900", marginLeft: 6, letterSpacing: 2, fontFamily: "Space Grotesk, sans-serif" }}>ETHIOPIA</Text>
-        </View>
-        <ActivityIndicator size="small" color="#00BFFF" />
-        <Text style={styles.bootText}>{isEN ? "Entering Arena..." : "ወደ ጨዋታው በመግባት ላይ..."}</Text>
-      </View>
-    );
+    return <RouteLoadingSkeleton />;
   }
 
 
@@ -1596,6 +1587,7 @@ export default function Landing() {
         userBalance={balance}
         language={language}
         onConfirm={(amount) => {
+          setRpsBetModalVisible(false);
           handleStartRpsMatchmaking(amount);
         }}
         onOpenFriendMatch={() => {

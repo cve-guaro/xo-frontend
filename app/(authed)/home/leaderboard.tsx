@@ -321,7 +321,7 @@ export default function LeaderboardScreen() {
     return (
       <View style={s.rootContainer}>
         {/* Dark background */}
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: "#0a0e1a" }]} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: "#060613" }]} />
 
         {/* Modals */}
         <WebDepositModal visible={depositVisible} onClose={() => setDepositVisible(false)} user={user} token={token || undefined} onSuccess={refreshProfile} />
@@ -373,70 +373,54 @@ export default function LeaderboardScreen() {
                 </View>
               ) : (
                 <>
-                  {/* ── 1. TOP HERO BANNER (Golden Texture Gradient + Big Animated Left Countdown, Minimalistic) ── */}
+                  {/* ── 1. TOP HERO BANNER (Reference Pill Layout + Golden Right Glow) ── */}
                   <View style={s.lbHeroBanner}>
                     <Image
                       source={require("../../../assets/promotions/promo-rewards-bg-v2.webp")}
-                      style={[StyleSheet.absoluteFillObject, { opacity: 0.42 }]}
+                      style={[StyleSheet.absoluteFillObject, { opacity: 0.22 }]}
                       resizeMode="cover"
                     />
                     <LinearGradient
-                      colors={["rgba(245, 182, 66, 0.32)", "rgba(180, 120, 22, 0.16)", "rgba(12, 16, 29, 0.96)"]}
-                      locations={[0, 0.5, 1]}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 0, y: 1 }}
+                      colors={["rgba(13, 13, 18, 0.96)", "rgba(13, 13, 18, 0.88)", "rgba(245, 182, 66, 0.36)"]}
+                      locations={[0, 0.58, 1]}
+                      start={{ x: 0, y: 0.5 }}
+                      end={{ x: 1, y: 0.5 }}
                       style={StyleSheet.absoluteFillObject}
                     />
 
-                    {/* Left: Big Animated Golden Countdown Timer */}
-                    <View style={s.lbHeroTimerCard}>
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 6 }}>
-                        <Ionicons name="time-outline" size={14} color="#F5B642" />
-                        <Text style={s.lbHeroTimerLabel}>{isEN ? "WEEKLY RESET IN" : "ሳምንታዊ ቀሪ ጊዜ"}</Text>
+                    {/* Left: Minimal Trophy Icon + Golden Headline */}
+                    <View style={s.lbHeroInfoLeft}>
+                      <View style={s.lbHeroTrophyStage}>
+                        <Ionicons name="trophy" size={18} color="#F5B642" />
                       </View>
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                        <View style={s.lbTimerUnit}>
-                          <SlidingNumber value={String(cdDays).padStart(2, "0")} fontSize={28} color="#FDE68A" fontWeight="900" />
-                          <Text style={s.lbTimerUnitLabel}>{isEN ? "DAYS" : "ቀን"}</Text>
-                        </View>
-                        <Text style={s.lbTimerColon}>:</Text>
-                        <View style={s.lbTimerUnit}>
-                          <SlidingNumber value={String(cdHours).padStart(2, "0")} fontSize={28} color="#FDE68A" fontWeight="900" />
-                          <Text style={s.lbTimerUnitLabel}>{isEN ? "HRS" : "ሰዓት"}</Text>
-                        </View>
-                        <Text style={s.lbTimerColon}>:</Text>
-                        <View style={s.lbTimerUnit}>
-                          <SlidingNumber value={String(cdMins).padStart(2, "0")} fontSize={28} color="#FDE68A" fontWeight="900" />
-                          <Text style={s.lbTimerUnitLabel}>{isEN ? "MIN" : "ደቂቃ"}</Text>
-                        </View>
-                        <Text style={s.lbTimerColon}>:</Text>
-                        <View style={s.lbTimerUnit}>
-                          <SlidingNumber value={String(cdSecs).padStart(2, "0")} fontSize={28} color="#F5B642" fontWeight="900" />
-                          <Text style={s.lbTimerUnitLabel}>{isEN ? "SEC" : "ሰከንድ"}</Text>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap", flex: 1 }}>
+                        <Text style={s.lbHeroTitle}>
+                          {timeframe === "alltime"
+                            ? (isEN ? "All-time " : "የሁሉም ጊዜ ")
+                            : (isEN ? "Weekly " : "ሳምንታዊ ")}
+                          <Text style={{ color: "#F5B642" }}>
+                            {isEN ? "champions" : "አሸናፊዎች"}
+                          </Text>
+                        </Text>
+                        <Ionicons name="chevron-forward" size={16} color="rgba(255,255,255,0.45)" />
+                        <View style={s.lbPlayersPill}>
+                          <Text style={s.lbPlayersPillText}>{totalParticipants} {isEN ? "players" : "ተጫዋቾች"}</Text>
                         </View>
                       </View>
                     </View>
 
-                    {/* Right: Minimal Title & Info */}
-                    <View style={s.lbHeroInfoRight}>
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                        <View style={s.lbHeroTrophyStage}>
-                          <Ionicons name="trophy" size={22} color="#F5B642" />
-                        </View>
-                        <Text style={s.lbHeroTitle}>
-                          {timeframe === "alltime"
-                            ? (isEN ? "All-time champions" : "የሁሉም ጊዜ አሸናፊዎች")
-                            : (isEN ? "Weekly champions" : "ሳምንታዊ አሸናፊዎች")}
-                        </Text>
-                        <View style={s.lbPlayersPill}>
-                          <Text style={s.lbPlayersPillText}>{totalParticipants} players</Text>
-                        </View>
-                      </View>
-                      <Text style={s.lbHeroDesc}>
-                        {isEN
-                          ? "Compete in XO, Spin & RPS matches to climb the rankings."
-                          : "በ XO፣ ስፒን እና RPS በመጫወት ደረጃዎን ያሳድጉ።"}
+                    {/* Right: Sleek Frosted Countdown Pill (`X days HH : MM : SS`) */}
+                    <View style={s.lbHeroTimerPill}>
+                      <Text style={s.lbTimerDaysText}>
+                        {cdDays} {cdDays === 1 ? (isEN ? "day" : "ቀን") : (isEN ? "days" : "ቀናት")}
                       </Text>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+                        <SlidingNumber value={String(cdHours).padStart(2, "0")} fontSize={16} color="#FFFFFF" fontWeight="800" />
+                        <Text style={s.lbTimerColon}>:</Text>
+                        <SlidingNumber value={String(cdMins).padStart(2, "0")} fontSize={16} color="#FFFFFF" fontWeight="800" />
+                        <Text style={s.lbTimerColon}>:</Text>
+                        <SlidingNumber value={String(cdSecs).padStart(2, "0")} fontSize={16} color="#FFFFFF" fontWeight="800" />
+                      </View>
                     </View>
                   </View>
 
@@ -649,24 +633,28 @@ export default function LeaderboardScreen() {
           <Ionicons name="chevron-back" size={20} color="#ffffff" />
         </TouchableOpacity>
 
-        {/* Center: Title + Big Golden Animated Countdown */}
-        <View style={{ alignItems: "center" }}>
+        {/* Center: Title + Compact Golden Pill Countdown */}
+        <View style={{ alignItems: "center", gap: 6 }}>
           <Text style={{
             color: "#ffffff",
             fontSize: 15,
             fontWeight: "900",
-            letterSpacing: 0.5,
+            letterSpacing: 0.3,
           }}>
-            {isEN ? "WEEKLY CHAMPIONS" : "የመሪዎች ሰሌዳ"}
+            {isEN ? "Weekly " : "ሳምንታዊ "}
+            <Text style={{ color: "#F5B642" }}>{isEN ? "champions" : "አሸናፊዎች"}</Text>
           </Text>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 4 }}>
-            <Ionicons name="time-outline" size={14} color="#F5B642" />
-            <SlidingNumber
-              value={`${String(days).padStart(2, "0")}d ${String(hours).padStart(2, "0")}h ${String(minutes).padStart(2, "0")}m ${String(seconds).padStart(2, "0")}s`}
-              fontSize={13}
-              color="#F5B642"
-              fontWeight="900"
-            />
+          <View style={s.lbMobileTimerPill}>
+            <Text style={{ color: "rgba(255,255,255,0.88)", fontSize: 11.5, fontWeight: "700" }}>
+              {days} {days === 1 ? (isEN ? "day" : "ቀን") : (isEN ? "days" : "ቀናት")}
+            </Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
+              <SlidingNumber value={String(hours).padStart(2, "0")} fontSize={12.5} color="#FFFFFF" fontWeight="800" />
+              <Text style={{ color: "#F5B642", fontSize: 12.5, fontWeight: "900" }}>:</Text>
+              <SlidingNumber value={String(minutes).padStart(2, "0")} fontSize={12.5} color="#FFFFFF" fontWeight="800" />
+              <Text style={{ color: "#F5B642", fontSize: 12.5, fontWeight: "900" }}>:</Text>
+              <SlidingNumber value={String(seconds).padStart(2, "0")} fontSize={12.5} color="#FFFFFF" fontWeight="800" />
+            </View>
           </View>
         </View>
 
@@ -1106,7 +1094,7 @@ export default function LeaderboardScreen() {
 
 
 const s = StyleSheet.create({
-  rootContainer: { flex: 1, backgroundColor: "#0a0e1a" },
+  rootContainer: { flex: 1, backgroundColor: "#060613" },
 
   // Header Style (Same as gameplay & history headers)
   header: {
@@ -1670,60 +1658,67 @@ const s = StyleSheet.create({
     borderRadius: 12,
   },
   lbHeroBanner: {
-    borderRadius: 18,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: "rgba(245, 182, 66, 0.38)",
-    paddingHorizontal: 24,
-    paddingVertical: 20,
+    borderColor: "rgba(245, 182, 66, 0.24)",
+    paddingHorizontal: 18,
+    paddingVertical: 12,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     flexWrap: "wrap",
-    gap: 20,
+    gap: 14,
     position: "relative",
     overflow: "hidden",
-    backgroundColor: "#14110b",
+    backgroundColor: "#0e0e13",
   },
-  lbHeroTimerCard: {
-    backgroundColor: "rgba(10, 12, 20, 0.65)",
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: "rgba(245, 182, 66, 0.32)",
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-  },
-  lbHeroTimerLabel: {
-    color: "#F5B642",
-    fontSize: 10.5,
-    fontWeight: "800",
-    letterSpacing: 1,
-  },
-  lbTimerUnit: {
+  lbHeroInfoLeft: {
+    flex: 1,
+    minWidth: 220,
+    flexDirection: "row",
     alignItems: "center",
+    gap: 12,
   },
-  lbTimerUnitLabel: {
-    color: "rgba(245, 182, 66, 0.72)",
-    fontSize: 9.5,
-    fontWeight: "800",
-    letterSpacing: 0.6,
-    marginTop: 2,
+  lbHeroTimerPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "rgba(20, 18, 24, 0.85)",
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.10)",
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    ...(Platform.OS === "web" ? { boxShadow: "0 4px 18px rgba(245, 182, 66, 0.14)" } as any : {}),
+  },
+  lbTimerDaysText: {
+    color: "#FFFFFF",
+    fontSize: 15,
+    fontWeight: "700",
+    letterSpacing: -0.2,
   },
   lbTimerColon: {
     color: "#F5B642",
-    fontSize: 24,
+    fontSize: 16,
     fontWeight: "900",
-    marginBottom: 14,
+    lineHeight: 20,
   },
-  lbHeroInfoRight: {
-    flex: 1,
-    minWidth: 260,
-    justifyContent: "center",
+  lbMobileTimerPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "rgba(18, 16, 24, 0.88)",
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: "rgba(245, 182, 66, 0.28)",
+    paddingHorizontal: 12,
+    paddingVertical: 4,
   },
   lbHeroTrophyStage: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: "rgba(245, 182, 66, 0.15)",
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: "rgba(245, 182, 66, 0.14)",
     borderWidth: 1,
     borderColor: "rgba(245, 182, 66, 0.35)",
     alignItems: "center",
@@ -1731,9 +1726,9 @@ const s = StyleSheet.create({
   },
   lbHeroTitle: {
     color: "#FFFFFF",
-    fontSize: 20,
-    fontWeight: "900",
-    letterSpacing: -0.3,
+    fontSize: 17,
+    fontWeight: "800",
+    letterSpacing: -0.2,
   },
   lbPlayersPill: {
     paddingHorizontal: 9,

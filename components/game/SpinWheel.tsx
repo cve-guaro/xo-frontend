@@ -69,11 +69,7 @@ type SpinWheelProps = {
   flashingUserIds?: string[];
 };
 
-// Sample realistic players matching Reference Mockup Image
-const SAMPLE_PREVIEW_PLAYERS: Player[] = [
-  { userId: "p_user", username: "guest_3", seatIndex: 0, stake: 50, percent: 63, isUser: true } as any,
-  { userId: "p_natnael", username: "natnael_60", seatIndex: 1, stake: 30, percent: 38 } as any,
-];
+const EMPTY_RAIL_SEGMENTS = 6;
 
 const polarToCartesian = (cx: number, cy: number, r: number, angleInDegrees: number) => {
   const angleInRadians = (angleInDegrees - 90) * Math.PI / 180.0;
@@ -84,6 +80,15 @@ const polarToCartesian = (cx: number, cy: number, r: number, angleInDegrees: num
 };
 
 const getArcPath = (cx: number, cy: number, r: number, startAngle: number, endAngle: number) => {
+  if (endAngle - startAngle >= 359.9) {
+    // Full circle path using two 180-deg arcs so single-player 100% slice fills properly in SVG
+    return [
+      "M", cx, cy - r,
+      "A", r, r, 0, 1, 1, cx, cy + r,
+      "A", r, r, 0, 1, 1, cx, cy - r,
+      "Z",
+    ].join(" ");
+  }
   const start = polarToCartesian(cx, cy, r, endAngle);
   const end = polarToCartesian(cx, cy, r, startAngle);
   const largeArcFlag = endAngle - startAngle <= 180 ? "0" : "1";
@@ -170,9 +175,10 @@ const SpinWheel = memo(function SpinWheel({
   const r = size * 0.44;
   const is5Player = mode === "5_PLAYER";
 
-  // Use active players or sample preview players from Reference Image
-  const activePlayers = (players && players.length > 0) ? players : SAMPLE_PREVIEW_PLAYERS;
-  const playerCount = is5Player ? (players.length > 0 ? 5 : activePlayers.length) : Math.max(activePlayers.length, 1);
+  // Real active players only (zero demo fallbacks)
+  const activePlayers = React.useMemo(() => (players && players.length > 0 ? players : []), [players]);
+  const hasRealPlayers = activePlayers.length > 0;
+  const playerCount = is5Player ? 5 : (hasRealPlayers ? activePlayers.length : EMPTY_RAIL_SEGMENTS);
   const angleStep = 360 / playerCount;
 
   const hasStakes = activePlayers.some(p => (p as any).stake && (p as any).stake > 0);
@@ -180,20 +186,20 @@ const SpinWheel = memo(function SpinWheel({
 
   // Pre-calculate slices cleanly, centering slice 0 directly at 12 o'clock (0 deg)
   const slices = React.useMemo(() => {
-    const slice0Angle = (hasStakes && totalStake > 0 && !is5Player)
+    const slice0Angle = (hasStakes && totalStake > 0 && !is5Player && hasRealPlayers)
       ? ((Number((activePlayers[0] as any)?.stake || 0) / totalStake) * 360)
       : angleStep;
     let currentAngle = -slice0Angle / 2;
     return Array.from({ length: playerCount }).map((_, idx) => {
       const startAngle = currentAngle;
-      const angle = (hasStakes && totalStake > 0 && !is5Player)
+      const angle = (hasStakes && totalStake > 0 && !is5Player && hasRealPlayers)
         ? (Number((activePlayers[idx] as any)?.stake || 0) / totalStake) * 360
         : angleStep;
       const endAngle = startAngle + angle;
       currentAngle = endAngle;
       return { idx, startAngle, angle, endAngle };
     });
-  }, [playerCount, hasStakes, totalStake, activePlayers, angleStep, is5Player]);
+  }, [playerCount, hasStakes, totalStake, activePlayers, angleStep, is5Player, hasRealPlayers]);
 
   // Reset wheel upright and centered at 12 o'clock ONLY when in "waiting" state for a new round
   useEffect(() => {
@@ -452,15 +458,14 @@ const SpinWheel = memo(function SpinWheel({
               <Stop offset="100%" stopColor="#854d0e" />
             </LinearGradient>
 
-            {/* Red Stadium Pill Gradients (Rail Spin Mode - Matches Exact Mockup) */}
+            {/* Red Stadium Pill Gradients (Rail Spin Mode) */}
             <LinearGradient id="redPillGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-              <Stop offset="0%" stopColor="#ff4d6d" />
-              <Stop offset="30%" stopColor="#ef4444" />
-              <Stop offset="75%" stopColor="#dc2626" />
-              <Stop offset="100%" stopColor="#991b1b" />
+              <Stop offset="0%" stopColor="#1e1b2e" />
+              <Stop offset="50%" stopColor="#121629" />
+              <Stop offset="100%" stopColor="#090c18" />
             </LinearGradient>
             <RadialGradient id="redPillGlow" cx="50%" cy="50%" r="50%">
-              <Stop offset="20%" stopColor="#ef4444" stopOpacity={0.65} />
+              <Stop offset="25%" stopColor="#ef4444" stopOpacity={0.45} />
               <Stop offset="100%" stopColor="#ef4444" stopOpacity={0} />
             </RadialGradient>
 
@@ -505,53 +510,61 @@ const SpinWheel = memo(function SpinWheel({
               let player: Player | undefined;
               if (is5Player) {
                 player = players.find(p => p.seatIndex === idx) || (players[idx]?.seatIndex === undefined ? players[idx] : undefined);
-              } else {
+              } else if (hasRealPlayers) {
                 player = activePlayers[idx];
               }
 
-              const isEmptySeat = is5Player && !player;
+              const isEmptySeat = !player;
               const pal = getPlayerPalette(player, idx, currentUserId);
-              const rawPlayerName = player ? ((player as any).display_name || player.username || `user_${idx + 1}`) : `user_${idx + 1}`;
-              const cleanUsername = String(rawPlayerName).trim().slice(0, 10).toLowerCase();
+              const rawPlayerName = player ? ((player as any).display_name || player.username || `player_${idx + 1}`) : "";
+              const cleanUsername = String(rawPlayerName).trim().slice(0, 10);
+              const initialChar = (cleanUsername.charAt(0) || "P").toUpperCase();
               const rawStake = Number((player as any)?.stake || 100);
-              
+              const seatFill = isEmptySeat
+                ? (idx % 2 === 0 ? "#0c1528" : "#101b33")
+                : `url(#sliceGrad_${idx})`;
+
               const percentStr = is5Player
                 ? "20%"
-                : ((player as any)?.percent 
+                : ((player as any)?.percent
                   ? `${(player as any).percent}%`
                   : (totalStake > 0 && (player as any)?.stake)
                   ? `${Math.round(((player as any).stake / totalStake) * 100)}%`
-                  : `${Math.round(100 / playerCount)}%`);
+                  : `${Math.round(100 / Math.max(1, activePlayers.length))}%`);
 
               const isWinningSlice = Boolean(hasWinner && activeWinningSlice === idx);
-              const sliceOpacity = hasWinner ? (isWinningSlice ? 1.0 : 0.22) : 1.0;
+              const sliceOpacity = hasWinner ? (isWinningSlice ? 1.0 : 0.25) : 1.0;
               const isFlashing = Boolean(player && flashingUserIds.includes(String(player.userId)));
 
               // Visual center point of this slice wedge
-              const midR = r * 0.63;
+              const midR = is5Player
+                ? r * 0.69
+                : (hasRealPlayers && activePlayers.length === 1)
+                ? r * 0.58
+                : r * 0.63;
               const centerPos = polarToCartesian(cx, cy, midR, textAngle);
 
-              // Radial text rotation (aligns along slice ray, flipped in bottom half so always right-side up)
+              // Radial text rotation (keeps single-player 12 o'clock upright)
               const normAngle = ((textAngle % 360) + 360) % 360;
               const rot = (normAngle > 90 && normAngle < 270) ? normAngle - 180 : normAngle;
 
               return (
                 <G key={idx} opacity={sliceOpacity}>
-                  {/* Slice Segment (Continuous Solid Wedge in Rail Mode) */}
+                  {/* Slice Segment */}
                   <Path
                     d={is5Player
                       ? getSeparatedSlicePath(cx, cy, sliceInnerR, sliceOuterR, startAngle, endAngle, sliceGap)
                       : getArcPath(cx, cy, r, startAngle, endAngle)}
-                    fill={isEmptySeat ? "#1e293b" : pal.light}
-                    stroke={isWinningSlice ? "#facc15" : is5Player ? (isEmptySeat ? "#475569" : "rgba(255, 255, 255, 0.35)") : "#0f172a"}
-                    strokeWidth={isWinningSlice ? 2.5 : is5Player ? 1.4 : 1.8}
+                    fill={seatFill}
+                    stroke={isWinningSlice ? "#facc15" : is5Player ? (isEmptySeat ? "#24324d" : "rgba(255, 255, 255, 0.35)") : (isEmptySeat ? "#18243d" : "#070b18")}
+                    strokeWidth={isWinningSlice ? 2.5 : is5Player ? 1.4 : 1.6}
                   />
 
-                  {/* Inset Arc Accent (Top Edge Highlight for 5-player) */}
-                  {is5Player && (
+                  {/* Inset Arc Accent (Top Edge Highlight) */}
+                  {is5Player && !isEmptySeat && (
                     <Path
                       d={getSeparatedSlicePath(cx, cy, sliceOuterR - 3.5, sliceOuterR - 0.5, startAngle, endAngle, sliceGap)}
-                      fill="rgba(255, 255, 255, 0.25)"
+                      fill="rgba(255, 255, 255, 0.28)"
                     />
                   )}
 
@@ -560,128 +573,206 @@ const SpinWheel = memo(function SpinWheel({
                     <Path
                       d={getArcPath(cx, cy, r, startAngle, endAngle)}
                       fill="#ffffff"
-                      opacity={0.45}
+                      opacity={0.35}
                     />
                   )}
 
-                  {/* Slices Content: 5-Player Empty Seat vs Filled Player */}
+                  {/* Slices Content */}
                   {isEmptySeat ? (
                     <G transform={`translate(${centerPos.x}, ${centerPos.y}) rotate(${rot})`}>
                       <SvgText
                         x={0}
                         y={0}
-                        fill="#64748b"
-                        fontSize={Math.min(size * 0.034, 11)}
+                        fill="#475569"
+                        fontSize={Math.min(size * 0.032, 10.5)}
                         fontWeight="700"
                         fontFamily="Inter, sans-serif"
                         textAnchor="middle"
                         alignmentBaseline="middle"
+                        letterSpacing={0.6}
                       >
-                        Empty
+                        {is5Player ? "OPEN" : "WAIT"}
                       </SvgText>
                     </G>
                   ) : is5Player ? (
-                    <G transform={`translate(${centerPos.x}, ${centerPos.y}) rotate(${rot})`}>
-                      {/* Golden Winner Crown directly above if this slice won */}
-                      {isWinningSlice && (
-                        <Path
-                          d="M -7 -36 L -9 -45 L -3 -41 L 0 -48 L 3 -41 L 9 -45 L 7 -36 Z"
-                          fill="#facc15"
-                          stroke="#ca8a04"
-                          strokeWidth={0.8}
-                        />
-                      )}
+                    (() => {
+                      const pillW = Math.min(Math.max(cleanUsername.length * 6.8 + 16, 56), 86);
+                      const badgeFs = Math.min(size * 0.032, 10.5);
+                      const stakeFs = Math.min(size * 0.034, 11);
+                      return (
+                        <G transform={`translate(${centerPos.x}, ${centerPos.y}) rotate(${rot})`}>
+                          {isWinningSlice && (
+                            <Path
+                              d="M -7 -36 L -9 -45 L -3 -41 L 0 -48 L 3 -41 L 9 -45 L 7 -36 Z"
+                              fill="#facc15"
+                              stroke="#ca8a04"
+                              strokeWidth={0.8}
+                            />
+                          )}
 
-                      {/* Avatar filled circle */}
-                      <Circle cx={0} cy={-14} r={Math.min(size * 0.048, 14)} fill="#dc2626" stroke="#f87171" strokeWidth={1.5} />
-                      <Circle cx={0} cy={-17} r={Math.min(size * 0.016, 5)} fill="#ffffff" />
-                      <Path d="M -7 -9 A 7 5 0 0 1 7 -9 Z" fill="#ffffff" />
+                          {/* Player monogram circle */}
+                          <Circle cx={0} cy={-15} r={Math.min(size * 0.04, 12)} fill="rgba(7, 11, 24, 0.78)" stroke="rgba(255,255,255,0.85)" strokeWidth={1.4} />
+                          <SvgText
+                            x={0}
+                            y={-14.5}
+                            fill="#ffffff"
+                            fontSize={Math.min(size * 0.033, 11)}
+                            fontWeight="800"
+                            fontFamily="'Plus Jakarta Sans', 'Inter', system-ui, sans-serif"
+                            textAnchor="middle"
+                            alignmentBaseline="central"
+                          >
+                            {initialChar}
+                          </SvgText>
 
-                      {/* Line 1: Username */}
-                      <SvgText
-                        x={0}
-                        y={5}
-                        fill="#ffffff"
-                        fontSize={Math.min(size * 0.034, 11)}
-                        fontWeight="800"
-                        fontFamily="Inter, sans-serif"
-                        textAnchor="middle"
-                        alignmentBaseline="middle"
-                      >
-                        {cleanUsername}
-                      </SvgText>
+                          {/* Crisp dark pill badge for username (zero stroke distortion) */}
+                          <Rect
+                            x={-pillW / 2}
+                            y={-1}
+                            width={pillW}
+                            height={15}
+                            rx={7.5}
+                            fill="rgba(7, 11, 24, 0.72)"
+                            stroke="rgba(255, 255, 255, 0.16)"
+                            strokeWidth={0.8}
+                          />
+                          <SvgText
+                            x={0}
+                            y={6.8}
+                            fill="#ffffff"
+                            fontSize={badgeFs}
+                            fontWeight="700"
+                            fontFamily="'Plus Jakarta Sans', 'Inter', system-ui, sans-serif"
+                            textAnchor="middle"
+                            alignmentBaseline="central"
+                            letterSpacing={0.2}
+                          >
+                            {cleanUsername}
+                          </SvgText>
 
-                      {/* Line 2: Stake */}
-                      <SvgText
-                        x={0}
-                        y={18}
-                        fill="#ffffff"
-                        fontSize={Math.min(size * 0.038, 12)}
-                        fontWeight="900"
-                        fontFamily="Inter, sans-serif"
-                        textAnchor="middle"
-                        alignmentBaseline="middle"
-                      >
-                        {rawStake} ETB
-                      </SvgText>
-                    </G>
+                          {/* Sharp shadowed gold stake */}
+                          <SvgText
+                            x={0.6}
+                            y={21.6}
+                            fill="rgba(0, 0, 0, 0.65)"
+                            fontSize={stakeFs}
+                            fontWeight="800"
+                            fontFamily="'Plus Jakarta Sans', 'Inter', system-ui, sans-serif"
+                            textAnchor="middle"
+                            alignmentBaseline="central"
+                          >
+                            {rawStake} ETB
+                          </SvgText>
+                          <SvgText
+                            x={0}
+                            y={21}
+                            fill="#fde047"
+                            fontSize={stakeFs}
+                            fontWeight="800"
+                            fontFamily="'Plus Jakarta Sans', 'Inter', system-ui, sans-serif"
+                            textAnchor="middle"
+                            alignmentBaseline="central"
+                          >
+                            {rawStake} ETB
+                          </SvgText>
+                        </G>
+                      );
+                    })()
                   ) : (
-                    /* Rail Mode 3-Line Radial Text Layout */
-                    <G transform={`translate(${centerPos.x}, ${centerPos.y}) rotate(${rot})`}>
-                      {/* Golden Winner Crown directly above stake if this slice won */}
-                      {isWinningSlice && (
-                        <Path
-                          d="M -7 -25 L -9 -34 L -3 -30 L 0 -37 L 3 -30 L 9 -34 L 7 -25 Z"
-                          fill="#facc15"
-                          stroke="#ca8a04"
-                          strokeWidth={0.8}
-                        />
-                      )}
+                    /* Rail Mode Clean Geometric Pill & Shadow Typography */
+                    (() => {
+                      const pillW = Math.min(Math.max(cleanUsername.length * 7.2 + 20, 62), 98);
+                      const stakeFs = Math.min(size * 0.046, 15);
+                      const nameFs = Math.min(size * 0.034, 11.5);
+                      const pctFs = Math.min(size * 0.032, 11);
+                      return (
+                        <G transform={`translate(${centerPos.x}, ${centerPos.y}) rotate(${rot})`}>
+                          {isWinningSlice && (
+                            <Path
+                              d="M -7 -29 L -9 -38 L -3 -34 L 0 -41 L 3 -34 L 9 -38 L 7 -29 Z"
+                              fill="#facc15"
+                              stroke="#ca8a04"
+                              strokeWidth={0.8}
+                            />
+                          )}
 
-                      {/* Line 1: Stake (Large Bold Text - 56 etb format) */}
-                      <SvgText
-                        x={0}
-                        y={-14}
-                        fill={isWinningSlice ? "#fde047" : "#0f172a"}
-                        stroke="#ffffff"
-                        strokeWidth={0.5}
-                        fontSize={Math.min(size * 0.046, 14)}
-                        fontWeight="900"
-                        fontFamily="Space Grotesk, Inter, sans-serif"
-                        textAnchor="middle"
-                        alignmentBaseline="middle"
-                      >
-                        {rawStake} ETB
-                      </SvgText>
+                          <SvgText
+                            x={0.8}
+                            y={-15.2}
+                            fill="rgba(0, 0, 0, 0.55)"
+                            fontSize={stakeFs}
+                            fontWeight="900"
+                            fontFamily="'Plus Jakarta Sans', 'Inter', system-ui, sans-serif"
+                            textAnchor="middle"
+                            alignmentBaseline="central"
+                          >
+                            {rawStake} ETB
+                          </SvgText>
+                          <SvgText
+                            x={0}
+                            y={-16}
+                            fill="#ffffff"
+                            fontSize={stakeFs}
+                            fontWeight="900"
+                            fontFamily="'Plus Jakarta Sans', 'Inter', system-ui, sans-serif"
+                            textAnchor="middle"
+                            alignmentBaseline="central"
+                          >
+                            {rawStake} ETB
+                          </SvgText>
 
-                      {/* Line 2: Username (yared format) */}
-                      <SvgText
-                        x={0}
-                        y={2}
-                        fill={isWinningSlice ? "#ffffff" : "#0f172a"}
-                        fontSize={Math.min(size * 0.034, 11)}
-                        fontWeight="800"
-                        fontFamily="Inter, sans-serif"
-                        textAnchor="middle"
-                        alignmentBaseline="middle"
-                      >
-                        {cleanUsername}
-                      </SvgText>
+                          {/* Username inside crisp dark pill */}
+                          <Rect
+                            x={-pillW / 2}
+                            y={-6}
+                            width={pillW}
+                            height={16}
+                            rx={8}
+                            fill="rgba(7, 11, 24, 0.68)"
+                            stroke="rgba(255, 255, 255, 0.18)"
+                            strokeWidth={0.8}
+                          />
+                          <SvgText
+                            x={0}
+                            y={2.2}
+                            fill="#ffffff"
+                            fontSize={nameFs}
+                            fontWeight="700"
+                            fontFamily="'Plus Jakarta Sans', 'Inter', system-ui, sans-serif"
+                            textAnchor="middle"
+                            alignmentBaseline="central"
+                            letterSpacing={0.2}
+                          >
+                            {cleanUsername}
+                          </SvgText>
 
-                      {/* Line 3: Percentage (20% format) */}
-                      <SvgText
-                        x={0}
-                        y={16}
-                        fill={isWinningSlice ? "#facc15" : "#0f172a"}
-                        fontSize={Math.min(size * 0.032, 10.5)}
-                        fontWeight="900"
-                        fontFamily="Space Grotesk, Inter, sans-serif"
-                        textAnchor="middle"
-                        alignmentBaseline="middle"
-                      >
-                        {percentStr}
-                      </SvgText>
-                    </G>
+                          <SvgText
+                            x={0.6}
+                            y={18.6}
+                            fill="rgba(0, 0, 0, 0.65)"
+                            fontSize={pctFs}
+                            fontWeight="800"
+                            fontFamily="'Plus Jakarta Sans', 'Inter', system-ui, sans-serif"
+                            textAnchor="middle"
+                            alignmentBaseline="central"
+                          >
+                            {percentStr}
+                          </SvgText>
+                          <SvgText
+                            x={0}
+                            y={18}
+                            fill="#fde047"
+                            fontSize={pctFs}
+                            fontWeight="800"
+                            fontFamily="'Plus Jakarta Sans', 'Inter', system-ui, sans-serif"
+                            textAnchor="middle"
+                            alignmentBaseline="central"
+                          >
+                            {percentStr}
+                          </SvgText>
+                        </G>
+                      );
+                    })()
                   )}
                 </G>
               );
@@ -778,11 +869,12 @@ const SpinWheel = memo(function SpinWheel({
                     </SvgText>
                   ) : (
                     <G>
+                      {/* 5-PLAYER dynamic hub */}
                       <SvgText
                         x={cx}
-                        y={cy - 7}
+                        y={cy - 8}
                         fill="#ffffff"
-                        fontSize={Math.max(hubRadius * 0.28, 12)}
+                        fontSize={Math.max(hubRadius * 0.25, 11)}
                         fontWeight="800"
                         fontFamily="Space Grotesk, Inter, sans-serif"
                         textAnchor="middle"
@@ -793,24 +885,24 @@ const SpinWheel = memo(function SpinWheel({
                       </SvgText>
                       <SvgText
                         x={cx}
-                        y={cy + 8}
+                        y={cy + 9}
                         fill="#fde047"
-                        fontSize={Math.max(hubRadius * 0.24, 11)}
+                        fontSize={Math.max(hubRadius * 0.27, 12)}
                         fontWeight="900"
                         fontFamily="Space Grotesk, Inter, sans-serif"
                         textAnchor="middle"
                         alignmentBaseline="central"
                       >
-                        100 ETB
+                        {totalStake > 0 ? `${totalStake} ETB` : `${activePlayers.length}/5 SEATS`}
                       </SvgText>
                     </G>
                   )}
                 </G>
               ) : (
-                /* Rail Spin: Glowing Red Stadium Pill with Refined Sleek Typography */
+                /* Rail Spin: Sleek Obsidian Center Badge with Crimson Precision Ring */
                 (() => {
-                  const pillW = Math.max(r * 0.88, 106);
-                  const pillH = Math.max(r * 0.44, 46);
+                  const pillW = Math.max(r * 0.86, 108);
+                  const pillH = Math.max(r * 0.42, 44);
                   const pillX = cx - pillW / 2;
                   const pillY = cy - pillH / 2;
                   const pillR = pillH / 2;
@@ -822,21 +914,19 @@ const SpinWheel = memo(function SpinWheel({
                     : countdownText || (countdown !== undefined ? `00:${String(countdown).padStart(2, "0")}` : "00:11");
                   
                   const isWaiting = rawText === "WAITING" || rawText.includes("WAIT");
-                  const displayStr = isWaiting ? "WAITING..." : rawText;
+                  const displayStr = isWaiting ? "WAITING" : rawText;
                   const isLong = displayStr.length > 5;
 
                   return (
                     <G>
-                      {/* Red Ambient Glow behind Stadium Pill */}
                       <Rect
-                        x={pillX - 10}
-                        y={pillY - 10}
-                        width={pillW + 20}
-                        height={pillH + 20}
-                        rx={pillR + 10}
+                        x={pillX - 8}
+                        y={pillY - 8}
+                        width={pillW + 16}
+                        height={pillH + 16}
+                        rx={pillR + 8}
                         fill="url(#redPillGlow)"
                       />
-                      {/* The Red Stadium Pill Container */}
                       <Rect
                         x={pillX}
                         y={pillY}
@@ -844,29 +934,19 @@ const SpinWheel = memo(function SpinWheel({
                         height={pillH}
                         rx={pillR}
                         fill="url(#redPillGrad)"
-                        stroke="rgba(255, 255, 255, 0.45)"
-                        strokeWidth={1.8}
+                        stroke="#ef4444"
+                        strokeWidth={2}
                       />
-                      {/* Inset Top Gloss Highlight */}
-                      <Rect
-                        x={pillX + 4}
-                        y={pillY + 2.5}
-                        width={pillW - 8}
-                        height={pillH * 0.42}
-                        rx={pillR - 2}
-                        fill="rgba(255, 255, 255, 0.24)"
-                      />
-                      {/* Centered Timer / Status with Refined Weight */}
                       <SvgText
                         x={cx}
                         y={cy + 1}
-                        fill="#ffffff"
-                        fontSize={isLong ? Math.max(pillH * 0.32, 12) : Math.max(pillH * 0.46, 18)}
-                        fontWeight={isLong ? "700" : "800"}
+                        fill={isLong ? "#f87171" : "#ffffff"}
+                        fontSize={isLong ? Math.max(pillH * 0.30, 11.5) : Math.max(pillH * 0.48, 18)}
+                        fontWeight="900"
                         fontFamily="Space Grotesk, Inter, sans-serif"
                         textAnchor="middle"
                         alignmentBaseline="central"
-                        letterSpacing={isLong ? 1.2 : 0.8}
+                        letterSpacing={isLong ? 1.4 : 1}
                       >
                         {displayStr}
                       </SvgText>

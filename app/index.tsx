@@ -1,8 +1,10 @@
 import { Redirect, useLocalSearchParams } from "expo-router";
 import Head from "expo-router/head";
 import React, { useEffect, useState } from "react";
-import { ActivityIndicator, View, Platform } from "react-native";
+import { View, Platform } from "react-native";
 import { useAuth } from "../context/authContext";
+import { LoadingSpinner } from "../components/SkeletonLoading";
+import { AnimatedXoetLogo } from "../components/ui/AnimatedXoetLogo";
 
 import LoginScreen from "./(auth)/login";
 import OfflineNotice from "../components/OfflineNotice";
@@ -34,8 +36,9 @@ export default function Index() {
   const renderContent = () => {
     if (booting && !user) {
       return (
-        <View style={{ flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "#060614" }}>
-          <ActivityIndicator color="#00daf3" />
+        <View style={{ flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "#04040a", gap: 16 }}>
+          <AnimatedXoetLogo maxWidth={220} />
+          <LoadingSpinner size="small" color="#00daf3" accessibilityLabel="Loading XOET" />
         </View>
       );
     }

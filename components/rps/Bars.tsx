@@ -1,21 +1,75 @@
 // components/rps/Bars.tsx
-// ────────────────────────────────────────────────────────────────────────────
-// ScoreBar (round segment tracking) & TimerBar (10s choose countdown).
-// ────────────────────────────────────────────────────────────────────────────
-import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { colors } from '../../theme/tokens';
-import Avatar from '../ui/Avatar';
+// Vertical TimerBar (left) & Segmented ScoreBar (right) matching RPS design spec
+import React, { useEffect, useRef } from 'react';
+import { View, Text, StyleSheet, Animated, useWindowDimensions } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { rpsPalette, getInitials } from './rpsDesignTokens';
 
-// ── ScoreBar ────────────────────────────────────────────────────────────────
+interface TimerBarProps {
+  secondsRemaining: number;
+  totalSeconds: number;
+  availableHeight?: number;
+}
+
+export const TimerBar: React.FC<TimerBarProps> = ({ secondsRemaining, totalSeconds, availableHeight }) => {
+  const { height } = useWindowDimensions();
+  const fraction = Math.max(0, Math.min(1, secondsRemaining / Math.max(1, totalSeconds)));
+  const isLow = secondsRemaining <= 3;
+  const maxBySafe = availableHeight ? Math.max(84, availableHeight - 28) : 280;
+  const trackH = Math.min(260, Math.round(height * 0.34), maxBySafe);
+
+  const scaleAnim = useRef(new Animated.Value(fraction)).current;
+
+  useEffect(() => {
+    Animated.timing(scaleAnim, {
+      toValue: fraction,
+      duration: 180,
+      useNativeDriver: false,
+    }).start();
+  }, [fraction, scaleAnim]);
+
+  const fillHeight = scaleAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, trackH],
+  });
+
+  return (
+    <View
+      style={styles.timerContainer}
+      accessibilityRole="timer"
+      accessibilityLabel={`Timer: ${secondsRemaining} seconds`}
+    >
+      <View style={[styles.barTrack, { height: trackH }]}>
+        <Animated.View style={[styles.timerFillWrap, { height: fillHeight }]}>
+          <LinearGradient
+            colors={
+              isLow
+                ? [rpsPalette.crimson, rpsPalette.crimsonDeep]
+                : [rpsPalette.offwhite, 'rgba(244, 241, 234, 0.78)']
+            }
+            style={StyleSheet.absoluteFillObject}
+          />
+        </Animated.View>
+      </View>
+      <Text
+        style={[
+          styles.timerNumber,
+          { color: isLow ? rpsPalette.crimson : rpsPalette.offwhite },
+        ]}
+      >
+        {secondsRemaining}
+      </Text>
+    </View>
+  );
+};
+
 interface ScoreBarProps {
   scoreYou: number;
   scoreOpponent: number;
   winsNeeded: number;
   youName: string;
   opponentName: string;
-  youAvatar?: string | null;
-  opponentAvatar?: string | null;
+  availableHeight?: number;
 }
 
 export const ScoreBar: React.FC<ScoreBarProps> = ({
@@ -24,191 +78,129 @@ export const ScoreBar: React.FC<ScoreBarProps> = ({
   winsNeeded,
   youName,
   opponentName,
-  youAvatar,
-  opponentAvatar,
+  availableHeight,
 }) => {
-  return (
-    <View style={styles.scoreContainer}>
-      {/* Opponent Score (Top) */}
-      <View style={styles.scoreSide}>
-        <Avatar
-          uri={opponentAvatar}
-          name={opponentName}
-          size="md"
-        />
-        <Text style={styles.playerName} numberOfLines={1}>
-          {opponentName}
-        </Text>
-        <View style={styles.dotsRow}>
-          {Array.from({ length: winsNeeded }).map((_, idx) => (
-            <View
-              key={`opp-dot-${idx}`}
-              style={[
-                styles.dot,
-                idx < scoreOpponent
-                  ? { backgroundColor: colors.primary }
-                  : styles.dotEmpty,
-              ]}
-            />
-          ))}
-        </View>
-      </View>
-
-      <Text style={styles.vsText}>VS</Text>
-
-      {/* Your Score (Bottom) */}
-      <View style={[styles.scoreSide, { alignItems: 'flex-end' }]}>
-        <View style={styles.dotsRow}>
-          {Array.from({ length: winsNeeded }).map((_, idx) => (
-            <View
-              key={`you-dot-${idx}`}
-              style={[
-                styles.dot,
-                idx < scoreYou
-                  ? { backgroundColor: colors.violet }
-                  : styles.dotEmpty,
-              ]}
-            />
-          ))}
-        </View>
-        <Text style={styles.playerName} numberOfLines={1}>
-          You
-        </Text>
-        <Avatar
-          uri={youAvatar}
-          name={youName}
-          size="md"
-        />
-      </View>
-    </View>
-  );
-};
-
-// ── TimerBar ────────────────────────────────────────────────────────────────
-interface TimerBarProps {
-  secondsRemaining: number;
-  totalSeconds: number;
-}
-
-export const TimerBar: React.FC<TimerBarProps> = ({
-  secondsRemaining,
-  totalSeconds,
-}) => {
-  const fraction = Math.max(0, Math.min(1, secondsRemaining / totalSeconds));
-  const isLow = secondsRemaining <= 3;
+  const { height } = useWindowDimensions();
+  const maxSegBySafe = availableHeight
+    ? Math.max(14, Math.floor((availableHeight - 104) / Math.max(2, winsNeeded * 2)))
+    : 64;
+  const baseSegH = height < 700 ? Math.max(18, Math.round(height * 0.04)) : Math.min(60, Math.round(height * 0.075));
+  const segH = Math.min(baseSegH, maxSegBySafe);
 
   return (
-    <View style={styles.timerContainer}>
-      <View style={styles.timerTrack}>
-        <View
-          style={[
-            styles.timerFill,
-            {
-              width: `${fraction * 100}%`,
-              backgroundColor: isLow ? colors.danger : colors.primary,
-            },
-          ]}
-        />
+    <View
+      style={styles.scoreContainer}
+      accessibilityLabel={`Match score: you ${scoreYou}, opponent ${scoreOpponent}. First to ${winsNeeded}.`}
+    >
+      {/* Opponent Mini Avatar */}
+      <View style={[styles.miniAvatar, { backgroundColor: rpsPalette.cyan }]}>
+        <Text style={styles.miniAvatarText}>{getInitials(opponentName)}</Text>
       </View>
-      <Text
-        style={[
-          styles.timerSeconds,
-          { color: isLow ? colors.danger : colors.text },
-        ]}
-      >
-        {secondsRemaining}s
-      </Text>
+
+      {/* Opponent Segments (top down) */}
+      <View style={styles.segmentsCol}>
+        {Array.from({ length: winsNeeded }).map((_, i) => {
+          const filled = scoreOpponent > i;
+          return (
+            <View key={`opp-seg-${i}`} style={[styles.segTrack, { height: segH }]}>
+              {filled && (
+                <LinearGradient
+                  colors={[rpsPalette.cyan, rpsPalette.cyanDeep]}
+                  style={StyleSheet.absoluteFillObject}
+                />
+              )}
+            </View>
+          );
+        })}
+      </View>
+
+      {/* Divider */}
+      <View style={styles.divider} />
+
+      {/* Your Segments (bottom up) */}
+      <View style={[styles.segmentsCol, { flexDirection: 'column-reverse' }]}>
+        {Array.from({ length: winsNeeded }).map((_, i) => {
+          const filled = scoreYou > i;
+          return (
+            <View key={`you-seg-${i}`} style={[styles.segTrack, { height: segH }]}>
+              {filled && (
+                <LinearGradient
+                  colors={[rpsPalette.crimsonDeep, rpsPalette.crimson]}
+                  style={StyleSheet.absoluteFillObject}
+                />
+              )}
+            </View>
+          );
+        })}
+      </View>
+
+      {/* Your Mini Avatar */}
+      <View style={[styles.miniAvatar, { backgroundColor: rpsPalette.crimson }]}>
+        <Text style={styles.miniAvatarText}>{getInitials(youName)}</Text>
+      </View>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  scoreContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: colors.card,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    marginHorizontal: 16,
-    maxWidth: 720,
-    width: '100%',
-    alignSelf: 'center',
-  },
-  scoreSide: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flex: 1,
-  },
-  avatar: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: colors.cardRaised,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: {
-    color: colors.text,
-    fontSize: 12,
-    fontWeight: 'bold',
-  },
-  playerName: {
-    color: colors.textSoft,
-    fontSize: 13,
-    fontWeight: '600',
-    maxWidth: 80,
-  },
-  dotsRow: {
-    flexDirection: 'row',
-    gap: 4,
-  },
-  dot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-  },
-  dotEmpty: {
-    backgroundColor: colors.cardRaised,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-  },
-  vsText: {
-    color: colors.textMuted,
-    fontSize: 12,
-    fontWeight: '800',
-    paddingHorizontal: 8,
-  },
   timerContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 6,
-    gap: 12,
-    maxWidth: 640,
-    width: '100%',
-    alignSelf: 'center',
+    gap: 10,
   },
-  timerTrack: {
-    flex: 1,
-    height: 6,
-    backgroundColor: colors.cardRaised,
-    borderRadius: 3,
+  barTrack: {
+    width: 10,
+    borderRadius: 999,
+    backgroundColor: rpsPalette.surface,
+    borderWidth: 1,
+    borderColor: rpsPalette.lineSoft,
+    overflow: 'hidden',
+    justifyContent: 'flex-end',
+  },
+  timerFillWrap: {
+    width: '100%',
+    borderRadius: 999,
     overflow: 'hidden',
   },
-  timerFill: {
-    height: '100%',
-    borderRadius: 3,
+  timerNumber: {
+    fontSize: 18,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+    fontFamily: 'Space Grotesk, Inter, sans-serif',
   },
-  timerSeconds: {
-    fontSize: 13,
-    fontWeight: 'bold',
-    minWidth: 26,
-    textAlign: 'right',
+  scoreContainer: {
+    alignItems: 'center',
+    gap: 8,
+  },
+  miniAvatar: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  miniAvatarText: {
+    color: rpsPalette.void,
+    fontSize: 9.5,
+    fontWeight: '800',
+    fontFamily: 'Space Grotesk, Inter, sans-serif',
+  },
+  segmentsCol: {
+    gap: 6,
+    paddingVertical: 2,
+  },
+  segTrack: {
+    width: 10,
+    borderRadius: 999,
+    backgroundColor: rpsPalette.surface,
+    borderWidth: 1,
+    borderColor: rpsPalette.lineSoft,
+    overflow: 'hidden',
+  },
+  divider: {
+    width: 16,
+    height: 1,
+    backgroundColor: rpsPalette.line,
+    marginVertical: 2,
   },
 });

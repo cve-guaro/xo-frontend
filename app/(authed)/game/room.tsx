@@ -204,6 +204,10 @@ export default function GameRoom() {
     outcome: "win",
     amount: 0,
   });
+  const resultVisibleRef = useRef(false);
+  useEffect(() => {
+    resultVisibleRef.current = result.visible;
+  }, [result.visible]);
 
   // Leave game confirmation
   const [leaveConfirmVisible, setLeaveConfirmVisible] = useState(false);
@@ -490,12 +494,14 @@ export default function GameRoom() {
     if (!isFocused || !matchId) return;
 
     const runHealthCheck = async () => {
+      if (gameEndedRef.current || resultVisibleRef.current) return;
       try {
         const connected = await ensureConnected();
-        if (!connected) return;
+        if (!connected || gameEndedRef.current || resultVisibleRef.current) return;
 
         // Fetch fresh game state
         const res = await emitAck("get_game_state", { token, matchId }, 4000);
+        if (gameEndedRef.current || resultVisibleRef.current) return;
         if (res && res.ok && res.data) {
           const p = res.data;
           // Sync state
@@ -674,6 +680,7 @@ export default function GameRoom() {
           }
 
           case "match_started": {
+            gameEndedRef.current = false;
             const b = Array.isArray(p.board) && p.board.length === 9 ? (p.board as BoardCell[]) : null;
             const tr = isXO(p.turn) ? p.turn : "X";
             const tmr = p?.timers;
@@ -689,6 +696,7 @@ export default function GameRoom() {
           }
 
           case "match_found": {
+            gameEndedRef.current = false;
             // new match => gate until we receive state on the new screen
             resetForNewGame({ keepIdentity: false });
 
@@ -724,6 +732,7 @@ export default function GameRoom() {
           case "game_won": {
             const winnerSymbol = isXO(p.winnerSymbol) ? p.winnerSymbol : null;
             if (!winnerSymbol) return;
+            gameEndedRef.current = true;
 
             const me = mySymbolRef.current;
             const meWon = winnerSymbol === me;
@@ -783,6 +792,7 @@ export default function GameRoom() {
           }
 
           case "opponent_forfeited": {
+            gameEndedRef.current = true;
             triggerVibration();
             playWin();
 
@@ -842,12 +852,8 @@ export default function GameRoom() {
                 ? `${opponentRef.current || 'Opponent'} ሸሽቷል! 🏃‍♂️💨` 
                 : `${opponentRef.current || 'Opponent'} ran away scared! 🏃‍♂️💨`;
               setToast({ msg: declinedMsg, color: "#FF4B4B", icon: "walk" });
-              
-              // Auto-close game since opponent ran away
-              setTimeout(() => {
-                setResult((r) => ({ ...r, visible: false }));
-                safeReplace("/home/gameplay");
-              }, 2000);
+              // Keep user on the Result Overlay so they decide whether to go home
+              setResult((r) => ({ ...r, visible: true }));
             }
             break;
           }
@@ -870,10 +876,16 @@ export default function GameRoom() {
               icon: "alert-circle",
             });
 
-            if (m.toLowerCase().includes("invalid game") || m.toLowerCase().includes("game expired")) {
+            if (
+              !gameEndedRef.current &&
+              !resultVisibleRef.current &&
+              (m.toLowerCase().includes("invalid game") || m.toLowerCase().includes("game expired"))
+            ) {
               refreshProfile?.();
               setTimeout(() => {
-                safeReplace("/home/gameplay");
+                if (!gameEndedRef.current && !resultVisibleRef.current) {
+                  safeReplace("/home/gameplay");
+                }
               }, 2000);
             }
             break;

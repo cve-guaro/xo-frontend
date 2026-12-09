@@ -1,7 +1,8 @@
 import React from "react";
 import { View, Text, TouchableOpacity, ActivityIndicator, useWindowDimensions } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import SpinWheel from "../game/SpinWheel";
+import SpinWheel, { getPlayerPalette } from "../game/SpinWheel";
+import Avatar from "../ui/Avatar";
 
 export interface FivePlayerDesktopRoomProps {
   round: any;
@@ -83,12 +84,16 @@ export const FivePlayerDesktopRoom: React.FC<FivePlayerDesktopRoomProps> = ({
   ds,
 }) => {
   const isJoined = Boolean(round && round.players && round.players.some((p: any) => String(p.userId) === String(user?.id)));
+  const seatStake = Number(round?.betAmount || 100);
   const myPlayer = round?.players?.find((p: any) => String(p.userId) === String(user?.id));
-  const myStake = myPlayer ? Number(myPlayer.stake || 100) : 0;
-  const activePlayers = round?.players && Array.isArray(round.players) ? round.players : previewPlayers || [];
-  const totalPot = round ? Number(round.pot || previewPot || 500) : previewPot;
-  const myWinChance = totalPot > 0 && myStake > 0
-    ? Math.round((myStake / totalPot) * 100)
+  const myStake = myPlayer ? Number(myPlayer.stake || seatStake) : 0;
+  const activePlayers = round?.players && Array.isArray(round.players) ? round.players : (previewPlayers || []);
+  const filledPot = seatStake * 5;
+  const currentPot = round && typeof round.pot === "number" ? round.pot : activePlayers.length * seatStake;
+  const houseCutPct = Number(round?.houseCutPercent ?? 20);
+  const estimatedPrize = round?.prizeAmount ? Number(round.prizeAmount) : Math.round(filledPot * (1 - houseCutPct / 100));
+  const myWinChance = currentPot > 0 && myStake > 0
+    ? Math.round((myStake / currentPot) * 100)
     : (activePlayers.length ? Math.round(100 / Math.max(1, activePlayers.length)) : 20);
 
   const { height: screenH } = useWindowDimensions();
@@ -276,47 +281,47 @@ export const FivePlayerDesktopRoom: React.FC<FivePlayerDesktopRoomProps> = ({
 
         {/* Right: Bet Bar + Room Players List (Exact Width Match & Edge Alignment) */}
         <View style={{ width: rightBoxW, justifyContent: "center", gap: 12 }}>
-          {/* Compact Bet Information Bar (Exactly Matches Room Players Width Below) */}
+          {/* Compact Bet Information Bar (Real Server Values) */}
           <View style={{
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "space-between",
-            backgroundColor: "#111827",
+            backgroundColor: "#0c1021",
             borderRadius: 14,
             borderWidth: 1,
-            borderColor: "#1E293B",
+            borderColor: "rgba(255, 255, 255, 0.08)",
             paddingVertical: 12,
             paddingHorizontal: 16,
             width: "100%",
           }}>
-            <Text style={{ color: "#94a3b8", fontSize: 13, fontWeight: "600" }}>
-              Your Bet · <Text style={{ color: "#ffffff", fontWeight: "900" }}>{myStake > 0 ? `${myStake} ETB` : "100 ETB"}</Text>
+            <Text style={{ color: "#94a3b8", fontSize: 12.5, fontWeight: "600" }}>
+              Bet · <Text style={{ color: "#ffffff", fontWeight: "900" }}>{myStake > 0 ? myStake : seatStake} ETB</Text>
             </Text>
-            <Text style={{ color: "#94a3b8", fontSize: 13, fontWeight: "600" }}>
-              Pot · <Text style={{ color: "#facc15", fontWeight: "900" }}>500 ETB</Text>
+            <Text style={{ color: "#94a3b8", fontSize: 12.5, fontWeight: "600" }}>
+              Pot · <Text style={{ color: "#facc15", fontWeight: "900" }}>{currentPot}/{filledPot} ETB</Text>
             </Text>
-            <Text style={{ color: "#94a3b8", fontSize: 13, fontWeight: "600" }}>
-              Prize · <Text style={{ color: "#22c55e", fontWeight: "900" }}>400 ETB</Text>
+            <Text style={{ color: "#94a3b8", fontSize: 12.5, fontWeight: "600" }}>
+              Prize · <Text style={{ color: "#22c55e", fontWeight: "900" }}>{estimatedPrize} ETB</Text>
             </Text>
           </View>
 
           {/* Room Players Panel */}
           <View
             style={{
-              backgroundColor: "rgba(10, 16, 36, 0.85)",
+              backgroundColor: "#0c1021",
               borderRadius: 20,
-              padding: 20,
+              padding: 18,
               borderWidth: 1,
-              borderColor: "rgba(59, 130, 246, 0.2)",
+              borderColor: "rgba(255, 255, 255, 0.08)",
               justifyContent: "flex-start",
-              gap: 16,
+              gap: 14,
               width: "100%",
             }}
           >
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                <Ionicons name="people" size={18} color="#94a3b8" />
-                <Text style={{ color: "#ffffff", fontSize: 14, fontWeight: "900", letterSpacing: 0.5 }}>
+                <Ionicons name="people" size={17} color="#ef4444" />
+                <Text style={{ color: "#ffffff", fontSize: 13.5, fontWeight: "900", letterSpacing: 0.4 }}>
                   ROOM PLAYERS ({round?.players?.length || 0}/5)
                 </Text>
               </View>
@@ -327,18 +332,17 @@ export const FivePlayerDesktopRoom: React.FC<FivePlayerDesktopRoomProps> = ({
                     flexDirection: "row",
                     alignItems: "center",
                     gap: 5,
-                    backgroundColor: "rgba(255, 23, 68, 0.18)",
+                    backgroundColor: "rgba(239, 68, 68, 0.14)",
                     paddingHorizontal: 10,
                     paddingVertical: 6,
-                    borderRadius: 16,
+                    borderRadius: 12,
                     borderWidth: 1,
-                    borderColor: "#FF1744",
-                    cursor: "pointer",
+                    borderColor: "rgba(239, 68, 68, 0.4)",
                   }}
                 >
-                  <Ionicons name="person-add" size={12} color="#FF1744" />
-                  <Text style={{ color: "#ffffff", fontSize: 11, fontWeight: "800" }}>
-                    {language === "am" ? "+ ጋብዝ" : "+ Invite"}
+                  <Ionicons name="person-add-outline" size={12} color="#f87171" />
+                  <Text style={{ color: "#f87171", fontSize: 11, fontWeight: "800" }}>
+                    {language === "am" ? "+ ጋብዝ" : "Invite"}
                   </Text>
                 </TouchableOpacity>
 
@@ -348,12 +352,12 @@ export const FivePlayerDesktopRoom: React.FC<FivePlayerDesktopRoomProps> = ({
                     flexDirection: "row",
                     alignItems: "center",
                     gap: 6,
-                    backgroundColor: "rgba(15, 23, 42, 0.8)",
-                    paddingHorizontal: 12,
+                    backgroundColor: "#12172b",
+                    paddingHorizontal: 10,
                     paddingVertical: 6,
-                    borderRadius: 16,
+                    borderRadius: 12,
                     borderWidth: 1,
-                    borderColor: "rgba(255, 255, 255, 0.1)",
+                    borderColor: "rgba(255, 255, 255, 0.08)",
                   }}
                 >
                   <Ionicons name={allRemoteMuted ? "volume-mute" : "volume-high"} size={13} color="#94a3b8" />
@@ -364,13 +368,14 @@ export const FivePlayerDesktopRoom: React.FC<FivePlayerDesktopRoomProps> = ({
               </View>
             </View>
 
-            {/* 5 Player Slots (Always Top-Down: Slot 1 on top, never pinned to bottom) */}
-            <View style={{ gap: 10, width: "100%" }}>
+            {/* 5 Player Slots (Top-Down) */}
+            <View style={{ gap: 8, width: "100%" }}>
               {[0, 1, 2, 3, 4].map((slotIdx) => {
                 const player = activePlayers[slotIdx];
                 if (player) {
                   const isSelf = String(player?.userId) === String(user?.id);
                   const isSelfHost = String(activePlayers[0]?.userId) === String(user?.id);
+                  const pal = getPlayerPalette(player, slotIdx, user?.id ? String(user.id) : undefined);
 
                   return (
                     <View
@@ -379,35 +384,38 @@ export const FivePlayerDesktopRoom: React.FC<FivePlayerDesktopRoomProps> = ({
                         flexDirection: "row",
                         alignItems: "center",
                         justifyContent: "space-between",
-                        backgroundColor: isSelf ? "rgba(255, 23, 68, 0.08)" : "rgba(30, 41, 59, 0.5)",
-                        borderRadius: 12,
-                        paddingVertical: 10,
-                        paddingHorizontal: 14,
+                        backgroundColor: isSelf ? "rgba(239, 68, 68, 0.08)" : "#12172b",
+                        borderRadius: 14,
+                        paddingVertical: 9,
+                        paddingHorizontal: 12,
                         borderWidth: 1,
                         borderColor: isSelf
-                          ? "rgba(255, 23, 68, 0.35)"
-                          : "rgba(255, 255, 255, 0.08)",
+                          ? "rgba(239, 68, 68, 0.38)"
+                          : "rgba(255, 255, 255, 0.07)",
                       }}
                     >
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flex: 1, minWidth: 0 }}>
                         <View
                           style={{
-                            width: 26,
-                            height: 26,
-                            borderRadius: 13,
-                            backgroundColor: isSelf ? "#FF1744" : "#475569",
+                            width: 24,
+                            height: 24,
+                            borderRadius: 12,
+                            backgroundColor: pal.mid || "#475569",
                             alignItems: "center",
                             justifyContent: "center",
                           }}
                         >
                           <Text style={{ color: "#ffffff", fontSize: 11, fontWeight: "900" }}>{slotIdx + 1}</Text>
                         </View>
-                        <Ionicons name="person" size={15} color="#94a3b8" />
-                        <View>
-                          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                            <Text style={{ color: "#ffffff", fontSize: 13, fontWeight: "700" }}>
-                              {player.username || (isSelf ? (user?.username || "You") : `Player ${slotIdx + 1}`)} {isSelf ? "(You)" : ""}
+                        <View style={{ borderRadius: 18, borderWidth: 1.5, borderColor: pal.light }}>
+                          <Avatar uri={player.avatar} name={player.username} size={32} showOnlineDot={!player.isBot} />
+                        </View>
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          <View style={{ flexDirection: "row", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
+                            <Text numberOfLines={1} style={{ color: "#ffffff", fontSize: 13, fontWeight: "700" }}>
+                              {player.username || (isSelf ? (user?.username || "You") : `Player ${slotIdx + 1}`)}
                             </Text>
+                            {isSelf && <Text style={{ color: "#f59e0b", fontSize: 11, fontWeight: "700" }}>(you)</Text>}
                             {!(isSelf ? micMuted : mutedPlayers.has(player.userId)) && speakingUserIds.includes(String(player.userId)) && (
                               <View style={{ flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: "rgba(34, 197, 94, 0.14)", paddingHorizontal: 6, paddingVertical: 2, borderRadius: 8 }}>
                                 {SpeakingWaveAnimation && <SpeakingWaveAnimation />}
@@ -416,7 +424,7 @@ export const FivePlayerDesktopRoom: React.FC<FivePlayerDesktopRoomProps> = ({
                             )}
                           </View>
                           <Text style={{ color: "#94a3b8", fontSize: 11, fontWeight: "600", marginTop: 1 }}>
-                            {player.stake || 100} ETB
+                            {Number(player.stake || seatStake).toLocaleString()} ETB
                           </Text>
                         </View>
                       </View>

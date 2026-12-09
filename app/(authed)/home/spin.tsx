@@ -495,7 +495,7 @@ export default function SpinGameScreen() {
   }, [user?.available_balance]);
 
   const balance = Math.max(0, serverBalance + localBalanceDelta);
-  const { mode, stake, joinNonce } = useLocalSearchParams<{ mode?: string; stake?: string; joinNonce?: string }>();
+  const { mode, stake, roundId, joinNonce } = useLocalSearchParams<{ mode?: string; stake?: string; roundId?: string; joinNonce?: string }>();
   const { ensureConnected, emitAck, onMessage, send } = useSocket();
 
   const { isPlaying: bgMusicPlaying, muteMusic } = useBackgroundMusic();
@@ -594,6 +594,8 @@ export default function SpinGameScreen() {
     winnerName: string;
     prizeAmount: number;
   } | null>(null);
+  const resultDataRef = useRef<{ winnerId?: string; winnerName: string; prizeAmount: number } | null>(null);
+  useEffect(() => { resultDataRef.current = resultData; }, [resultData]);
   const [countdown, setCountdown] = useState(0);
   const [joinLoading, setJoinLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -627,15 +629,28 @@ export default function SpinGameScreen() {
   const handleAcceptSpinInvite = () => {
     if (!incomingSpinInvite) return;
     const inv = incomingSpinInvite;
-    send("spin:invite_accept", { targetUserId: inv.fromUserId, fromUsername: user?.username || "Player" });
+    const invMode = inv.mode || "RAIL";
+    const invStake = Number(inv.entryAmount || (inv as any).stake || (invMode === "5_PLAYER" ? 100 : 10));
+    send("spin:invite_accept", {
+      inviteId: inv.inviteId,
+      targetUserId: inv.fromUserId,
+      fromUsername: user?.username || "Player",
+      mode: invMode,
+      roundId: inv.roundId,
+    });
     setIncomingSpinInvite(null);
-    setPendingInviteToJoin({ mode: inv.mode || "5_PLAYER", fromUsername: inv.fromUsername });
-    setStakeChooserVisible(true);
+    setPendingInviteToJoin({ mode: invMode, fromUsername: inv.fromUsername });
+    joinAttemptedRef.current = true;
+    handleJoinRoom(invMode, invStake, inv.roundId);
   };
 
   const handleDeclineSpinInvite = () => {
     if (incomingSpinInvite) {
-      send("spin:invite_decline", { targetUserId: incomingSpinInvite.fromUserId, fromUsername: user?.username || "Player" });
+      send("spin:invite_decline", {
+        inviteId: incomingSpinInvite.inviteId,
+        targetUserId: incomingSpinInvite.fromUserId,
+        fromUsername: user?.username || "Player",
+      });
     }
     setIncomingSpinInvite(null);
   };
@@ -912,6 +927,7 @@ export default function SpinGameScreen() {
 
     const timeoutDuration = screenState === "spinning" ? 20000 : 7000;
     const stuckTimeout = setTimeout(() => {
+      if (screenStateRef.current === "result" || resultDataRef.current) return;
       if (screenState === "spinning") {
         // Stuck in spinning for 20s — force recover
         console.warn("[SPIN] Stuck in spinning state, auto-recovering...");
@@ -928,6 +944,10 @@ export default function SpinGameScreen() {
       } else if (screenState === "waiting" && countdown <= 0 && roundRef.current) {
         console.warn("[SPIN] Stuck in waiting state at 0:00, checking server status...");
         emitAck("spin:get_state", { roundId: roundRef.current.roundId, token }).then((res: any) => {
+          if (screenStateRef.current === "result" || resultDataRef.current) return;
+          if (res?.data && (res.data.status === "ended" || res.data.status === "resolved" || res.data.status === "paid")) {
+            return;
+          }
           if (!res?.ok || res?.error === "ROUND_NOT_FOUND" || res.data?.status === "cancelled") {
             setError("Round ended or was cancelled. Returning to lobby.");
             stopSpinLoop();
@@ -937,6 +957,7 @@ export default function SpinGameScreen() {
             refreshProfile();
           }
         }).catch(() => {
+          if (screenStateRef.current === "result" || resultDataRef.current) return;
           setScreenState("browse");
           setRound(null);
           refreshProfile();
@@ -1110,7 +1131,9 @@ export default function SpinGameScreen() {
             }
           }
           // Refresh balance
-          setTimeout(() => refreshProfile(), 1500);
+          setTimeout(() => {
+            refreshProfile();
+          }, 1500);
           break;
 
         case "spin:rematch_available":
@@ -1143,6 +1166,7 @@ export default function SpinGameScreen() {
           break;
 
         case "spin:cancelled":
+          if (screenStateRef.current === "result" || resultDataRef.current) break;
           stopSpinLoop();
           setError("Room cancelled: " + (payload.reason || "Not enough players"));
           setScreenState("browse");
@@ -1211,7 +1235,7 @@ export default function SpinGameScreen() {
   const joinAttemptedRef = useRef(false);
 
   // ── Join room handler ────────────────────────────────────────────────
-  const handleJoinRoom = useCallback(async (roomMode: string, stakeVal?: number) => {
+  const handleJoinRoom = useCallback(async (roomMode: string, stakeVal?: number, targetRoundId?: string) => {
     setJoinLoading(true);
     setError(null);
 
@@ -1223,7 +1247,12 @@ export default function SpinGameScreen() {
         return;
       }
 
-      const result = await emitAck("spin:join", { mode: roomMode, stake: stakeVal, token });
+      const result = await emitAck("spin:join", {
+        mode: roomMode,
+        stake: stakeVal,
+        ...(targetRoundId ? { roundId: targetRoundId } : {}),
+        token,
+      });
       
       if (result.ok && result.data) {
         muteMusicRef.current?.();
@@ -1357,11 +1386,19 @@ export default function SpinGameScreen() {
       const nonceStr = typeof joinNonce === "string" ? joinNonce : "";
       const nonceAlreadyUsed = nonceStr ? isJoinNonceConsumed(nonceStr) : false;
 
+      if (screenStateRef.current === "result" || resultDataRef.current) {
+        return () => {
+          stopAllSounds();
+          voiceService.leaveChannel();
+          stopRecording();
+        };
+      }
+
       if (!joinAttemptedRef.current && !roundRef.current && !nonceAlreadyUsed) {
         if (mode === "RAIL" && stake) {
           joinAttemptedRef.current = true;
           if (nonceStr) markJoinNonceConsumed(nonceStr);
-          handleJoinRoom("RAIL", Number(stake));
+          handleJoinRoom("RAIL", Number(stake), typeof roundId === "string" && roundId ? roundId : undefined);
         } else if (mode === "5_PLAYER") {
           joinAttemptedRef.current = true;
           if (nonceStr) markJoinNonceConsumed(nonceStr);
@@ -1371,6 +1408,7 @@ export default function SpinGameScreen() {
       } else if (!roundRef.current && nonceAlreadyUsed) {
         // Returning from another tab/back button after round ended or started — resume active round ONLY if still live; never start a brand new round automatically
         emitAck("spin:get_state", { token }).then((res: any) => {
+          if (screenStateRef.current === "result" || resultDataRef.current) return;
           if (res?.ok && res.data && (res.data.status === "waiting" || res.data.status === "locked" || res.data.status === "spinning")) {
             setRound(res.data);
             setScreenState(res.data.status === "spinning" ? "spinning" : "waiting");
@@ -1382,6 +1420,7 @@ export default function SpinGameScreen() {
             router.replace("/(authed)/home/gameplay");
           }
         }).catch(() => {
+          if (screenStateRef.current === "result" || resultDataRef.current) return;
           router.replace("/(authed)/home/gameplay");
         });
       }
@@ -1392,7 +1431,7 @@ export default function SpinGameScreen() {
         voiceService.leaveChannel();
         stopRecording();
       };
-    }, [mode, stake, joinNonce, handleJoinRoom, stopAllSounds, stopRecording, emitAck, token, router])
+    }, [mode, stake, roundId, joinNonce, handleJoinRoom, stopAllSounds, stopRecording, emitAck, token, router])
   );
 
   // Unmount cleanup: only clear active timers and clean up voice
@@ -1631,6 +1670,7 @@ export default function SpinGameScreen() {
               if (res.data.winnerId) setPendingWinnerId(res.data.winnerId);
             }
           } else if (res?.error === "ROUND_NOT_FOUND") {
+            if (screenStateRef.current === "result" || resultDataRef.current) return;
             setError("This round has ended.");
             setIsSpinning(false);
             isSpinningRef.current = false;
@@ -1753,21 +1793,9 @@ export default function SpinGameScreen() {
   }, []);
 
   const previewPlayers: SpinPlayer[] = React.useMemo(() => {
-    if (round && round.players && round.players.length > 0) return round.players;
-    const myName = user?.username || "guest_3";
-    const myId = user?.id ? String(user.id) : "guest_3_id";
-    const myStakeVal = round ? 0 : (betAmount > 0 ? betAmount : 50);
-    return [
-      { userId: myId, username: myName, seatIndex: 0, stake: myStakeVal, isBot: false },
-      { userId: "p_natnael", username: "natnael_60", seatIndex: 1, stake: 30, isBot: true },
-    ];
-  }, [round, user, betAmount]);
-
-  const recentWinners = React.useMemo(() => [
-    { id: "w1", name: "Samri_42", amount: 130 },
-    { id: "w2", name: user?.username || "guest_3", amount: 1205 },
-    { id: "w3", name: "Natnael_C", amount: 90 },
-  ], [user?.username]);
+    if (round && round.players) return round.players;
+    return [];
+  }, [round]);
 
   // Deduplicate and aggregate stakes by userId so the same user NEVER appears twice in slices or seats
   const displayPlayers = React.useMemo(() => {
@@ -1795,11 +1823,10 @@ export default function SpinGameScreen() {
   }, [displayPlayers]);
 
   const previewPot = React.useMemo(() => {
-    if (round?.pot) return round.pot;
-    if (is5Player) return 500;
+    if (typeof round?.pot === "number" && round.pot >= 0) return round.pot;
     const sum = displayPlayers.reduce((acc, p) => acc + (Number(p.stake) || 0), 0);
-    return sum > 0 ? sum : 40;
-  }, [round, is5Player, displayPlayers]);
+    return sum;
+  }, [round, displayPlayers]);
 
   const isMyWin = Boolean(
     resultData &&
@@ -2133,7 +2160,6 @@ export default function SpinGameScreen() {
               micMuted={micMuted}
               masterSpeakerMuted={masterSpeakerMuted}
               onToggleSpeaker={handleToggleSpeaker}
-              recentWinners={recentWinners}
               addAmount={addAmount}
               setAddAmount={setAddAmount}
               betAmount={betAmount}
@@ -2268,6 +2294,7 @@ export default function SpinGameScreen() {
         onClose={() => setInviteModalVisible(false)}
         mode={is5Player ? "5_PLAYER" : "RAIL"}
         entryAmount={is5Player ? 100 : (round ? addAmount : betAmount)}
+        roundId={round?.roundId}
       />
 
       {/* ════════════════════════════════════════════════════════════════

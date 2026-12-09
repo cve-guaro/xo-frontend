@@ -1,19 +1,89 @@
 // components/rps/ChoiceRow.tsx
-// ────────────────────────────────────────────────────────────────────────────
-// Accessible 3-Choice selector (Rock, Paper, Scissors) and LockInButton.
-// Conforms strictly to .ux-profile.md:
-// - Generous touch targets (>44px)
-// - Glow reserved for the single selected choice
-// - Uses theme tokens (no hardcoded hexes)
-// ────────────────────────────────────────────────────────────────────────────
+// Exact MatchMeta, PlayerIdentity, circular ChoiceRow discs, and LockInButton from RPS design
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Platform, useWindowDimensions } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { Ionicons, Feather, FontAwesome5 } from '@expo/vector-icons';
+import { Feather, Ionicons } from '@expo/vector-icons';
+import Svg, { Path, Rect } from 'react-native-svg';
 import { Choice, Phase } from '../../lib/rps/rpsTypes';
 import { capitalize } from '../../lib/rps/rpsEngine';
-import { colors } from '../../theme/tokens';
+import { rpsPalette, getInitials } from './rpsDesignTokens';
 
+/* ── MatchMeta ──────────────────────────────────────────────────────────────── */
+export function MatchMeta({
+  round,
+  bestOf,
+  potAmount,
+  align = 'center',
+}: {
+  round: number;
+  bestOf: number;
+  potAmount: number;
+  align?: 'center' | 'right';
+}) {
+  return (
+    <View style={{ alignItems: align === 'right' ? 'flex-end' : 'center' }}>
+      <Text style={[styles.metaRound, align === 'right' && { fontSize: 14 }]}>
+        Round {round} of {bestOf}
+      </Text>
+      <Text style={[styles.metaPot, align === 'right' && { fontSize: 13 }]}>
+        Pot {potAmount.toLocaleString()} ETB
+      </Text>
+    </View>
+  );
+}
+
+/* ── PlayerIdentity ─────────────────────────────────────────────────────────── */
+export function PlayerIdentity({
+  side,
+  name,
+  statusText,
+  tone = 'default',
+  isDesktop = false,
+}: {
+  side: 'opponent' | 'you';
+  name: string;
+  statusText?: string;
+  tone?: 'default' | 'accent';
+  isDesktop?: boolean;
+}) {
+  const isOpp = side === 'opponent';
+  const avatarBg = isOpp ? rpsPalette.cyan : rpsPalette.crimson;
+  const statusColor =
+    tone === 'accent'
+      ? isOpp
+        ? rpsPalette.cyan
+        : rpsPalette.crimson
+      : rpsPalette.textDim;
+
+  return (
+    <View style={styles.playerIdentity}>
+      <View
+        style={[
+          styles.avatarCircle,
+          { backgroundColor: avatarBg },
+          isDesktop && { width: 40, height: 40, borderRadius: 20 },
+        ]}
+      >
+        <Text style={[styles.avatarText, isDesktop && { fontSize: 12.5 }]}>
+          {getInitials(name)}
+        </Text>
+      </View>
+      <View style={styles.identityMeta}>
+        <Text numberOfLines={1} style={[styles.playerName, isDesktop && { fontSize: 16 }]}>
+          {isOpp ? name : `You, ${name}`}
+        </Text>
+        {statusText ? (
+          <Text numberOfLines={1} style={[styles.playerStatus, { color: statusColor }, isDesktop && { fontSize: 13 }]}>
+            {statusText}
+          </Text>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+/* ── ChoiceRow (Circular 68x68 discs) ───────────────────────────────────────── */
 interface ChoiceRowProps {
   selected: Choice | null;
   locked: boolean;
@@ -33,6 +103,9 @@ export const ChoiceRow: React.FC<ChoiceRowProps> = ({
   disabled,
   onSelect,
 }) => {
+  const { height } = useWindowDimensions();
+  const isCompactH = height < 680;
+  const discSize = isCompactH ? 56 : 68;
   const handlePress = (choice: Choice) => {
     if (disabled || locked) return;
     if (Platform.OS !== 'web') {
@@ -42,65 +115,62 @@ export const ChoiceRow: React.FC<ChoiceRowProps> = ({
   };
 
   return (
-    <View style={styles.container} accessibilityRole="radiogroup">
+    <View style={styles.choiceRow} accessibilityRole="radiogroup">
       {CHOICES.map((item) => {
         const isSelected = selected === item.id;
         return (
           <TouchableOpacity
             key={item.id}
-            activeOpacity={0.7}
+            activeOpacity={0.85}
             disabled={disabled || locked}
             onPress={() => handlePress(item.id)}
             style={[
-              styles.choiceCard,
-              isSelected && styles.choiceCardSelected,
-              locked && isSelected && styles.choiceCardLocked,
-              disabled && styles.choiceCardDisabled,
+              styles.choiceWrap,
+              isCompactH && { width: 76, minHeight: 84, gap: 5 },
+              (disabled || locked) && { opacity: 0.45 },
             ]}
             accessibilityRole="radio"
             accessibilityState={{ selected: isSelected, disabled: disabled || locked }}
-            accessibilityLabel={`${item.label} choice`}
+            accessibilityLabel={item.label}
           >
             <View
               style={[
-                styles.iconContainer,
-                isSelected && styles.iconContainerSelected,
+                styles.disc,
+                { width: discSize, height: discSize, borderRadius: discSize / 2 },
+                isSelected && {
+                  backgroundColor: rpsPalette.crimsonSoft,
+                  borderColor: rpsPalette.crimson,
+                },
               ]}
             >
               {item.id === 'rock' ? (
-                <FontAwesome5
-                  name="hand-rock"
-                  size={28}
-                  color={isSelected ? colors.primary : colors.textMuted}
-                />
+                <Svg width={isCompactH ? 23 : 26} height={isCompactH ? 23 : 26} viewBox="0 0 24 24" fill="none">
+                  <Rect x="4.5" y="7.5" width="3.5" height="6" rx="1.75" stroke={rpsPalette.offwhite} strokeWidth={1.9} />
+                  <Rect x="8" y="6" width="3.75" height="7" rx="1.85" stroke={rpsPalette.offwhite} strokeWidth={1.9} />
+                  <Rect x="11.75" y="6.2" width="3.75" height="6.8" rx="1.85" stroke={rpsPalette.offwhite} strokeWidth={1.9} />
+                  <Rect x="15.5" y="7.5" width="3.5" height="5.8" rx="1.75" stroke={rpsPalette.offwhite} strokeWidth={1.9} />
+                  <Path
+                    d="M5 13.5V16.2C5 18.8 7.1 20.5 9.8 20.5H14.5C17.2 20.5 19 18.7 19 16V12.5"
+                    stroke={rpsPalette.offwhite}
+                    strokeWidth={1.9}
+                    strokeLinecap="round"
+                  />
+                  <Path
+                    d="M11 13.2H15.8C17.1 13.2 18 14.1 18 15.2"
+                    stroke={rpsPalette.offwhite}
+                    strokeWidth={1.9}
+                    strokeLinecap="round"
+                  />
+                </Svg>
               ) : item.id === 'paper' ? (
-                <FontAwesome5
-                  name="hand-paper"
-                  size={28}
-                  color={isSelected ? colors.primary : colors.textMuted}
-                />
+                <Ionicons name="hand-left-outline" size={isCompactH ? 21 : 25} color={rpsPalette.offwhite} />
               ) : (
-                <FontAwesome5
-                  name="hand-scissors"
-                  size={28}
-                  color={isSelected ? colors.primary : colors.textMuted}
-                />
+                <Feather name="scissors" size={isCompactH ? 20 : 24} color={rpsPalette.offwhite} />
               )}
             </View>
-            <Text
-              style={[
-                styles.choiceLabel,
-                isSelected && styles.choiceLabelSelected,
-              ]}
-            >
+            <Text style={[styles.choiceLabel, isSelected && { color: rpsPalette.offwhite }]}>
               {item.label}
             </Text>
-            {locked && isSelected && (
-              <View style={styles.lockedBadge}>
-                <Feather name="lock" size={10} color={colors.text} />
-                <Text style={styles.lockedText}>Locked</Text>
-              </View>
-            )}
           </TouchableOpacity>
         );
       })}
@@ -108,7 +178,7 @@ export const ChoiceRow: React.FC<ChoiceRowProps> = ({
   );
 };
 
-// ── LockInButton ────────────────────────────────────────────────────────────
+/* ── LockInButton (Offwhite pill -> Crimson-soft Locked in) ─────────────────── */
 interface LockInButtonProps {
   phase: Phase;
   selected: Choice | null;
@@ -122,150 +192,145 @@ export const LockInButton: React.FC<LockInButtonProps> = ({
   locked,
   onLock,
 }) => {
-  const isEnabled = phase === 'choose' && selected !== null && !locked;
+  const { height } = useWindowDimensions();
+  const isCompactH = height < 680;
+  if (phase !== 'choose' && phase !== 'locked') return null;
+
+  const isDisabled = locked || !selected || phase !== 'choose';
 
   const handleLock = () => {
-    if (!isEnabled) return;
+    if (isDisabled) return;
     if (Platform.OS !== 'web') {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     }
     onLock();
   };
 
-  if (phase !== 'choose' && phase !== 'locked') {
-    return null;
-  }
-
   return (
     <TouchableOpacity
-      activeOpacity={0.8}
-      disabled={!isEnabled}
+      activeOpacity={0.85}
+      disabled={isDisabled}
       onPress={handleLock}
       style={[
-        styles.lockButton,
-        isEnabled && styles.lockButtonEnabled,
-        locked && styles.lockButtonLocked,
+        styles.primaryBtn,
+        isCompactH && { minHeight: 46, minWidth: 176 },
+        locked && styles.primaryBtnLocked,
+        !locked && !selected && { opacity: 0.32 },
       ]}
       accessibilityRole="button"
-      accessibilityLabel={
-        locked
-          ? 'Choice locked, waiting for opponent'
-          : selected
-          ? `Lock in ${selected}`
-          : 'Select a move first'
-      }
+      accessibilityLabel={locked ? 'Locked in' : selected ? `Lock in ${capitalize(selected)}` : 'Pick a move'}
     >
-      <Text
-        style={[
-          styles.lockButtonText,
-          isEnabled && styles.lockButtonTextEnabled,
-        ]}
-      >
-        {locked
-          ? 'Choice locked'
-          : selected
-          ? `Lock in ${capitalize(selected)}`
-          : 'Select a move'}
-      </Text>
-      {locked && (
-        <Feather name="check-circle" size={16} color={colors.success} style={{ marginLeft: 6 }} />
+      {locked ? (
+        <>
+          <Feather name="check" size={17} color={rpsPalette.offwhite} />
+          <Text style={[styles.primaryBtnText, { color: rpsPalette.offwhite }]}>Locked in</Text>
+        </>
+      ) : (
+        <>
+          <Feather name="lock" size={15} color={rpsPalette.ink} />
+          <Text style={styles.primaryBtnText}>{selected ? 'Lock in' : 'Pick a move'}</Text>
+        </>
       )}
     </TouchableOpacity>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
+  metaRound: {
+    color: rpsPalette.offwhite,
+    fontSize: 12,
+    fontWeight: '700',
+    fontFamily: 'Space Grotesk, Inter, sans-serif',
+  },
+  metaPot: {
+    color: rpsPalette.textDim,
+    fontSize: 11,
+    fontWeight: '600',
+    marginTop: 2,
+  },
+  playerIdentity: {
     flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 12,
-    paddingHorizontal: 16,
-    marginVertical: 12,
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 44,
   },
-  choiceCard: {
-    flex: 1,
-    maxWidth: 124,
-    height: 112,
-    backgroundColor: colors.card,
+  avatarCircle: {
+    width: 32,
+    height: 32,
     borderRadius: 16,
-    borderWidth: 1.5,
-    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 12,
   },
-  choiceCardSelected: {
-    borderColor: colors.primary,
-    backgroundColor: colors.tintPrimary,
+  avatarText: {
+    color: rpsPalette.void,
+    fontSize: 10.5,
+    fontWeight: '800',
+    fontFamily: 'Space Grotesk, Inter, sans-serif',
   },
-  choiceCardLocked: {
-    borderColor: colors.success,
-    backgroundColor: colors.tintSuccess,
+  identityMeta: {
+    minWidth: 0,
+    maxWidth: 190,
   },
-  choiceCardDisabled: {
-    opacity: 0.5,
+  playerName: {
+    color: rpsPalette.offwhite,
+    fontSize: 12.5,
+    fontWeight: '700',
+    fontFamily: 'Space Grotesk, Inter, sans-serif',
   },
-  iconContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: colors.cardRaised,
+  playerStatus: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    marginTop: 1,
+  },
+  choiceRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  choiceWrap: {
+    width: 88,
+    minHeight: 102,
+    alignItems: 'center',
+    paddingVertical: 4,
+    gap: 7,
+  },
+  disc: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: rpsPalette.surface,
+    borderWidth: 2,
+    borderColor: rpsPalette.line,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 8,
-  },
-  iconContainerSelected: {
-    backgroundColor: colors.tintPrimaryStrong,
   },
   choiceLabel: {
-    color: colors.textMuted,
-    fontSize: 13,
-    fontWeight: '700',
+    color: rpsPalette.textDim,
+    fontSize: 12.5,
+    fontWeight: '600',
   },
-  choiceLabelSelected: {
-    color: colors.text,
-  },
-  lockedBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 4,
-  },
-  lockedText: {
-    color: colors.textSoft,
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  lockButton: {
-    minHeight: 48,
-    maxWidth: 420,
-    width: '100%',
-    alignSelf: 'center',
-    marginHorizontal: 20,
-    marginTop: 4,
-    marginBottom: 8,
-    backgroundColor: colors.cardRaised,
-    borderRadius: 16,
+  primaryBtn: {
+    minHeight: 52,
+    minWidth: 190,
+    paddingHorizontal: 26,
+    borderRadius: 999,
+    backgroundColor: rpsPalette.offwhite,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: 'transparent',
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    flexDirection: 'row',
+    gap: 8,
   },
-  lockButtonEnabled: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primarySoft,
+  primaryBtnLocked: {
+    backgroundColor: rpsPalette.crimsonSoft,
+    borderColor: rpsPalette.crimsonBorder,
   },
-  lockButtonLocked: {
-    backgroundColor: colors.tintSuccess,
-    borderColor: colors.success,
-  },
-  lockButtonText: {
-    color: colors.textFaint,
-    fontSize: 14,
-    fontWeight: '800',
-  },
-  lockButtonTextEnabled: {
-    color: colors.bgDeep,
+  primaryBtnText: {
+    color: rpsPalette.ink,
+    fontSize: 15.5,
+    fontWeight: '700',
+    fontFamily: 'Space Grotesk, Inter, sans-serif',
   },
 });

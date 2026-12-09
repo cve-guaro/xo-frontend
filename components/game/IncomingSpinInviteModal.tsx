@@ -8,6 +8,8 @@ import { haptics } from "../../lib/haptcs";
 import { colors } from "../../theme/tokens";
 
 export interface SpinInvitePayload {
+  inviteId?: string;
+  roundId?: string;
   fromUserId: string;
   fromUsername: string;
   mode: "5_PLAYER" | "RAIL";

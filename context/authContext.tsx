@@ -56,6 +56,9 @@ type AuthUser = {
   r3_1000_wins: number;
   bonus_balance: number;
   banned: boolean;
+  ban_type?: 'temporary' | 'permanent' | null;
+  banned_until?: string | null;
+  ban_reason?: string | null;
   available_balance: number;
   withdrawable_balance: number;
   total_games: number;

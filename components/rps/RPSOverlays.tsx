@@ -1,39 +1,40 @@
 // components/rps/RPSOverlays.tsx
-// ────────────────────────────────────────────────────────────────────────────
-// Match overlays:
-// - ReadyCountdownOverlay: 3s pre-match countdown (3.. 2.. 1..)
-// - RoundResultBanner: Round outcome with move breakdown
-// - MatchFinalSheet: Payout / Match Over Modal
-// - RpsLeaveConfirmModal: Cross-platform forfeit confirmation modal (replaces Alert.alert)
-// ────────────────────────────────────────────────────────────────────────────
+// Exact Overlays & FinalPanel bottom sheet from rock-paper-scissors-ui-design
 import React, { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Modal, TouchableOpacity, Animated, Easing, Platform } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  Modal,
+  TouchableOpacity,
+  Animated,
+  Easing,
+  Platform,
+  useWindowDimensions,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { RoundOutcome } from '../../lib/rps/rpsTypes';
-import { colors, radius, space } from '../../theme/tokens';
+import { rpsPalette } from './rpsDesignTokens';
 import { playTickSound } from '../../lib/pinTickAudio';
 import { haptics } from '../../lib/haptcs';
 
-// ── ReadyCountdownOverlay ───────────────────────────────────────────────────
-interface ReadyCountdownOverlayProps {
-  count: number; // 3, 2, 1
-  bestOf: number;
-}
-
-export const ReadyCountdownOverlay: React.FC<ReadyCountdownOverlayProps> = ({
+/* ── ReadyTitle + Countdown (3 - 2 - 1) ───────────────────────────────────── */
+export const ReadyCountdownOverlay: React.FC<{ count: number; bestOf: number }> = ({
   count,
   bestOf,
 }) => {
-  const scaleAnim = useRef(new Animated.Value(0.85)).current;
+  const { width, height } = useWindowDimensions();
+  const isDesktop = width >= 900;
+  const scaleAnim = useRef(new Animated.Value(0.9)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    scaleAnim.setValue(0.85);
+    scaleAnim.setValue(0.9);
     opacityAnim.setValue(0);
     Animated.parallel([
       Animated.timing(scaleAnim, {
         toValue: 1,
-        duration: 180,
+        duration: 150,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: Platform.OS !== 'web',
       }),
@@ -46,19 +47,31 @@ export const ReadyCountdownOverlay: React.FC<ReadyCountdownOverlayProps> = ({
     ]).start();
   }, [count, scaleAnim, opacityAnim]);
 
+  const isCompactH = height < 700;
+  const titleFs = isCompactH
+    ? Math.min(32, Math.max(24, height * 0.048))
+    : isDesktop
+    ? Math.min(50, Math.max(36, height * 0.052))
+    : 36;
+  const countFs = isCompactH
+    ? Math.min(60, Math.max(44, height * 0.095))
+    : isDesktop
+    ? 84
+    : 72;
+
   return (
-    <View style={styles.countdownContainer}>
-      <Text style={styles.readyTitle}>Rock, Paper, Scissors</Text>
-      <Text style={styles.readySubtitle}>
+    <View style={styles.centerOverlay} pointerEvents="none">
+      <Text style={[styles.readyHeadline, { fontSize: titleFs, lineHeight: titleFs * 1.02 }]}>
+        {isCompactH ? 'Rock · Paper · Scissors' : 'Rock\nPaper\nScissors'}
+      </Text>
+      <Text style={[styles.readySub, isDesktop && { fontSize: 13.5 }, isCompactH && { marginTop: 6 }]}>
         Best of {bestOf}. First to {Math.ceil(bestOf / 2)} wins.
       </Text>
       <Animated.Text
         style={[
-          styles.countdownNumber,
-          {
-            transform: [{ scale: scaleAnim }],
-            opacity: opacityAnim,
-          },
+          styles.bigCount,
+          { fontSize: countFs, lineHeight: countFs * 1.08, marginTop: isCompactH ? 8 : 14 },
+          { transform: [{ scale: scaleAnim }], opacity: opacityAnim },
         ]}
       >
         {count}
@@ -67,42 +80,74 @@ export const ReadyCountdownOverlay: React.FC<ReadyCountdownOverlayProps> = ({
   );
 };
 
-// ── RoundResultBanner ───────────────────────────────────────────────────────
-interface RoundResultBannerProps {
-  outcome: RoundOutcome;
-  moveDescription: string;
-}
-
-export const RoundResultBanner: React.FC<RoundResultBannerProps> = ({
-  outcome,
-  moveDescription,
+/* ── StrikeCountNumber (beside fists during 3-2-1 shake) ──────────────────── */
+export const StrikeCountNumber: React.FC<{ value: number | null; handWidth: number }> = ({
+  value,
+  handWidth,
 }) => {
-  const isWin = outcome === 'win';
-  const isLoss = outcome === 'lose';
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 900;
+  const popAnim = useRef(new Animated.Value(0.9)).current;
 
-  const headline = isWin
-    ? 'Round won'
-    : isLoss
-    ? 'Round lost'
-    : 'Round draw';
+  useEffect(() => {
+    if (value === null) return;
+    popAnim.setValue(0.9);
+    Animated.timing(popAnim, {
+      toValue: 1,
+      duration: 140,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: Platform.OS !== 'web',
+    }).start();
+  }, [value, popAnim]);
 
-  const accentColor = isWin
-    ? colors.success
-    : isLoss
-    ? colors.danger
-    : colors.textMuted;
+  if (value === null) return null;
+
+  const leftPos = isDesktop ? Math.max(24, width / 2 - handWidth / 2 - 96) : width * 0.12;
 
   return (
-    <View style={[styles.roundBanner, { borderColor: accentColor }]}>
-      <Text style={[styles.roundHeadline, { color: accentColor }]}>
-        {headline}
+    <Animated.Text
+      pointerEvents="none"
+      style={[
+        styles.strikeNumber,
+        {
+          left: leftPos,
+          fontSize: isDesktop ? 96 : 76,
+          transform: [{ scale: popAnim }],
+        },
+      ]}
+    >
+      {value}
+    </Animated.Text>
+  );
+};
+
+/* ── RoundResultBanner (clean typographic center banner) ──────────────────── */
+const RESULT_LINE: Record<RoundOutcome, string> = {
+  win: 'You win the round',
+  lose: 'You lose the round',
+  draw: 'Draw - replay the round',
+};
+
+export const RoundResultBanner: React.FC<{
+  outcome: RoundOutcome;
+  moveDescription: string;
+}> = ({ outcome, moveDescription }) => {
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 900;
+
+  return (
+    <View style={[styles.centerOverlay, { maxWidth: isDesktop ? 440 : 280 }]} pointerEvents="none">
+      <Text style={[styles.resultHeadline, isDesktop && { fontSize: 24 }]}>
+        {RESULT_LINE[outcome]}
       </Text>
-      <Text style={styles.roundSub}>{moveDescription}</Text>
+      <Text style={[styles.resultDesc, isDesktop && { fontSize: 14 }]}>
+        {moveDescription}
+      </Text>
     </View>
   );
 };
 
-// ── MatchFinalSheet (Payout & Match Over Modal) ─────────────────────────────
+/* ── MatchFinalSheet (Single opaque bottom sheet, hands remain above) ──────── */
 interface MatchFinalSheetProps {
   visible: boolean;
   won: boolean;
@@ -126,124 +171,121 @@ export const MatchFinalSheet: React.FC<MatchFinalSheetProps> = ({
   onPlayAgain,
   onExit,
 }) => {
-  const enterAnim = useRef(new Animated.Value(0)).current;
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 900;
+  const slideAnim = useRef(new Animated.Value(80)).current;
+  const opacityAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    if (!visible) {
-      enterAnim.setValue(0);
-      return;
-    }
-    Animated.timing(enterAnim, {
-      toValue: 1,
-      duration: 200,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: Platform.OS !== 'web',
-    }).start();
-  }, [visible, enterAnim]);
+    if (!visible) return;
+    slideAnim.setValue(80);
+    opacityAnim.setValue(0);
+    Animated.parallel([
+      Animated.timing(slideAnim, {
+        toValue: 0,
+        duration: 200,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+      Animated.timing(opacityAnim, {
+        toValue: 1,
+        duration: 180,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+    ]).start();
+  }, [visible, slideAnim, opacityAnim]);
 
   if (!visible) return null;
 
   const potAmount = stakeAmount * 2;
-  const netProfit = won ? prizeAmount - stakeAmount : -stakeAmount;
-
-  const handlePlayAgainPress = () => {
-    try { playTickSound(); } catch {}
-    haptics.impact();
-    onPlayAgain();
-  };
-
-  const handleExitPress = () => {
-    try { playTickSound(); } catch {}
-    haptics.tap();
-    onExit();
-  };
+  const feePct = potAmount > 0 ? Math.round((feeAmount / potAmount) * 100) : 20;
 
   return (
-    <Modal visible={visible} transparent animationType="none" onRequestClose={handleExitPress}>
-      <View style={styles.modalBackdrop}>
-        <Animated.View
-          style={[
-            styles.modalSheet,
-            {
-              opacity: enterAnim,
-              transform: [
-                { scale: enterAnim.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) },
-              ],
-            },
-          ]}
-        >
-          <View style={styles.sheetHeader}>
-            <View style={{ width: 44 }} />
-            <Text style={styles.sheetTitle}>{won ? 'Victory' : 'Match ended'}</Text>
-            <TouchableOpacity
-              onPress={handleExitPress}
-              style={styles.closeBtn}
-              accessibilityRole="button"
-              accessibilityLabel="Close match result"
-            >
-              <Ionicons name="close" size={18} color={colors.textMuted} />
-            </TouchableOpacity>
-          </View>
-
-          <Text style={[styles.amountText, { color: won ? colors.success : colors.danger }]}>
-            {won ? `+${prizeAmount.toLocaleString()} ETB` : `-${stakeAmount.toLocaleString()} ETB`}
-          </Text>
-
-          <View style={styles.scoreRow}>
-            <Text style={styles.scoreText}>
-              You {scoreYou} — {scoreOpponent} Opponent
+    <Animated.View
+      style={[
+        styles.finalSheetWrap,
+        {
+          opacity: opacityAnim,
+          transform: [{ translateY: slideAnim }],
+        },
+      ]}
+    >
+      <View style={[styles.finalSheet, isDesktop && styles.finalSheetDesktop]}>
+        {/* Column 1: Heading + Big ETB Amount */}
+        <View style={isDesktop ? { flex: 1, minWidth: 160 } : undefined}>
+          <View style={styles.sheetHeadingRow}>
+            <Text style={styles.sheetHeadingText}>{won ? 'You won' : 'You lost'}</Text>
+            <Text style={styles.sheetScoreText}>
+              {scoreYou}-{scoreOpponent}
             </Text>
           </View>
+          <Text
+            style={[
+              styles.sheetAmount,
+              isDesktop && { fontSize: 44 },
+              { color: won ? rpsPalette.crimson : rpsPalette.offwhite },
+            ]}
+          >
+            {won ? `+${prizeAmount.toLocaleString()}` : `-${stakeAmount.toLocaleString()}`}{' '}
+            <Text style={{ fontSize: 18 }}>ETB</Text>
+          </Text>
+        </View>
 
-          <View style={styles.sheetBody}>
-            <View style={styles.detailsBox}>
-              <View style={styles.detailRow}>
-                <Text style={styles.detailLabel}>Match pot</Text>
-                <Text style={styles.detailValue}>{potAmount.toLocaleString()} ETB</Text>
-              </View>
-              <View style={styles.detailRow}>
-                <Text style={styles.detailLabel}>Platform fee</Text>
-                <Text style={styles.detailValue}>-{feeAmount.toLocaleString()} ETB</Text>
-              </View>
-              <View style={[styles.detailRow, styles.detailRowHighlight]}>
-                <Text style={[styles.detailLabel, { color: colors.text, fontWeight: '700' }]}>
-                  {won ? 'Net profit' : 'Your entry'}
-                </Text>
-                <Text style={[styles.detailValue, { color: won ? colors.gold : colors.text, fontWeight: '800' }]}>
-                  {won ? `+${netProfit.toLocaleString()} ETB` : `${stakeAmount.toLocaleString()} ETB`}
-                </Text>
-              </View>
-            </View>
-
-            <View style={styles.sheetActions}>
-              <TouchableOpacity
-                activeOpacity={0.85}
-                onPress={handlePlayAgainPress}
-                style={styles.playAgainButton}
-                accessibilityRole="button"
-                accessibilityLabel="Play again"
-              >
-                <Text style={styles.playAgainText}>Play again</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                activeOpacity={0.75}
-                onPress={handleExitPress}
-                style={styles.exitButton}
-                accessibilityRole="button"
-                accessibilityLabel="Return to lobby"
-              >
-                <Text style={styles.exitText}>Return to lobby</Text>
-              </TouchableOpacity>
-            </View>
+        {/* Column 2: Pot / Fee / Net Details */}
+        <View style={[styles.sheetDetails, isDesktop && { flex: 1.1, marginTop: 0 }]}>
+          <View style={styles.detailRow}>
+            <Text style={styles.detailLabel}>Pot</Text>
+            <Text style={styles.detailValue}>{potAmount.toLocaleString()} ETB</Text>
           </View>
-        </Animated.View>
+          <View style={styles.detailRow}>
+            <Text style={styles.detailLabel}>Platform fee ({feePct}%)</Text>
+            <Text style={styles.detailValue}>-{feeAmount.toLocaleString()} ETB</Text>
+          </View>
+          <View style={styles.detailRow}>
+            <Text style={styles.detailLabel}>{won ? 'You receive' : 'Your stake'}</Text>
+            <Text
+              style={[
+                styles.detailValue,
+                { fontWeight: '800', color: won ? rpsPalette.crimson : rpsPalette.offwhite },
+              ]}
+            >
+              {won ? `${prizeAmount.toLocaleString()} ETB` : `-${stakeAmount.toLocaleString()} ETB`}
+            </Text>
+          </View>
+        </View>
+
+        {/* Column 3: Play Again + Back to Games */}
+        <View style={[styles.sheetActions, isDesktop && { width: 208, marginTop: 0 }]}>
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => {
+              try { playTickSound(); } catch {}
+              haptics.impact();
+              onPlayAgain();
+            }}
+            style={styles.playAgainBtn}
+          >
+            <Text style={styles.playAgainText}>Play again</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            activeOpacity={0.75}
+            onPress={() => {
+              try { playTickSound(); } catch {}
+              haptics.tap();
+              onExit();
+            }}
+            style={styles.backToGamesBtn}
+          >
+            <Text style={styles.backToGamesText}>Back to games</Text>
+          </TouchableOpacity>
+        </View>
       </View>
-    </Modal>
+    </Animated.View>
   );
 };
 
-// ── RpsLeaveConfirmModal (Replaces Alert.alert on Web & Native) ─────────────
+/* ── RpsLeaveConfirmModal (Forfeit confirmation) ──────────────────────────── */
 interface RpsLeaveConfirmModalProps {
   visible: boolean;
   stakeAmount: number;
@@ -263,15 +305,10 @@ export const RpsLeaveConfirmModal: React.FC<RpsLeaveConfirmModalProps> = ({
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onStay}>
       <View style={styles.modalBackdrop}>
         <View style={styles.confirmSheet}>
-          <View style={styles.sheetHeader}>
+          <View style={styles.confirmHeader}>
             <Text style={styles.confirmTitle}>Forfeit match?</Text>
-            <TouchableOpacity
-              onPress={onStay}
-              style={styles.closeBtn}
-              accessibilityRole="button"
-              accessibilityLabel="Close forfeit dialog"
-            >
-              <Ionicons name="close" size={18} color={colors.textMuted} />
+            <TouchableOpacity onPress={onStay} style={styles.closeBtn}>
+              <Ionicons name="close" size={18} color={rpsPalette.textDim} />
             </TouchableOpacity>
           </View>
 
@@ -279,25 +316,12 @@ export const RpsLeaveConfirmModal: React.FC<RpsLeaveConfirmModalProps> = ({
             Leaving an active match forfeits your {stakeAmount.toLocaleString()} ETB entry.
           </Text>
 
-          <View style={styles.sheetActions}>
-            <TouchableOpacity
-              activeOpacity={0.85}
-              onPress={onForfeit}
-              style={styles.forfeitButton}
-              accessibilityRole="button"
-              accessibilityLabel="Forfeit match"
-            >
-              <Text style={styles.forfeitButtonText}>Forfeit match</Text>
+          <View style={styles.confirmActions}>
+            <TouchableOpacity activeOpacity={0.85} onPress={onForfeit} style={styles.forfeitBtn}>
+              <Text style={styles.forfeitText}>Forfeit match</Text>
             </TouchableOpacity>
-
-            <TouchableOpacity
-              activeOpacity={0.75}
-              onPress={onStay}
-              style={styles.exitButton}
-              accessibilityRole="button"
-              accessibilityLabel="Stay in match"
-            >
-              <Text style={styles.exitText}>Stay in match</Text>
+            <TouchableOpacity activeOpacity={0.75} onPress={onStay} style={styles.stayBtn}>
+              <Text style={styles.stayText}>Stay in match</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -307,219 +331,230 @@ export const RpsLeaveConfirmModal: React.FC<RpsLeaveConfirmModalProps> = ({
 };
 
 const styles = StyleSheet.create({
-  countdownContainer: {
-    position: 'absolute',
-    top: '32%',
-    left: 0,
-    right: 0,
+  centerOverlay: {
     alignItems: 'center',
-    zIndex: 30,
+    justifyContent: 'center',
+    alignSelf: 'center',
+    zIndex: 25,
+    paddingHorizontal: 16,
   },
-  readyTitle: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: colors.text,
+  readyHeadline: {
+    color: rpsPalette.offwhite,
+    fontWeight: '700',
+    textAlign: 'center',
+    fontFamily: 'Space Grotesk, Inter, sans-serif',
   },
-  readySubtitle: {
-    fontSize: 13,
+  readySub: {
+    color: rpsPalette.textDim,
+    fontSize: 12.5,
     fontWeight: '600',
-    color: colors.textMuted,
-    marginTop: space.xs,
-    marginBottom: space.lg,
+    marginTop: 10,
+    textAlign: 'center',
   },
-  countdownNumber: {
-    fontSize: 64,
-    fontWeight: '800',
-    color: colors.primary,
+  bigCount: {
+    color: rpsPalette.offwhite,
+    fontSize: 76,
+    fontWeight: '700',
+    lineHeight: 84,
+    marginTop: 14,
+    fontFamily: 'Space Grotesk, Inter, sans-serif',
   },
-  roundBanner: {
+  strikeNumber: {
     position: 'absolute',
     top: '44%',
-    alignSelf: 'center',
-    backgroundColor: colors.card,
-    paddingHorizontal: space.xxl,
-    paddingVertical: space.lg,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    alignItems: 'center',
+    color: rpsPalette.offwhite,
+    fontWeight: '700',
+    lineHeight: 96,
     zIndex: 25,
+    fontFamily: 'Space Grotesk, Inter, sans-serif',
   },
-  roundHeadline: {
-    fontSize: 17,
-    fontWeight: '800',
+  resultHeadline: {
+    color: rpsPalette.offwhite,
+    fontSize: 21,
+    fontWeight: '700',
+    textAlign: 'center',
+    fontFamily: 'Space Grotesk, Inter, sans-serif',
   },
-  roundSub: {
-    fontSize: 13,
-    color: colors.textSoft,
-    fontWeight: '600',
-    marginTop: space.xs,
+  resultDesc: {
+    color: rpsPalette.textDim,
+    fontSize: 12.5,
+    fontWeight: '500',
+    marginTop: 6,
+    textAlign: 'center',
   },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.72)',
-    justifyContent: 'center',
+  finalSheetWrap: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    zIndex: 40,
     alignItems: 'center',
-    paddingHorizontal: space.xl,
   },
-  modalSheet: {
+  finalSheet: {
     width: '100%',
-    maxWidth: 360,
-    backgroundColor: colors.card,
-    borderRadius: radius.xl,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    overflow: 'hidden',
-    alignItems: 'center',
-    paddingTop: space.md,
+    maxWidth: 440,
+    backgroundColor: rpsPalette.void2,
+    borderTopWidth: 1,
+    borderColor: rpsPalette.line,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: 22,
+    paddingTop: 18,
+    paddingBottom: 20,
   },
-  confirmSheet: {
-    width: '100%',
-    maxWidth: 360,
-    backgroundColor: colors.card,
-    borderRadius: radius.xl,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    padding: space.xl,
-    gap: space.lg,
-  },
-  sheetHeader: {
-    width: '100%',
+  finalSheetDesktop: {
+    maxWidth: 760,
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 28,
+    paddingHorizontal: 26,
+    paddingVertical: 20,
+  },
+  sheetHeadingRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
     justifyContent: 'space-between',
-    paddingHorizontal: space.lg,
+    gap: 12,
   },
-  closeBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.pill,
-    backgroundColor: colors.cardRaised,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sheetTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.textSoft,
-  },
-  confirmTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: colors.text,
-  },
-  confirmHelp: {
-    fontSize: 13,
-    color: colors.textMuted,
-    lineHeight: 20,
-  },
-  scoreRow: {
-    marginTop: space.md,
-    backgroundColor: colors.cardRaised,
-    paddingHorizontal: space.lg,
-    paddingVertical: space.xs,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  scoreText: {
-    color: colors.textSoft,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  sheetBody: {
-    width: '100%',
-    paddingHorizontal: space.xl,
-    paddingTop: space.md,
-    paddingBottom: space.xl,
-  },
-  amountText: {
+  sheetHeadingText: {
+    color: rpsPalette.offwhite,
     fontSize: 22,
-    fontWeight: '800',
-    marginTop: space.sm,
+    fontWeight: '700',
+    fontFamily: 'Space Grotesk, Inter, sans-serif',
   },
-  detailsBox: {
-    width: '100%',
-    backgroundColor: colors.cardRaised,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    padding: space.md,
-    gap: space.sm,
-    marginBottom: space.lg,
+  sheetScoreText: {
+    color: rpsPalette.textDim,
+    fontSize: 16,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+    fontFamily: 'Space Grotesk, Inter, sans-serif',
+  },
+  sheetAmount: {
+    fontSize: 36,
+    fontWeight: '800',
+    marginTop: 6,
+    fontVariant: ['tabular-nums'],
+    fontFamily: 'Space Grotesk, Inter, sans-serif',
+  },
+  sheetDetails: {
+    gap: 4,
+    marginTop: 12,
   },
   detailRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-  },
-  detailRowHighlight: {
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    paddingTop: space.sm,
-    marginTop: 2,
+    gap: 12,
   },
   detailLabel: {
-    fontSize: 13,
-    color: colors.textMuted,
-    fontWeight: '600',
+    color: rpsPalette.textDim,
+    fontSize: 12.5,
+    fontWeight: '500',
   },
   detailValue: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.textSoft,
+    color: rpsPalette.offwhite,
+    fontSize: 12.5,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
   },
   sheetActions: {
-    width: '100%',
-    flexDirection: 'row',
-    gap: space.md,
+    gap: 6,
+    marginTop: 14,
   },
-  playAgainButton: {
-    flex: 1,
-    minHeight: 44,
-    backgroundColor: colors.primary,
-    borderRadius: radius.md,
+  playAgainBtn: {
+    minHeight: 46,
+    borderRadius: 999,
+    backgroundColor: rpsPalette.offwhite,
     alignItems: 'center',
     justifyContent: 'center',
-    ...(Platform.OS === 'web'
-      ? ({ cursor: 'pointer' } as any)
-      : {}),
+    paddingHorizontal: 20,
   },
   playAgainText: {
-    color: colors.bgDeep,
-    fontSize: 14,
-    fontWeight: '800',
-  },
-  forfeitButton: {
-    flex: 1,
-    minHeight: 44,
-    backgroundColor: colors.danger,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...(Platform.OS === 'web'
-      ? ({ cursor: 'pointer' } as any)
-      : {}),
-  },
-  forfeitButtonText: {
-    color: colors.text,
-    fontSize: 14,
-    fontWeight: '800',
-  },
-  exitButton: {
-    flex: 1,
-    minHeight: 44,
-    borderRadius: radius.md,
-    backgroundColor: 'transparent',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: space.md,
-    ...(Platform.OS === 'web'
-      ? ({ cursor: 'pointer' } as any)
-      : {}),
-  },
-  exitText: {
-    color: colors.textSoft,
-    fontSize: 14,
+    color: rpsPalette.ink,
+    fontSize: 15,
     fontWeight: '700',
+    fontFamily: 'Space Grotesk, Inter, sans-serif',
+  },
+  backToGamesBtn: {
+    minHeight: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  backToGamesText: {
+    color: rpsPalette.offwhite,
+    fontSize: 13.5,
+    fontWeight: '600',
+    fontFamily: 'Space Grotesk, Inter, sans-serif',
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(8, 7, 15, 0.84)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  confirmSheet: {
+    width: '100%',
+    maxWidth: 380,
+    backgroundColor: rpsPalette.void2,
+    borderRadius: 20,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: rpsPalette.line,
+  },
+  confirmHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  confirmTitle: {
+    color: rpsPalette.offwhite,
+    fontSize: 18,
+    fontWeight: '700',
+    fontFamily: 'Space Grotesk, Inter, sans-serif',
+  },
+  closeBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: rpsPalette.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  confirmHelp: {
+    color: rpsPalette.textDim,
+    fontSize: 13,
+    lineHeight: 19,
+    marginBottom: 18,
+  },
+  confirmActions: {
+    gap: 8,
+  },
+  forfeitBtn: {
+    minHeight: 46,
+    borderRadius: 999,
+    backgroundColor: rpsPalette.crimson,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  forfeitText: {
+    color: rpsPalette.offwhite,
+    fontSize: 14.5,
+    fontWeight: '700',
+  },
+  stayBtn: {
+    minHeight: 44,
+    borderRadius: 999,
+    backgroundColor: rpsPalette.surface,
+    borderWidth: 1,
+    borderColor: rpsPalette.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stayText: {
+    color: rpsPalette.offwhite,
+    fontSize: 14,
+    fontWeight: '600',
   },
 });

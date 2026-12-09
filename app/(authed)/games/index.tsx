@@ -4,7 +4,6 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import React, { memo, useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ActivityIndicator,
   FlatList,
   Platform,
   RefreshControl,
@@ -18,6 +17,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../../../context/authContext";
+import { LoadingSpinner } from "../../../components/SkeletonLoading";
 import ScreenWrapper from "../../../components/ScreenWrapper";
 import AnimatedList from "../../../components/AnimatedList";
 
@@ -254,7 +254,7 @@ export default function GamesHistory() {
               className="match-history-list"
             />
           </View>
-          {loading && <ActivityIndicator color="#00daf3" style={{ marginTop: 20 }} />}
+          {loading && <LoadingSpinner size="small" color="#00daf3" style={{ marginTop: 20 }} />}
           {!loading && games.length === 0 && (
             <View style={styles.empty}>
               <Ionicons name="game-controller-outline" size={48} color="rgba(255,255,255,0.15)" style={{ marginBottom: 12 }} />

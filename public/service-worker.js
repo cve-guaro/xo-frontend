@@ -1,9 +1,7 @@
 // XO ET — Service Worker (PWA offline support + caching)
-// v9: Fix offline SPA fallback (/account, etc.), SKIP_WAITING support, and avoid synthetic 404 responses.
-const CACHE_NAME = "xoet-v9";
+// v10: Force cache bust for fresh chunk manifests and avoid pre-caching stale root HTML.
+const CACHE_NAME = "xoet-v10";
 const STATIC_ASSETS = [
-  "/",
-  "/index.html",
   "/manifest.json",
   "/favicon.png",
   "/icon-192.png",

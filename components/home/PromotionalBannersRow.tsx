@@ -17,6 +17,8 @@ import {
 } from 'react-native';
 import { haptics } from '../../lib/haptcs';
 import { playTickSound } from '../../lib/pinTickAudio';
+import { useAuth } from '../../context/authContext';
+import { isAccountBanned } from '../BannedAccountBanner';
 
 const promoWeeklyBg = require('../../assets/promotions/promo-weekly-bg-v2.webp');
 const promoTrophyObj = require('../../assets/promotions/promo-trophy-object-v2.webp');
@@ -42,10 +44,13 @@ export default function PromotionalBannersRow({
 }: PromotionalBannersRowProps) {
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
+  const { user } = useAuth();
+  const accountBanned = isAccountBanned(user);
 
   const banners = [
     {
       id: 'weekly-champions',
+      disabled: false,
       title: isEN ? 'WEEKLY CHAMPIONS' : 'የሳምንቱ አሸናፊዎች',
       subtitle: isEN ? 'Top 3 players win every week!' : 'በየሳምንቱ ከፍተኛ 3 ተጫዋቾች ይሸለማሉ!',
       bgImg: promoWeeklyBg,
@@ -59,14 +64,18 @@ export default function PromotionalBannersRow({
     },
     {
       id: 'fast-withdrawals',
+      disabled: accountBanned,
       title: isEN ? 'FAST ETB WITHDRAWALS' : 'ፈጣን የብር ማውጣት',
-      subtitle: isEN
+      subtitle: accountBanned
+        ? (isEN ? 'Withdrawals are disabled while your account is banned.' : 'መለያዎ ስለታገደ ገንዘብ ማውጣት አይቻልም።')
+        : isEN
         ? 'Convenient withdrawals through supported Ethiopian payment methods.'
         : 'በቴሌብር እና በኢትዮጵያ ባንኮች ምቹ ገንዘብ ማውጣት።',
       bgImg: promoWithdrawalBg,
       objImg: promoWithdrawalObj,
       borderColor: 'rgba(239, 68, 68, 0.35)',
       onPress: () => {
+        if (accountBanned) return;
         try { playTickSound(); } catch {}
         haptics.tap();
         setWithdrawVisible(true);
@@ -74,6 +83,7 @@ export default function PromotionalBannersRow({
     },
     {
       id: 'bonuses-rewards',
+      disabled: false,
       title: isEN ? 'BONUSES & REWARDS' : 'ቦነስ እና ሽልማቶች',
       subtitle: isEN
         ? 'Discover welcome bonuses and special rewards.'
@@ -93,6 +103,7 @@ export default function PromotionalBannersRow({
     <TouchableOpacity
       key={banner.id}
       activeOpacity={0.88}
+      disabled={banner.disabled}
       onPress={banner.onPress}
       style={[
         s.bannerCard,
@@ -100,11 +111,13 @@ export default function PromotionalBannersRow({
           borderColor: banner.borderColor,
           backgroundColor: '#0A101D',
         },
+        banner.disabled && { opacity: 0.45 },
         !isMobile && s.bannerCardDesktop,
         isMobile && s.bannerCardMobile,
       ]}
       accessibilityRole="button"
       accessibilityLabel={banner.title}
+      accessibilityState={{ disabled: banner.disabled }}
     >
       {/* Background Plate */}
       <Image source={banner.bgImg} style={s.bgImage} resizeMode="cover" />

@@ -2,6 +2,7 @@ import React from "react";
 import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, useWindowDimensions } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import SpinWheel, { getPlayerPalette } from "../game/SpinWheel";
+import Avatar from "../ui/Avatar";
 
 export interface RailSpinDesktopRoomProps {
   round: any;
@@ -36,7 +37,6 @@ export interface RailSpinDesktopRoomProps {
   micMuted: boolean;
   masterSpeakerMuted: boolean;
   onToggleSpeaker: () => void;
-  recentWinners: any[];
   addAmount: number;
   setAddAmount: React.Dispatch<React.SetStateAction<number>>;
   betAmount: number;
@@ -81,7 +81,6 @@ export const RailSpinDesktopRoom: React.FC<RailSpinDesktopRoomProps> = ({
   micMuted,
   masterSpeakerMuted,
   onToggleSpeaker,
-  recentWinners,
   addAmount,
   setAddAmount,
   betAmount,
@@ -104,10 +103,9 @@ export const RailSpinDesktopRoom: React.FC<RailSpinDesktopRoomProps> = ({
       : Boolean(user?.username && p.username === user.username));
 
   const playersList = displayPlayers.length > 0 ? displayPlayers : previewPlayers;
-  const myPlayer = (round?.players || previewPlayers).find(isSelfPlayer);
-  const myStake = myPlayer ? Number(myPlayer.stake || 0) : round ? 0 : betAmount;
-  const totalPotStake =
-    (round?.players || previewPlayers).reduce((s: number, p: any) => s + (Number(p.stake) || 0), 0) || 80;
+  const myPlayer = playersList.find(isSelfPlayer);
+  const myStake = myPlayer ? Number(myPlayer.stake || 0) : 0;
+  const totalPotStake = playersList.reduce((s: number, p: any) => s + (Number(p.stake) || 0), 0);
   const myWinPercent = totalPotStake > 0 && myStake > 0 ? Math.round((myStake / totalPotStake) * 100) : 0;
 
   return (
@@ -188,22 +186,22 @@ export const RailSpinDesktopRoom: React.FC<RailSpinDesktopRoomProps> = ({
       {/* Three Columns: Column 1 (Players & Winners), Column 2 (Pot & Wheel), Column 3 (Stake Controls) */}
       <View style={{ flexDirection: "row", gap: isCompactH ? 18 : 24, alignItems: "center", justifyContent: "center", width: "100%" }}>
         {/* COLUMN 1: PLAYERS & RECENT WINNERS (Left) */}
-        <View style={{ flex: 1, minWidth: 260, maxWidth: 320 }}>
+        <View style={{ flex: 1, minWidth: 260, maxWidth: 330 }}>
           <View
             style={{
-              backgroundColor: "rgba(10, 16, 36, 0.8)",
+              backgroundColor: "#0c1021",
               borderRadius: 20,
               padding: isCompactH ? 14 : 18,
-              borderWidth: 1.2,
+              borderWidth: 1,
               borderColor: "rgba(255, 255, 255, 0.08)",
             }}
           >
             <View>
               {/* Header Row: PLAYERS (count) + Invite */}
-              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: isCompactH ? 12 : 14 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: isCompactH ? 10 : 14 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                   <Ionicons name="people-outline" size={17} color="#ef4444" />
-                  <Text style={{ color: "#ffffff", fontSize: 13.5, fontWeight: "900", letterSpacing: 0.5 }}>
+                  <Text style={{ color: "#ffffff", fontSize: 13.5, fontWeight: "800", letterSpacing: 0.4 }}>
                     PLAYERS ({playersList.length})
                   </Text>
                 </View>
@@ -215,163 +213,158 @@ export const RailSpinDesktopRoom: React.FC<RailSpinDesktopRoomProps> = ({
                     gap: 4,
                     borderRadius: 12,
                     borderWidth: 1,
-                    borderColor: "rgba(239, 68, 68, 0.4)",
+                    borderColor: "rgba(239, 68, 68, 0.35)",
                     backgroundColor: "rgba(239, 68, 68, 0.12)",
                     paddingHorizontal: 10,
                     paddingVertical: 5,
                   }}
                   activeOpacity={0.8}
                 >
-                  <Ionicons name="add" size={13} color="#ef4444" />
-                  <Text style={{ color: "#ef4444", fontSize: 11, fontWeight: "800" }}>Invite</Text>
+                  <Ionicons name="person-add-outline" size={13} color="#f87171" />
+                  <Text style={{ color: "#f87171", fontSize: 11, fontWeight: "700" }}>Invite</Text>
                 </TouchableOpacity>
               </View>
 
               {/* Player Cards */}
-              <ScrollView
-                style={{ maxHeight: isCompactH ? 156 : 210 }}
-                showsVerticalScrollIndicator={true}
-                nestedScrollEnabled={true}
-                contentContainerStyle={{ gap: 8 }}
-              >
-                {playersList.map((p, idx) => {
-                  const isSelf = isSelfPlayer(p);
-                  const isSelfMuted = isSelf ? micMuted : mutedPlayers.has(p.userId);
-                  const isPlayerSpeaking = !isSelfMuted && speakingUserIds.includes(String(p.userId));
-                  const pal = getPlayerPalette(p, idx);
-                  const avColor = { bg: pal.mid || pal.hex, border: pal.light || pal.accent, text: "#ffffff" };
-                  const totalStakeSum = playersList.reduce((s, pl) => s + (Number(pl.stake) || 0), 0) || 80;
-                  const pWinChance =
-                    totalStakeSum > 0 && Number(p.stake || 0) > 0
-                      ? Math.round((Number(p.stake || 0) / totalStakeSum) * 100)
-                      : 0;
-
-                  return (
-                    <View
-                      key={p.userId || idx}
-                      style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        backgroundColor: "rgba(15, 23, 42, 0.7)",
-                        borderWidth: 1,
-                        borderColor: isSelf ? avColor.border : "rgba(255, 255, 255, 0.07)",
-                        borderRadius: 14,
-                        paddingHorizontal: 12,
-                        paddingVertical: 10,
-                      }}
-                    >
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                        <View
-                          style={{
-                            width: 36,
-                            height: 36,
-                            borderRadius: 10,
-                            backgroundColor: avColor.bg,
-                            alignItems: "center",
-                            justifyContent: "center",
-                          }}
-                        >
-                          <Text style={{ color: avColor.text, fontSize: 16, fontWeight: "900" }}>
-                            {(p.username || "P").charAt(0).toUpperCase()}
-                          </Text>
-                        </View>
-                        <View>
-                          <View style={{ flexDirection: "row", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
-                            <Text style={{ color: "#ffffff", fontSize: 13, fontWeight: "800" }}>{p.username}</Text>
-                            {isSelf && (
-                              <Text style={{ color: "#f59e0b", fontSize: 11, fontWeight: "700" }}>(you)</Text>
-                            )}
-                            {isPlayerSpeaking && (
-                              <View style={{ flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: "rgba(34, 197, 94, 0.14)", paddingHorizontal: 6, paddingVertical: 2, borderRadius: 8 }}>
-                                {SpeakingWaveAnimation && <SpeakingWaveAnimation />}
-                                <Text style={{ color: "#22c55e", fontSize: 10, fontWeight: "800" }}>Talking</Text>
-                              </View>
-                            )}
-                          </View>
-                          <Text style={{ color: "#94a3b8", fontSize: 11, fontWeight: "700", marginTop: 2 }}>
-                            {Number(p.stake || 0)} ETB
-                          </Text>
-                        </View>
-                      </View>
-
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                        <Text style={{ color: "#ffffff", fontSize: 13, fontWeight: "900" }}>{pWinChance}%</Text>
-                        {AnimatedUserMicButton ? (
-                          <AnimatedUserMicButton
-                            isSelf={isSelf}
-                            isBot={Boolean(p.isBot)}
-                            isMutedLocally={isSelfMuted}
-                            isRemoteMuted={isSelf ? micMuted : Boolean(p.isBot) || remoteMicMuted[p.userId] === true}
-                            isSpeaking={isPlayerSpeaking}
-                            onPress={() => {
-                              if (isSelf) onToggleMic();
-                              else onToggleMutePlayer(p.userId);
-                            }}
-                          />
-                        ) : (
-                          <TouchableOpacity
-                            onPress={() => {
-                              if (isSelf) onToggleMic();
-                              else onToggleMutePlayer(p.userId);
-                            }}
-                            activeOpacity={0.7}
-                          >
-                            <Ionicons
-                              name={isSelfMuted ? "mic-off-outline" : "mic-outline"}
-                              size={16}
-                              color={isSelfMuted ? "#ef4444" : "#22c55e"}
-                            />
-                          </TouchableOpacity>
-                        )}
-                      </View>
-                    </View>
-                  );
-                })}
-              </ScrollView>
-            </View>
-
-            {/* RECENT WINNERS */}
-            <View style={{ marginTop: isCompactH ? 12 : 18, paddingTop: isCompactH ? 10 : 14, borderTopWidth: 1, borderTopColor: "rgba(255, 255, 255, 0.08)" }}>
-              <Text
-                style={{
-                  color: "#64748b",
-                  fontSize: 10.5,
-                  fontWeight: "800",
-                  letterSpacing: 1,
-                  textTransform: "uppercase",
-                  marginBottom: isCompactH ? 6 : 10,
-                }}
-              >
-                RECENT WINNERS
-              </Text>
-              {recentWinners.map((w) => (
-                <View
-                  key={w.id}
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    paddingVertical: isCompactH ? 5 : 7,
-                  }}
-                >
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                    <Ionicons name="trophy-outline" size={14} color="#f59e0b" />
-                    <Text style={{ color: "#cbd5e1", fontSize: 13, fontWeight: "600" }}>{w.name}</Text>
-                  </View>
-                  <Text style={{ color: "#ffffff", fontSize: 13, fontWeight: "800" }}>{w.amount} ETB</Text>
+              {playersList.length === 0 ? (
+                <View style={{
+                  paddingVertical: 36,
+                  paddingHorizontal: 14,
+                  borderRadius: 14,
+                  backgroundColor: "rgba(255,255,255,0.02)",
+                  borderWidth: 1,
+                  borderColor: "rgba(255,255,255,0.06)",
+                  alignItems: "center",
+                  gap: 6,
+                }}>
+                  <Ionicons name="people-outline" size={24} color="#64748b" />
+                  <Text style={{ color: "#94a3b8", fontSize: 13, fontWeight: "700" }}>No active players yet</Text>
+                  <Text style={{ color: "#64748b", fontSize: 11.5, textAlign: "center" }}>
+                    Place your stake on the right to enter this round
+                  </Text>
                 </View>
-              ))}
+              ) : (
+                <ScrollView
+                  style={{ maxHeight: isCompactH ? 280 : 380 }}
+                  showsVerticalScrollIndicator={true}
+                  nestedScrollEnabled={true}
+                  contentContainerStyle={{ gap: 8 }}
+                >
+                  {playersList.map((p, idx) => {
+                    const isSelf = isSelfPlayer(p);
+                    const isSelfMuted = isSelf ? micMuted : mutedPlayers.has(p.userId);
+                    const isPlayerSpeaking = !isSelfMuted && speakingUserIds.includes(String(p.userId));
+                    const pal = getPlayerPalette(p, idx, user?.id ? String(user.id) : undefined);
+                    const avColor = { bg: pal.mid || pal.hex, border: pal.light || pal.accent };
+                    const pWinChance =
+                      totalPotStake > 0 && Number(p.stake || 0) > 0
+                        ? Math.round((Number(p.stake || 0) / totalPotStake) * 100)
+                        : 0;
+
+                    return (
+                      <View
+                        key={p.userId || idx}
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          backgroundColor: isSelf ? "rgba(239, 68, 68, 0.08)" : "#12172b",
+                          borderWidth: 1,
+                          borderColor: isSelf ? "rgba(239, 68, 68, 0.35)" : "rgba(255, 255, 255, 0.06)",
+                          borderRadius: 14,
+                          paddingHorizontal: 11,
+                          paddingVertical: 10,
+                        }}
+                      >
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flex: 1, minWidth: 0 }}>
+                          <View style={{
+                            borderRadius: 20,
+                            borderWidth: 2,
+                            borderColor: avColor.border,
+                            padding: 1,
+                          }}>
+                            <Avatar
+                              uri={p.avatar}
+                              name={p.username}
+                              size={36}
+                              showOnlineDot={!p.isBot}
+                            />
+                          </View>
+                          <View style={{ flex: 1, minWidth: 0 }}>
+                            <View style={{ flexDirection: "row", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
+                              <Text numberOfLines={1} style={{ color: "#ffffff", fontSize: 13.5, fontWeight: "800" }}>{p.username}</Text>
+                              {isSelf && (
+                                <Text style={{ color: "#f59e0b", fontSize: 11, fontWeight: "700" }}>(you)</Text>
+                              )}
+                              {isPlayerSpeaking && (
+                                <View style={{ flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: "rgba(34, 197, 94, 0.14)", paddingHorizontal: 6, paddingVertical: 2, borderRadius: 8 }}>
+                                  {SpeakingWaveAnimation && <SpeakingWaveAnimation />}
+                                  <Text style={{ color: "#22c55e", fontSize: 10, fontWeight: "800" }}>Talking</Text>
+                                </View>
+                              )}
+                            </View>
+                            <Text style={{ color: "#94a3b8", fontSize: 11.5, fontWeight: "700", marginTop: 1 }}>
+                              {Number(p.stake || 0).toLocaleString()} ETB
+                            </Text>
+                          </View>
+                        </View>
+
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                          <View style={{
+                            paddingHorizontal: 8,
+                            paddingVertical: 3,
+                            borderRadius: 8,
+                            backgroundColor: "rgba(255,255,255,0.06)",
+                            borderWidth: 1,
+                            borderColor: avColor.border + "55",
+                          }}>
+                            <Text style={{ color: "#ffffff", fontSize: 12, fontWeight: "800" }}>{pWinChance}%</Text>
+                          </View>
+                          {AnimatedUserMicButton ? (
+                            <AnimatedUserMicButton
+                              isSelf={isSelf}
+                              isBot={Boolean(p.isBot)}
+                              isMutedLocally={isSelfMuted}
+                              isRemoteMuted={isSelf ? micMuted : Boolean(p.isBot) || remoteMicMuted[p.userId] === true}
+                              isSpeaking={isPlayerSpeaking}
+                              onPress={() => {
+                                if (isSelf) onToggleMic();
+                                else onToggleMutePlayer(p.userId);
+                              }}
+                            />
+                          ) : (
+                            <TouchableOpacity
+                              onPress={() => {
+                                if (isSelf) onToggleMic();
+                                else onToggleMutePlayer(p.userId);
+                              }}
+                              activeOpacity={0.7}
+                            >
+                              <Ionicons
+                                name={isSelfMuted ? "mic-off-outline" : "mic-outline"}
+                                size={16}
+                                color={isSelfMuted ? "#ef4444" : "#22c55e"}
+                              />
+                            </TouchableOpacity>
+                          )}
+                        </View>
+                      </View>
+                    );
+                  })}
+                </ScrollView>
+              )}
             </View>
           </View>
         </View>
 
         {/* COLUMN 2: CENTER WHEEL & CURRENT POT */}
         <View style={{ flex: 1.3, alignItems: "center", justifyContent: "center" }}>
-          <Text style={{ color: "#64748b", fontSize: 12, fontWeight: "600", marginBottom: 2 }}>
-            Round {round?.roundId ? round.roundId.slice(-4) : "4"} / Bets open
+          <Text style={{ color: "#94a3b8", fontSize: 12, fontWeight: "600", marginBottom: 2 }}>
+            {round?.roundId
+              ? `Round #${round.roundId.slice(-4)} · ${round.status === "spinning" ? "Spinning" : round.status === "locked" ? "Locked" : "Bets open"}`
+              : "Live room · Ready"}
           </Text>
-          <Text style={{ color: "#94a3b8", fontSize: 10.5, fontWeight: "800", letterSpacing: 1.5, textTransform: "uppercase" }}>
+          <Text style={{ color: "#64748b", fontSize: 10.5, fontWeight: "800", letterSpacing: 1.5, textTransform: "uppercase" }}>
             CURRENT POT
           </Text>
           <Text
@@ -383,7 +376,7 @@ export const RailSpinDesktopRoom: React.FC<RailSpinDesktopRoomProps> = ({
               marginVertical: 2,
             }}
           >
-            {previewPot} ETB
+            {Number(previewPot || 0).toLocaleString()} ETB
           </Text>
 
           <View style={{ position: "relative", alignItems: "center", justifyContent: "center", marginTop: 4 }}>
@@ -402,11 +395,15 @@ export const RailSpinDesktopRoom: React.FC<RailSpinDesktopRoomProps> = ({
               speakingUserIds={speakingUserIds}
               countdown={countdown}
               countdownText={
-                countdown > 0
-                  ? formatCountdown(countdown)
-                  : round?.status === "locked" || round?.status === "spinning"
+                isSpinning || round?.status === "spinning"
+                  ? "SPIN!"
+                  : round?.status === "locked"
                   ? "00:00"
-                  : "01:54"
+                  : countdown > 0
+                  ? formatCountdown(countdown)
+                  : playersList.length === 0
+                  ? "WAITING"
+                  : "00:00"
               }
               currentUserId={user?.id}
               flashingUserIds={flashingUserIds}

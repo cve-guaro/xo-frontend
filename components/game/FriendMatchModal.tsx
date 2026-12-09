@@ -1,17 +1,27 @@
-// components/game/FriendMatchModal.tsx — Challenge a friend with room lock checks + send cooldown
-import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Modal, ActivityIndicator, StyleSheet, Platform } from 'react-native';
+// components/game/FriendMatchModal.tsx — "Play with Friend" sheet matching XO RoomSheet design
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  Modal,
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
+  Platform,
+  Pressable,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/authContext';
-import { colors, radius, space } from '../../theme/tokens';
+import { API_URL } from '../../config';
 import Avatar from '../ui/Avatar';
+import { isAccountBanned } from '../BannedAccountBanner';
 
-const BET_OPTIONS = [10, 15, 25, 50, 99, 100, 250, 500];
+const XO_BET_OPTIONS = [10, 25, 50, 100, 250, 500];
 const RPS_BET_OPTIONS = [10, 25, 50, 100];
 const CAP_LIMIT = 25;
-const SEND_COOLDOWN_MS = 45000;
 
-// Check if a bet amount is capped (locked) for a user based on their wins
 function isBetCapped(caps: any, amount: number): boolean {
   if (!caps) return false;
   if (amount === 10) return (caps.r1_10 || 0) >= CAP_LIMIT;
@@ -19,6 +29,15 @@ function isBetCapped(caps: any, amount: number): boolean {
   if (amount === 50) return (caps.r1_50 || 0) >= CAP_LIMIT;
   if (amount === 99) return (caps.r1_99 || 0) >= CAP_LIMIT;
   return false;
+}
+
+interface FriendItem {
+  id: string;
+  username: string;
+  displayName?: string;
+  isOnline: boolean;
+  isFriend: boolean;
+  avatar?: string | null;
 }
 
 interface Props {
@@ -29,301 +48,681 @@ interface Props {
   gameType?: 'xo' | 'rps';
 }
 
-export default function FriendMatchModal({ visible, onClose, onSendInvite, inviteResult, gameType = 'xo' }: Props) {
-  const { t, language } = useAuth();
-  const isEN = language === "en";
+export default function FriendMatchModal({
+  visible,
+  onClose,
+  onSendInvite,
+  inviteResult,
+  gameType = 'xo',
+}: Props) {
+  const { user, token, language } = useAuth();
+  const isEN = language === 'en';
   const isRps = gameType === 'rps';
-  const activeBets = isRps ? RPS_BET_OPTIONS : BET_OPTIONS;
-  const primaryColor = isRps ? colors.gold : colors.primary;
-  const [username, setUsername] = useState('');
-  const [selectedBet, setSelectedBet] = useState<number | null>(null);
+  const activeBets = isRps ? RPS_BET_OPTIONS : XO_BET_OPTIONS;
+  const accentColor = isRps ? '#f59e0b' : '#00BFFF';
+  const accentSoftBg = isRps ? 'rgba(245, 158, 11, 0.16)' : 'rgba(0, 191, 255, 0.16)';
+
+  const balance = Number(
+    inviteResult?.senderBalance !== undefined
+      ? inviteResult.senderBalance
+      : (user?.available_balance || 0)
+  );
+  const senderCaps = inviteResult?.senderCaps || {
+    r1_10: (user as any)?.r1_10_wins,
+    r1_25: (user as any)?.r1_25_wins,
+    r1_50: (user as any)?.r1_50_wins,
+    r1_99: (user as any)?.r1_99_wins,
+  };
+
+  const [selectedBet, setSelectedBet] = useState<number | null>(25);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [friendsList, setFriendsList] = useState<FriendItem[]>([]);
+  const [suggestionsList, setSuggestionsList] = useState<FriendItem[]>([]);
+  const [loadingFriends, setLoadingFriends] = useState(false);
   const [searching, setSearching] = useState(false);
-  const [cooldown, setCooldown] = useState(0); // seconds remaining
-  const cooldownRef = useRef<any>(null);
+  const [invitedUsers, setInvitedUsers] = useState<Record<string, boolean>>({});
+  const [addingFriendId, setAddingFriendId] = useState<string | null>(null);
+  const [localError, setLocalError] = useState<string | null>(null);
 
-  const target = inviteResult?.target;
-  const senderBalance = inviteResult?.senderBalance || 0;
-  const targetBalance = inviteResult?.targetBalance || 0;
-  const senderCaps = inviteResult?.senderCaps;
-  const targetCaps = inviteResult?.targetCaps;
-  const wasDeclined = inviteResult?.declined === true;
+  const maxAffordableStake = useMemo(() => {
+    const affordable = activeBets.filter((amt) => balance >= amt && (isRps || !isBetCapped(senderCaps, amt)));
+    return affordable.length > 0 ? Math.max(...affordable) : 0;
+  }, [activeBets, balance, isRps, senderCaps]);
 
-  const statusColor = target?.status === 'online' ? colors.successSoft : target?.status === 'in_game' ? colors.dangerSoft : colors.textMuted;
-  const statusLabel = target?.status === 'online' ? (isEN ? 'Online' : 'መስመር ላይ') : target?.status === 'in_game' ? (isEN ? 'In game' : 'በጨዋታ ላይ') : (isEN ? 'Offline' : 'ከመስመር ውጭ');
-
-  const handleSearch = () => {
-    if (!username.trim()) return;
-    setSearching(true);
-    setSelectedBet(null);
-    onSendInvite(username.trim(), 0);
-  };
-
-  const handleInvite = () => {
-    if (!selectedBet || !target || cooldown > 0) return;
-    onSendInvite(username.trim(), selectedBet);
-
-    // Short 3-second debounce to prevent accidental double-tap while allowing repeated challenges
-    setCooldown(3);
-    if (cooldownRef.current) clearInterval(cooldownRef.current);
-    cooldownRef.current = setInterval(() => {
-      setCooldown(prev => {
-        if (prev <= 1) {
-          clearInterval(cooldownRef.current);
-          cooldownRef.current = null;
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-  };
-
+  // Reset state on modal open and load friends + initial suggestions
   useEffect(() => {
-    if (inviteResult) setSearching(false);
+    if (!visible) return;
+    setSearchQuery('');
+    setInvitedUsers({});
+    setLocalError(null);
+    const preferred = activeBets.find((amt) => amt === 25 && balance >= amt)
+      || activeBets.find((amt) => balance >= amt)
+      || null;
+    setSelectedBet(preferred);
+  }, [visible, activeBets, balance]);
+
+  // Clear sent state if an error or decline arrives
+  useEffect(() => {
+    if (!inviteResult) return;
+    if (inviteResult.error) {
+      setLocalError(String(inviteResult.error));
+      if (inviteResult.target?.username) {
+        setInvitedUsers((prev) => ({ ...prev, [inviteResult.target.username]: false }));
+      }
+    } else if (inviteResult.declined) {
+      const byName = inviteResult.declinedByUsername;
+      if (byName) {
+        setInvitedUsers((prev) => ({ ...prev, [byName]: false }));
+      }
+    } else if (inviteResult.sent && inviteResult.target?.username) {
+      setLocalError(null);
+      setInvitedUsers((prev) => ({ ...prev, [inviteResult.target.username]: true }));
+    }
   }, [inviteResult]);
 
-  // When declined, stop the cooldown so they can resend immediately
-  useEffect(() => {
-    if (wasDeclined) {
-      setCooldown(0);
-      if (cooldownRef.current) { clearInterval(cooldownRef.current); cooldownRef.current = null; }
-    }
-  }, [wasDeclined]);
-
-  useEffect(() => {
-    if (!visible) {
-      setUsername('');
-      setSelectedBet(null);
-      setSearching(false);
-      setCooldown(0);
-      if (cooldownRef.current) { clearInterval(cooldownRef.current); cooldownRef.current = null; }
-    }
-  }, [visible]);
-
-  // Cleanup on unmount
-  useEffect(() => {
-    return () => { if (cooldownRef.current) clearInterval(cooldownRef.current); };
-  }, []);
-
-  const getLockInfo = (amt: number): { locked: boolean; reason: string } => {
-    // 1. Balance check (both players must afford)
-    const senderCantAfford = senderBalance < amt;
-    const targetCantAfford = targetBalance < amt;
-
-    if (senderCantAfford) return { locked: true, reason: isEN ? 'Low balance' : 'ዝቅተኛ ሂሳብ' };
-    if (targetCantAfford) return { locked: true, reason: isEN ? "They can't afford" : "የበቂ ሂሳብ የላቸውም" };
-
-    // 2. Win cap check (15-win cap applies to XO 10 & 15 Birr only, never RPS)
-    if (!isRps) {
-      const CAP_LIMIT_VAL = 15;
-      if (amt === 10) {
-        const senderCapped = (senderCaps?.r1_10 || 0) >= CAP_LIMIT_VAL;
-        const targetCapped = (targetCaps?.r1_10 || 0) >= CAP_LIMIT_VAL;
-        if (senderCapped) return { locked: true, reason: isEN ? 'Win cap reached' : 'ገደብ ላይ ደርሰዋል' };
-        if (targetCapped) return { locked: true, reason: isEN ? 'Friend capped' : 'ተጋባዡ ገደብ ላይ ደርሷል' };
+  // Load saved friends list
+  const fetchFriends = useCallback(async () => {
+    if (!token) return;
+    setLoadingFriends(true);
+    try {
+      const res = await fetch(`${API_URL}/friends`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json().catch(() => null);
+      if (data?.ok && Array.isArray(data.friends)) {
+        setFriendsList(
+          data.friends.map((f: any) => ({
+            id: String(f.id),
+            username: String(f.username || ''),
+            displayName: f.display_name || f.username,
+            isOnline: Boolean(f.is_online),
+            isFriend: true,
+            avatar: f.avatar || null,
+          }))
+        );
       }
-      if (amt === 15) {
-        const senderCapped = (senderCaps?.r1_15 || 0) >= CAP_LIMIT_VAL;
-        const targetCapped = (targetCaps?.r1_15 || 0) >= CAP_LIMIT_VAL;
-        if (senderCapped) return { locked: true, reason: isEN ? 'Win cap reached' : 'ገደብ ላይ ደርሰዋል' };
-        if (targetCapped) return { locked: true, reason: isEN ? 'Friend capped' : 'ተጋባዡ ገደብ ላይ ደርሷል' };
-      }
+    } catch {}
+    finally {
+      setLoadingFriends(false);
     }
+  }, [token]);
 
-    return { locked: false, reason: '' };
+  useEffect(() => {
+    if (visible && token) {
+      fetchFriends();
+    }
+  }, [visible, token, fetchFriends]);
+
+  // Debounced player search / suggestions
+  useEffect(() => {
+    if (!visible || !token) return;
+    let active = true;
+    const timer = setTimeout(async () => {
+      setSearching(true);
+      try {
+        const res = await fetch(
+          `${API_URL}/friends/search?q=${encodeURIComponent(searchQuery.trim())}`,
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        const data = await res.json().catch(() => null);
+        if (active && data?.ok && Array.isArray(data.users)) {
+          const filteredSuggestions: FriendItem[] = data.users
+            .filter((u: any) => !u.is_friend)
+            .map((u: any) => ({
+              id: String(u.id),
+              username: String(u.username || ''),
+              displayName: u.display_name || u.username,
+              isOnline: Boolean(u.is_online),
+              isFriend: false,
+              avatar: u.avatar || null,
+            }));
+          setSuggestionsList(filteredSuggestions);
+        }
+      } catch {}
+      finally {
+        if (active) setSearching(false);
+      }
+    }, 260);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [visible, token, searchQuery]);
+
+  const filteredFriends = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return friendsList;
+    return friendsList.filter(
+      (f) =>
+        f.username.toLowerCase().includes(q) ||
+        (f.displayName && f.displayName.toLowerCase().includes(q))
+    );
+  }, [friendsList, searchQuery]);
+
+  const handleInvitePlayer = (username: string) => {
+    if (isAccountBanned(user)) return;
+    if (!selectedBet || balance < selectedBet) return;
+    setLocalError(null);
+    setInvitedUsers((prev) => ({ ...prev, [username]: true }));
+    onSendInvite(username, selectedBet);
   };
 
-  const isTargetOnline = target?.status === 'online';
-  const isSendDisabled = !isTargetOnline || !selectedBet || cooldown > 0;
+  const handleAddFriend = async (item: FriendItem) => {
+    if (!token || addingFriendId) return;
+    setAddingFriendId(item.id);
+    try {
+      const res = await fetch(`${API_URL}/friends/add`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ friendId: item.id, username: item.username }),
+      });
+      const data = await res.json().catch(() => null);
+      if (data?.ok) {
+        const added: FriendItem = { ...item, isFriend: true };
+        setFriendsList((prev) => (prev.some((f) => f.id === added.id) ? prev : [added, ...prev]));
+        setSuggestionsList((prev) => prev.filter((s) => s.id !== item.id));
+      }
+    } catch {}
+    finally {
+      setAddingFriendId(null);
+    }
+  };
+
+  const isDesktopWeb = Platform.OS === 'web';
+  const wasDeclined = Boolean(inviteResult?.declined);
+
+  const renderPlayerRow = (item: FriendItem, showAddPlus: boolean) => {
+    const accountBanned = isAccountBanned(user);
+    const isOffline = !item.isOnline;
+    const isInsufficient = selectedBet === null || balance < selectedBet;
+    const isSent = Boolean(invitedUsers[item.username]);
+    const canInvite = !accountBanned && item.isOnline && !isInsufficient && !isSent;
+
+    return (
+      <View key={item.id} style={s.playerRow}>
+        <Avatar
+          uri={item.avatar}
+          name={item.username}
+          size="md"
+          showOnlineDot={item.isOnline}
+          style={{ marginRight: 12 }}
+        />
+        <View style={s.playerInfo}>
+          <Text numberOfLines={1} style={s.rowUsername}>{item.username}</Text>
+          <Text style={[s.rowStatusText, item.isOnline && { color: '#22c55e' }]}>
+            {isOffline ? (isEN ? 'Offline' : 'ከመስመር ውጭ') : (isEN ? 'Online' : 'መስመር ላይ')}
+          </Text>
+        </View>
+
+        <View style={s.actionRowRight}>
+          <TouchableOpacity
+            disabled={!canInvite}
+            onPress={() => handleInvitePlayer(item.username)}
+            style={[
+              s.inviteActionBtn,
+              canInvite
+                ? { backgroundColor: accentColor }
+                : s.inviteActionBtnDisabled,
+            ]}
+            activeOpacity={0.8}
+          >
+            <Text
+              style={[
+                s.inviteActionText,
+                canInvite ? { color: '#041218' } : s.inviteActionTextDisabled,
+              ]}
+            >
+              {isSent
+                ? (isEN ? 'Sent' : 'ተልኳል')
+                : isOffline
+                ? (isEN ? 'Offline' : 'ከመስመር ውጭ')
+                : isInsufficient
+                ? (isEN ? 'Low Balance' : 'አነስተኛ ሂሳብ')
+                : (isEN ? `Invite (${selectedBet} ETB)` : `ጋብዝ (${selectedBet} ብር)`)}
+            </Text>
+          </TouchableOpacity>
+
+          {showAddPlus && (
+            <TouchableOpacity
+              onPress={() => handleAddFriend(item)}
+              disabled={addingFriendId === item.id}
+              style={[s.addPlusBtn, { borderColor: accentColor + '55', backgroundColor: accentSoftBg }]}
+              activeOpacity={0.8}
+              accessibilityLabel={`Add ${item.username} as friend`}
+            >
+              {addingFriendId === item.id ? (
+                <ActivityIndicator size="small" color={accentColor} />
+              ) : (
+                <Ionicons name="add" size={17} color={accentColor} />
+              )}
+            </TouchableOpacity>
+          )}
+        </View>
+      </View>
+    );
+  };
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={s.overlay}>
-        <View style={s.box}>
+      <Pressable style={s.overlay} onPress={onClose}>
+        <View
+          style={[s.sheetCard, isDesktopWeb && s.sheetCardDesktop]}
+          onStartShouldSetResponder={() => true}
+        >
+          {/* Top Handle */}
+          <View style={s.handleBar} />
+
+          {/* Header */}
           <View style={s.header}>
-            <Text style={s.title}>
-              {isEN 
-                ? (isRps ? "Challenge a friend to RPS" : "Challenge a friend") 
-                : (isRps ? "ሮክ ፔፐር ሲዘርስ — ከጓደኛ ጋር ይጫወቱ" : "ከጓደኛ ጋር ይጫወቱ")}
-            </Text>
-            <TouchableOpacity onPress={onClose} style={s.closeBtn} accessibilityRole="button" accessibilityLabel="Close">
-              <Ionicons name="close" size={20} color={colors.textSoft} />
-            </TouchableOpacity>
-          </View>
-
-          {/* Username Search */}
-          <Text style={s.label}>{isEN ? "Opponent username" : "የተቃዋሚ የተጠቃሚ ስም"}</Text>
-          <View style={s.searchRow}>
-            <TextInput
-              style={s.input}
-              placeholder={isEN ? "Enter username" : "የተጠቃሚ ስም ያስገቡ"}
-              placeholderTextColor={colors.textFaint}
-              value={username}
-              onChangeText={setUsername}
-              autoCapitalize="none"
-              {...(Platform.OS === 'web' ? { outlineStyle: 'none' } as any : {})}
-            />
-            <TouchableOpacity style={[s.searchBtn, { backgroundColor: primaryColor }]} onPress={handleSearch} disabled={searching || !username.trim()} accessibilityRole="button" accessibilityLabel="Search player">
-              {searching ? <ActivityIndicator size="small" color={colors.bgDeep} /> : <Ionicons name="search" size={18} color={colors.bgDeep} />}
-            </TouchableOpacity>
-          </View>
-
-          {/* Error Result */}
-          {inviteResult && !inviteResult.ok && (
-            <View style={s.errorBox}>
-              <Ionicons name="alert-circle" size={16} color={colors.dangerSoft} />
-              <Text style={s.errorText}>
-                {inviteResult.reason === 'user_not_found' ? (isEN ? 'Player not found. Check the username.' : 'ተጠቃሚው አልተገኘም')
-                  : inviteResult.reason === 'cannot_invite_self' ? (isEN ? 'Enter a different player username.' : 'ራስዎን መጋበዝ አይችሉም')
-                  : inviteResult.reason === 'invalid_bet' ? (isEN ? 'Select a valid stake amount.' : 'የተሳሳተ የውርርድ መጠን')
-                  : (isEN ? 'Could not send challenge. Please try again.' : 'መጋበዝ አልተቻለም፣ እንደገና ይሞክሩ')}
+            <View style={{ flex: 1, paddingRight: 10 }}>
+              <Text style={s.title}>
+                {isEN
+                  ? (isRps ? 'Play with Friend' : 'Play with Friend')
+                  : 'ከጓደኛ ጋር ይጫወቱ'}
+              </Text>
+              <Text style={s.subtitle}>
+                {isEN
+                  ? (isRps ? 'Pick RPS stake & challenge a friend' : 'Pick stake & challenge a friend')
+                  : 'የውርርድ መጠን ይምረጡ እና ጓደኛዎን ይጋብዙ'}
               </Text>
             </View>
-          )}
+            <TouchableOpacity
+              onPress={onClose}
+              style={s.closeBtn}
+              accessibilityLabel={isEN ? 'Close' : 'ዝጋ'}
+              activeOpacity={0.75}
+            >
+              <Ionicons name="close" size={18} color="#94a3b8" />
+            </TouchableOpacity>
+          </View>
 
-          {/* Target Found */}
-          {target && (
-            <View style={s.targetCard}>
-              <View style={s.targetRow}>
-                <Avatar
-                  uri={(target as any)?.avatar}
-                  name={target.username}
-                  size="md"
-                  style={{ marginRight: 10 }}
-                />
-                <View style={{ flex: 1 }}>
-                  <Text style={s.targetName}>{target.username}</Text>
-                </View>
-                <View style={[s.statusDot, { backgroundColor: statusColor }]} />
-                <Text style={[s.statusText, { color: statusColor }]}>{statusLabel}</Text>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            style={{ maxHeight: 540 }}
+            contentContainerStyle={{ paddingBottom: 12 }}
+            keyboardShouldPersistTaps="handled"
+          >
+            {/* Wallet Balance & Max Stake Banner */}
+            <View style={s.balanceBanner}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Ionicons name="wallet-outline" size={16} color={accentColor} />
+                <Text style={s.balanceLabel}>
+                  {isEN ? 'Balance:' : 'ቀሪ ሂሳብ:'}{' '}
+                  <Text style={s.balanceValue}>{balance.toLocaleString()} ETB</Text>
+                </Text>
               </View>
-
-              {/* Availability notice before stake selection */}
-              {target.status !== 'online' && (
-                <View style={s.availabilityNotice}>
-                  <Ionicons name="information-circle-outline" size={16} color={colors.gold} />
-                  <Text style={s.offlineHint}>
-                    {target.status === 'in_game'
-                      ? (isEN ? "Player is in a match right now. Refresh search once their match finishes." : "ተጫዋቹ አሁን በጨዋታ ላይ ነው። ጨዋታው ሲያልቅ እንደገና ይፈልጉ።")
-                      : (isEN ? "Player is currently offline. Challenges can only be sent when they are online." : "ተጫዋቹ ከመስመር ውጭ ነው። ግብዣ መላክ የሚቻለው መስመር ላይ ሲሆኑ ብቻ ነው።")}
-                  </Text>
-                </View>
-              )}
-
-              {/* Your balance context */}
-              <View style={[s.balanceRow, isRps && { backgroundColor: colors.tintGold }]}>
-                <Ionicons name="wallet-outline" size={14} color={primaryColor} />
-                <Text style={[s.balanceText, { color: primaryColor }]}>{isEN ? "Your balance: " : "ቀሪ ሂሳብዎ: "}<Text style={{ color: colors.text, fontWeight: '800' }}>{senderBalance.toLocaleString()} {isEN ? "ETB" : "ብር"}</Text></Text>
+              <View
+                style={[
+                  s.maxPill,
+                  {
+                    backgroundColor: maxAffordableStake > 0 ? 'rgba(34, 197, 94, 0.15)' : 'rgba(239, 68, 68, 0.15)',
+                    borderColor: maxAffordableStake > 0 ? 'rgba(34, 197, 94, 0.35)' : 'rgba(239, 68, 68, 0.35)',
+                  },
+                ]}
+              >
+                <Text style={[s.maxPillText, { color: maxAffordableStake > 0 ? '#22c55e' : '#ef4444' }]}>
+                  {isEN ? `Max: ${maxAffordableStake} ETB` : `ከፍተኛ: ${maxAffordableStake} ብር`}
+                </Text>
               </View>
+            </View>
 
-              {/* Bet Selection */}
-              <Text style={[s.label, { marginTop: space.md }]}>{isEN ? "Select stake" : "የውርርድ መጠን ይምረጡ"}</Text>
-              <View style={s.betGrid}>
-                {activeBets.map(amt => {
-                  const { locked, reason } = getLockInfo(amt);
-                  const selected = selectedBet === amt;
+            {/* Select Entry Stake Chips */}
+            <View style={{ marginBottom: 14 }}>
+              <Text style={s.sectionHeading}>
+                {isEN ? 'Select Entry Stake' : 'የውርርድ መጠን ይምረጡ'}
+              </Text>
+              <View style={s.stakeRow}>
+                {activeBets.map((amt) => {
+                  const isSelected = selectedBet === amt;
+                  const capped = !isRps && isBetCapped(senderCaps, amt);
+                  const insufficient = balance < amt || capped;
                   return (
                     <TouchableOpacity
                       key={amt}
+                      disabled={insufficient}
+                      onPress={() => setSelectedBet(amt)}
+                      activeOpacity={0.8}
                       style={[
-                        s.betBtn,
-                        selected && [s.betBtnSelected, { borderColor: primaryColor, backgroundColor: isRps ? colors.tintGold : colors.tintPrimary }],
-                        locked && s.betBtnLocked,
+                        s.stakeChip,
+                        isSelected && { backgroundColor: accentSoftBg, borderColor: accentColor },
+                        insufficient && s.stakeChipDisabled,
                       ]}
-                      onPress={() => !locked && setSelectedBet(amt)}
-                      disabled={locked}
                     >
-                      {locked && <Ionicons name="lock-closed" size={10} color={colors.textMuted} style={{ position: 'absolute', top: 4, right: 4 }} />}
-                      <Text style={[s.betText, selected && { color: primaryColor }, locked && s.betTextLocked]}>{amt} {isEN ? "ETB" : "ብር"}</Text>
-                      {locked && <Text style={s.lockedHint}>{reason}</Text>}
+                      <Text
+                        style={[
+                          s.stakeAmtText,
+                          isSelected && { color: accentColor },
+                          insufficient && { color: 'rgba(255,255,255,0.3)' },
+                        ]}
+                      >
+                        {amt}
+                      </Text>
+                      <Text style={[s.stakeUnitText, isSelected && { color: accentColor }]}>
+                        {isEN ? 'Birr' : 'ብር'}
+                      </Text>
                     </TouchableOpacity>
                   );
                 })}
               </View>
+            </View>
 
-              {/* Send Invite Button with Cooldown */}
-              <TouchableOpacity
-                style={[s.inviteBtn, { backgroundColor: primaryColor }, isSendDisabled && { opacity: 0.45 }]}
-                onPress={handleInvite}
-                disabled={isSendDisabled}
-                accessibilityRole="button"
-                accessibilityLabel={
-                  !isTargetOnline
-                    ? (isEN ? "Opponent is offline" : "ተጫዋቹ ከመስመር ውጭ ነው")
-                    : selectedBet
-                      ? (isEN ? `Send challenge for ${selectedBet} ETB` : `ግብዣ ላክ (${selectedBet} ብር)`)
-                      : (isEN ? "Select a stake to send challenge" : "የውርርድ መጠን ይምረጡ")
-                }
-              >
-                {cooldown > 0 ? (
-                  <>
-                    <View style={s.cooldownCircle}>
-                      <ActivityIndicator size="small" color={colors.bgDeep} />
-                    </View>
-                    <Text style={s.inviteBtnText} numberOfLines={1}>{t("waiting_response")}</Text>
-                  </>
-                ) : (
-                  <>
-                    <Ionicons name={isTargetOnline ? "paper-plane" : "time-outline"} size={18} color={colors.bgDeep} />
-                    <Text style={s.inviteBtnText} numberOfLines={1}>
-                      {!isTargetOnline
-                        ? (target.status === 'in_game' ? (isEN ? "Player is in a match" : "ተጫዋቹ በጨዋታ ላይ ነው") : (isEN ? "Player is offline" : "ተጫዋቹ ከመስመር ውጭ ነው"))
-                        : selectedBet
-                          ? (isEN ? `Send challenge — ${selectedBet} ETB` : `ግብዣ ላክ — ${selectedBet} ብር`)
-                          : (isEN ? "Select a stake" : "የውርርድ መጠን ይምረጡ")}
-                    </Text>
-                  </>
-                )}
-              </TouchableOpacity>
-              {wasDeclined && (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, backgroundColor: colors.tintDanger, borderRadius: radius.md, marginTop: space.md, borderWidth: 1, borderColor: colors.danger }}>
-                  <Ionicons name="close-circle" size={22} color={colors.dangerSoft} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ color: colors.dangerSoft, fontSize: 13, fontWeight: '800' }}>
-                      {inviteResult?.declinedByUsername || target?.username || (isEN ? 'Opponent' : 'ተጋባዡ')} {isEN ? "declined your challenge" : "ግብዣዎን አልተቀበለም"}
-                    </Text>
-                    <Text style={{ color: colors.textSoft, fontSize: 12, fontWeight: '600', marginTop: 2 }}>
-                      {isEN ? "Send another challenge or pick a different stake." : "እንደገና መጋበዝ ወይም ሌላ መጠን መምረጥ ይችላሉ።"}
-                    </Text>
-                  </View>
-                </View>
+            {/* Search Bar */}
+            <View style={s.searchBarWrapper}>
+              <Ionicons name="search-outline" size={17} color="#8893a7" style={{ marginRight: 8 }} />
+              <TextInput
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                placeholder={isEN ? 'Search username...' : 'የተጠቃሚ ስም ይፈልጉ...'}
+                placeholderTextColor="rgba(255,255,255,0.28)"
+                style={s.searchInput}
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+              {searching && <ActivityIndicator size="small" color={accentColor} style={{ marginRight: 6 }} />}
+              {searchQuery.length > 0 && (
+                <TouchableOpacity onPress={() => setSearchQuery('')} activeOpacity={0.7}>
+                  <Ionicons name="close-circle" size={17} color="#8893a7" />
+                </TouchableOpacity>
               )}
             </View>
-          )}
+
+            {/* Error or Declined Banner */}
+            {(localError || wasDeclined) && (
+              <View style={s.errorBanner}>
+                <Ionicons name="alert-circle" size={18} color="#f87171" />
+                <Text style={s.errorBannerText}>
+                  {localError ||
+                    `${inviteResult?.declinedByUsername || (isEN ? 'Opponent' : 'ተጋባዡ')} ${
+                      isEN ? 'declined your challenge' : 'ግብዣዎን አልተቀበለም'
+                    }`}
+                </Text>
+              </View>
+            )}
+
+            {/* Section 1: Friend List */}
+            <View style={{ marginBottom: 14 }}>
+              <Text style={s.sectionHeading}>{isEN ? 'Friend' : 'ጓደኞች'}</Text>
+              {loadingFriends ? (
+                <View style={s.loadingBox}>
+                  <ActivityIndicator size="small" color={accentColor} />
+                  <Text style={s.loadingText}>{isEN ? 'Loading friends...' : 'ጓደኞች በመጫን ላይ...'}</Text>
+                </View>
+              ) : filteredFriends.length === 0 ? (
+                <View style={s.emptyBox}>
+                  <Ionicons name="people-outline" size={22} color="rgba(255,255,255,0.24)" />
+                  <Text style={s.emptyText}>
+                    {isEN
+                      ? 'No friends added yet. Search players below to invite!'
+                      : 'ምንም ጓደኛ የለም። ተጫዋቾችን ለመጋበዝ ከታች ይፈልጉ!'}
+                  </Text>
+                </View>
+              ) : (
+                filteredFriends.map((f) => renderPlayerRow(f, false))
+              )}
+            </View>
+
+            {/* Section 2: Suggestion List */}
+            <View>
+              <Text style={s.sectionHeading}>{isEN ? 'Suggestion' : 'የሚመከሩ ተጫዋቾች'}</Text>
+              {suggestionsList.length === 0 ? (
+                <Text style={s.emptyText}>
+                  {isEN ? 'No other players found.' : 'ምንም ተጨማሪ ተጫዋች አልተገኘም'}
+                </Text>
+              ) : (
+                suggestionsList.map((u) => renderPlayerRow(u, true))
+              )}
+            </View>
+          </ScrollView>
         </View>
-      </View>
+      </Pressable>
     </Modal>
   );
 }
 
 const s = StyleSheet.create({
-  overlay: { flex: 1, backgroundColor: 'rgba(6,6,20,0.92)', justifyContent: 'center', alignItems: 'center', padding: space.lg },
-  box: { width: '100%', maxWidth: 440, backgroundColor: colors.card, borderRadius: radius.xl, padding: space.xxl, borderWidth: 1, borderColor: colors.borderStrong },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: space.xl },
-  title: { color: colors.text, fontSize: 18, fontWeight: '800', flex: 1, paddingRight: space.sm },
-  closeBtn: { width: 44, height: 44, borderRadius: radius.pill, backgroundColor: colors.cardRaised, alignItems: 'center', justifyContent: 'center' },
-  label: { color: colors.textMuted, fontSize: 12, fontWeight: '700', marginBottom: space.sm },
-  searchRow: { flexDirection: 'row', gap: space.sm, marginBottom: space.lg },
-  input: { flex: 1, minHeight: 44, backgroundColor: colors.cardRaised, borderRadius: radius.md, paddingHorizontal: space.lg, color: colors.text, fontSize: 14, borderWidth: 1, borderColor: colors.borderStrong },
-  searchBtn: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
-  errorBox: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, backgroundColor: colors.tintDanger, borderRadius: radius.md, marginBottom: space.md },
-  errorText: { color: colors.dangerSoft, fontSize: 12, fontWeight: '700', flex: 1 },
-  targetCard: { backgroundColor: colors.bgDeep, borderRadius: radius.lg, padding: space.lg, borderWidth: 1, borderColor: colors.border },
-  targetRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  targetName: { color: colors.text, fontSize: 15, fontWeight: '800' },
-  statusDot: { width: 8, height: 8, borderRadius: radius.pill },
-  statusText: { fontSize: 12, fontWeight: '700' },
-  balanceRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.md, paddingVertical: space.sm, paddingHorizontal: space.md, backgroundColor: colors.tintPrimary, borderRadius: radius.md },
-  balanceText: { color: colors.primary, fontSize: 12, fontWeight: '600' },
-  betGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginBottom: space.lg },
-  betBtn: { minHeight: 44, paddingHorizontal: space.lg, paddingVertical: space.md, borderRadius: radius.md, backgroundColor: colors.cardRaised, borderWidth: 1, borderColor: colors.border, minWidth: 76, alignItems: 'center', justifyContent: 'center' },
-  betBtnSelected: { backgroundColor: colors.tintPrimary, borderColor: colors.primary },
-  betBtnLocked: { opacity: 0.4 },
-  betText: { color: colors.text, fontSize: 12, fontWeight: '700' },
-  betTextLocked: { color: colors.textFaint },
-  lockedHint: { color: colors.textMuted, fontSize: 10, fontWeight: '600', marginTop: 2 },
-  inviteBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, minHeight: 48, paddingHorizontal: space.lg, backgroundColor: colors.primary, borderRadius: radius.md },
-  inviteBtnText: { color: colors.bgDeep, fontSize: 14, fontWeight: '800', flexShrink: 1 },
-  cooldownCircle: { width: 28, height: 28, borderRadius: radius.pill, borderWidth: 2, borderColor: colors.bgDeep, alignItems: 'center', justifyContent: 'center' },
-  availabilityNotice: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.md, paddingVertical: space.sm, paddingHorizontal: space.md, backgroundColor: colors.tintGold, borderRadius: radius.md, borderWidth: 1, borderColor: colors.gold },
-  offlineHint: { flex: 1, color: colors.goldSoft, fontSize: 12, fontWeight: '600', lineHeight: 16 },
+  overlay: {
+    flex: 1,
+    backgroundColor: 'rgba(4, 6, 16, 0.85)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 16,
+  },
+  sheetCard: {
+    width: '100%',
+    maxWidth: 480,
+    backgroundColor: '#0b0e1f',
+    borderRadius: 24,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 18,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  sheetCardDesktop: {
+    maxWidth: 500,
+  },
+  handleBar: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    alignSelf: 'center',
+    marginBottom: 12,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 14,
+  },
+  title: {
+    color: '#ffffff',
+    fontSize: 19,
+    fontWeight: '900',
+  },
+  subtitle: {
+    color: '#8893a7',
+    fontSize: 12.5,
+    fontWeight: '600',
+    marginTop: 2,
+  },
+  closeBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  balanceBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.06)',
+    marginBottom: 14,
+  },
+  balanceLabel: {
+    color: '#8893a7',
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  balanceValue: {
+    color: '#ffffff',
+    fontWeight: '900',
+  },
+  maxPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  maxPillText: {
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  sectionHeading: {
+    color: '#8893a7',
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    marginBottom: 8,
+  },
+  stakeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  stakeChip: {
+    flex: 1,
+    minWidth: 68,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stakeChipDisabled: {
+    opacity: 0.35,
+  },
+  stakeAmtText: {
+    color: '#ffffff',
+    fontSize: 14,
+    fontWeight: '900',
+  },
+  stakeUnitText: {
+    color: '#8893a7',
+    fontSize: 10,
+    fontWeight: '700',
+    marginTop: 1,
+  },
+  searchBarWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    marginBottom: 14,
+  },
+  searchInput: {
+    flex: 1,
+    color: '#ffffff',
+    fontSize: 13.5,
+    fontWeight: '600',
+    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : {}),
+  },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 10,
+    borderRadius: 12,
+    backgroundColor: 'rgba(239, 68, 68, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(239, 68, 68, 0.35)',
+    marginBottom: 12,
+  },
+  errorBannerText: {
+    color: '#fca5a5',
+    fontSize: 12,
+    fontWeight: '700',
+    flex: 1,
+  },
+  loadingBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 14,
+  },
+  loadingText: {
+    color: '#8893a7',
+    fontSize: 12,
+  },
+  emptyBox: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 14,
+    gap: 6,
+  },
+  emptyText: {
+    color: 'rgba(255, 255, 255, 0.42)',
+    fontSize: 12,
+    fontStyle: 'italic',
+    textAlign: 'center',
+  },
+  playerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.06)',
+    marginBottom: 8,
+  },
+  playerInfo: {
+    flex: 1,
+    minWidth: 0,
+    marginRight: 10,
+  },
+  rowUsername: {
+    color: '#ffffff',
+    fontSize: 13.5,
+    fontWeight: '800',
+  },
+  rowStatusText: {
+    color: '#64748b',
+    fontSize: 11,
+    fontWeight: '600',
+    marginTop: 1,
+  },
+  actionRowRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  inviteActionBtn: {
+    minHeight: 34,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  inviteActionBtnDisabled: {
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  inviteActionText: {
+    fontSize: 11.5,
+    fontWeight: '800',
+  },
+  inviteActionTextDisabled: {
+    color: '#64748b',
+  },
+  addPlusBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

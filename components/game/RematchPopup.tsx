@@ -1,6 +1,6 @@
 // components/game/RematchTopPopup.tsx — Styled matching Image 5 with XOET Brand Colors
 import { Ionicons } from "@expo/vector-icons";
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Pressable, StyleSheet, Text, View, Platform } from "react-native";
 import { useAuth } from "../../context/authContext";
 import { playTickSound } from "../../lib/pinTickAudio";
@@ -22,11 +22,13 @@ export default function RematchTopPopup({
   onDecline,
 }: Props) {
   const { t } = useAuth();
+  const [rendered, setRendered] = useState(visible);
   const y = useRef(new Animated.Value(-80)).current;
   const op = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     if (visible) {
+      setRendered(true);
       try {
         playTickSound(700);
       } catch {}
@@ -35,13 +37,15 @@ export default function RematchTopPopup({
         Animated.timing(y, { toValue: 0, duration: 220, useNativeDriver: Platform.OS !== 'web', easing: Easing.out(Easing.cubic) }),
         Animated.timing(op, { toValue: 1, duration: 180, useNativeDriver: Platform.OS !== 'web' }),
       ]).start();
-    } else {
+    } else if (rendered) {
       Animated.parallel([
         Animated.timing(y, { toValue: -80, duration: 180, useNativeDriver: Platform.OS !== 'web', easing: Easing.in(Easing.cubic) }),
         Animated.timing(op, { toValue: 0, duration: 140, useNativeDriver: Platform.OS !== 'web' }),
-      ]).start();
+      ]).start(({ finished }) => {
+        if (finished) setRendered(false);
+      });
     }
-  }, [visible, y, op]);
+  }, [visible, rendered, y, op]);
 
   // Auto-decline after 60 seconds
   useEffect(() => {
@@ -52,6 +56,8 @@ export default function RematchTopPopup({
       return () => clearTimeout(timer);
     }
   }, [visible, onDecline]);
+
+  if (!rendered) return null;
 
   return (
     <Animated.View

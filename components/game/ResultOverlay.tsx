@@ -135,7 +135,7 @@ function ResultOverlay({
           {/* Actions & Emoji Reactions */}
           <View style={styles.footerBody}>
             <View style={styles.actionsRow}>
-              {onPlayAgain && !isWin && (
+              {onPlayAgain && (
                 <TouchableOpacity
                   onPress={insufficientBalance ? undefined : onPlayAgain}
                   disabled={insufficientBalance}
@@ -157,7 +157,7 @@ function ResultOverlay({
                 activeOpacity={0.85}
                 style={[
                   styles.actionBtn,
-                  isWin || !onPlayAgain
+                  !onPlayAgain
                     ? { backgroundColor: "#00DAF3" }
                     : {
                         backgroundColor: "transparent",

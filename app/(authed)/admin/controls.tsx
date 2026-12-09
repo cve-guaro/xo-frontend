@@ -6,6 +6,7 @@ import {
   StyleSheet, Platform, useWindowDimensions, Modal,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { useAuth } from '../../../context/authContext';
 import { API_URL } from '../../../config';
 import { useAdminTheme } from '../../../constants/adminTheme';
@@ -14,6 +15,10 @@ import {
   AdminPanel, AdminPill, AdminButton, AdminToggle, alpha,
 } from '../../../components/admin/ui';
 import Avatar from '../../../components/ui/Avatar';
+import ActionConfirmModal from '../../../components/ActionConfirmModal';
+import LiveGameInspectorModal, { type LiveMatchTarget } from '../../../components/admin/LiveGameInspectorModal';
+import LiveMatchesTable from '../../../components/admin/LiveMatchesTable';
+import SystemTopBanner, { type BannerVariant } from '../../../components/SystemTopBanner';
 
 const fmt = (n: number) => Number(n || 0).toLocaleString();
 const fmtETB = (n: number) => `${fmt(n)} ETB`;
@@ -37,6 +42,7 @@ function SettingRow({ label, hint, checked, disabled, onChange }: {
 
 export default function GameEngineControls() {
   const { theme: C, isDark } = useAdminTheme();
+  const router = useRouter();
   const { token, isSuperAdmin, showAlert } = useAuth();
   const { width } = useWindowDimensions();
   const { notify } = useAdminNotifications();
@@ -44,7 +50,12 @@ export default function GameEngineControls() {
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [toastBanner, setToastBanner] = useState<{
+    variant: BannerVariant;
+    title: string;
+    subtitle: string;
+    iconName?: React.ComponentProps<typeof Ionicons>['name'];
+  } | null>(null);
   const [data, setData] = useState<any>(null);
 
   // 1. XO control states
@@ -73,7 +84,7 @@ export default function GameEngineControls() {
 
   // Live stats & inspector
   const [liveStats, setLiveStats] = useState<any>({ roomStats: {}, activeGamesCount: 0, liveGames: [], searchingPlayers: [] });
-  const [selectedLiveGame, setSelectedLiveGame] = useState<any | null>(null);
+  const [selectedLiveGame, setSelectedLiveGame] = useState<LiveMatchTarget | null>(null);
   const [cancelingMatchId, setCancelingMatchId] = useState<string | null>(null);
 
   const fetchData = useCallback(async (isUserRefresh = false) => {
@@ -115,13 +126,22 @@ export default function GameEngineControls() {
         });
         setRoomStates(rooms);
       }
+      let parsedLiveCount = 0;
+      let parsedQueueCount = 0;
       if (statsRes?.ok) {
         const sd = await statsRes.json();
         setLiveStats(sd);
+        parsedLiveCount = Array.isArray(sd?.liveGames || sd?.liveGamesList) ? (sd.liveGames || sd.liveGamesList).length : 0;
+        parsedQueueCount = Array.isArray(sd?.searchingPlayers || sd?.searchers) ? (sd.searchingPlayers || sd.searchers).length : 0;
       }
       if (isUserRefresh) {
-        setToastMsg('Game engine settings & live queues updated');
-        setTimeout(() => setToastMsg(null), 3000);
+        setToastBanner({
+          variant: 'dark',
+          title: 'Live Engine Queues Synced',
+          subtitle: `${parsedLiveCount} live matches running • ${parsedQueueCount} players waiting in queue.`,
+          iconName: 'pulse-outline',
+        });
+        setTimeout(() => setToastBanner(null), 4000);
       }
     } catch (e) { console.error('[ENGINE] fetch error', e); }
     finally { setLoading(false); setRefreshing(false); }
@@ -140,36 +160,53 @@ export default function GameEngineControls() {
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'x-platform': 'web' },
         body: JSON.stringify({ [key]: value }),
       });
-      setToastMsg(`Setting '${key}' updated`);
-      setTimeout(() => setToastMsg(null), 2500);
+      setToastBanner({
+        variant: 'softIndigo',
+        title: 'Engine Setting Saved',
+        subtitle: `Updated "${key.replace(/_/g, ' ')}" to ${String(value).toUpperCase()}.`,
+        iconName: 'options-outline',
+      });
+      setTimeout(() => setToastBanner(null), 3000);
     } catch (e) { showAlert('Error', 'Failed to update setting'); }
   }, [token, showAlert]);
 
-  const handleForceCancel = async (game: any) => {
+  const [cancelTarget, setCancelTarget] = useState<{ game: any; gType: string; mId: string } | null>(null);
+
+  const handleForceCancel = (game: any) => {
     if (!game) return;
     const gType = game.gameType || (game.playersCount ? 'spin' : 'xo');
     const mId = game.matchId || game.id || game.room;
-    if (Platform.OS === 'web' && !window.confirm(`Cancel & refund match ${mId.slice(0, 8)}... (${gType.toUpperCase()})?`)) {
-      return;
-    }
+    setCancelTarget({ game, gType, mId });
+  };
+
+  const confirmForceCancel = async () => {
+    if (!cancelTarget) return;
+    const { gType, mId } = cancelTarget;
     setCancelingMatchId(mId);
     try {
       const res = await fetch(`${API_URL}/admin/game/force-cancel`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, 'x-platform': 'web' },
         body: JSON.stringify({ gameType: gType, roomId: mId, reason: 'Admin controls force-cancel' }),
       });
-      const resJson = await res.json();
-      if (resJson.success) {
+      const resJson = await res.json().catch(() => ({}));
+      setCancelTarget(null);
+      if (res.ok && (resJson.ok || resJson.success)) {
         setSelectedLiveGame(null);
-        fetchData(true);
-        setToastMsg(`Match ${mId.slice(0, 8)} canceled & refunded`);
-        setTimeout(() => setToastMsg(null), 3500);
+        fetchData(false);
+        setToastBanner({
+          variant: 'softIndigo',
+          title: 'Live Match Canceled & Refunded',
+          subtitle: resJson.message || `Match ${String(mId).slice(0, 8)} canceled & stakes refunded.`,
+          iconName: 'checkmark-circle-outline',
+        });
+        setTimeout(() => setToastBanner(null), 4000);
       } else {
         showAlert('Cancel Failed', resJson.error || 'Could not cancel game');
       }
     } catch (err: any) {
-      showAlert('Error', err.message || 'Network error');
+      setCancelTarget(null);
+      showAlert('Error', err?.message || 'Network error');
     } finally {
       setCancelingMatchId(null);
     }
@@ -192,22 +229,17 @@ export default function GameEngineControls() {
         contentContainerStyle={{ padding: isMobile ? 12 : 20, paddingBottom: 100, gap: 16 }}
         showsVerticalScrollIndicator={false}
       >
-        {/* Toast Feedback */}
-        {toastMsg && (
-          <View style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 10,
-            backgroundColor: alpha(C.success, 0.15),
-            borderWidth: 1,
-            borderColor: alpha(C.success, 0.35),
-            paddingHorizontal: 14,
-            paddingVertical: 10,
-            borderRadius: 10,
-          }}>
-            <Ionicons name="checkmark-circle" size={17} color={C.success} />
-            <Text style={{ fontSize: 12, fontWeight: '700', color: C.success }}>{toastMsg}</Text>
-          </View>
+        {/* Urgent / Status Top Notification Banner */}
+        {toastBanner && (
+          <SystemTopBanner
+            variant={toastBanner.variant}
+            title={toastBanner.title}
+            subtitle={toastBanner.subtitle}
+            dismissible={true}
+            onDismiss={() => setToastBanner(null)}
+            iconName={toastBanner.iconName}
+            style={{ marginHorizontal: 0, marginTop: 0 }}
+          />
         )}
 
         {/* Header */}
@@ -228,10 +260,10 @@ export default function GameEngineControls() {
           </AdminButton>
         </View>
 
-        {/* ═══ LIVE GAMES MONITORING STRIP ═══ */}
+        {/* ═══ LIVE GAMES MONITORING TABLE ═══ */}
         <AdminPanel
           title="Active live matches"
-          kicker="Click any match card to open the live board inspector & take action."
+          kicker="Click any live match row to inspect full player details and the actual live game state."
           right={
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <View style={[st.livePillDot, { backgroundColor: C.success }]} />
@@ -241,67 +273,12 @@ export default function GameEngineControls() {
             </View>
           }
         >
-          {liveGames.length === 0 ? (
-            <View style={st.emptyLiveCard}>
-              <Ionicons name="game-controller-outline" size={24} color={C.onSurfaceVariant} />
-              <Text style={{ fontSize: 12, color: C.onSurfaceVariant }}>No matches currently in progress.</Text>
-            </View>
-          ) : (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
-              {liveGames.map((g: any, idx: number) => {
-                const gType = g.gameType || 'xo';
-                const isSelected = selectedLiveGame?.matchId === g.matchId;
-                let gColor = C.primary;
-                let gLabel = 'XO BATTLE';
-                if (gType === 'rps') { gColor = '#F43F5E'; gLabel = 'RPS DUEL'; }
-                else if (gType === 'spin' && g.playersCount === 5) { gColor = C.accentGold; gLabel = '5P SPIN'; }
-                else if (gType === 'spin') { gColor = C.success; gLabel = 'RAIL SPIN'; }
-
-                return (
-                  <TouchableOpacity
-                    key={g.matchId || idx}
-                    onPress={() => setSelectedLiveGame(g)}
-                    activeOpacity={0.8}
-                    style={[
-                      st.liveGameCard,
-                      {
-                        backgroundColor: isSelected ? alpha(gColor, 0.12) : C.surfaceContainerLow,
-                        borderColor: isSelected ? gColor : C.border,
-                      }
-                    ]}
-                  >
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <View style={[st.gameBadge, { backgroundColor: `${gColor}20` }]}>
-                        <View style={[st.liveDot, { backgroundColor: gColor }]} />
-                        <Text style={[st.gameBadgeText, { color: gColor }]}>{gLabel}</Text>
-                      </View>
-                      <Text style={{ fontSize: 11, fontWeight: '800', color: C.onSurface }}>
-                        {g.betAmount ? `${g.betAmount} ETB` : g.pot ? `${g.pot} ETB` : ''}
-                      </Text>
-                    </View>
-
-                    <View style={{ marginVertical: 6, gap: 2 }}>
-                      <Text style={{ fontSize: 12, fontWeight: '700', color: C.onSurface }} numberOfLines={1}>
-                        {g.player1Name || 'Player 1'} vs {g.player2Name || (g.playersCount ? `${g.playersCount} Players` : 'Opponent')}
-                      </Text>
-                      <Text style={{ fontSize: 10, color: C.onSurfaceVariant }}>
-                        Room #{String(g.matchId || '').slice(0, 8)} · {g.status || 'ongoing'}
-                      </Text>
-                    </View>
-
-                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <Text style={{ fontSize: 10, color: C.accentCyan, fontWeight: '700' }}>
-                        Inspect Match →
-                      </Text>
-                      {g.turn && (
-                        <Text style={{ fontSize: 10, color: C.onSurfaceVariant }}>Turn: {g.turn}</Text>
-                      )}
-                    </View>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          )}
+          <LiveMatchesTable
+            matches={liveGames}
+            onInspect={(target) => setSelectedLiveGame(target)}
+            onCancel={(gType, mId) => setCancelTarget({ game: { gameType: gType, matchId: mId }, gType, mId })}
+            cancelingMatchId={cancelingMatchId}
+          />
         </AdminPanel>
 
         {/* ═══ LIVE SEARCHING USERS STRIP & QUEUE ANALYSIS ═══ */}
@@ -646,133 +623,33 @@ export default function GameEngineControls() {
         </AdminPanel>
       </ScrollView>
 
-      {/* ═══ SLIDE-OVER SIDE INSPECTOR DRAWER ═══ */}
-      {selectedLiveGame && (
-        <View style={[st.sideInspector, { backgroundColor: C.surface, borderLeftColor: C.border }]}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: C.border }}>
-            <View>
-              <Text style={{ fontSize: 14, fontWeight: '800', color: C.onSurface }}>Match Live Inspector</Text>
-              <Text style={{ fontSize: 11, color: C.onSurfaceVariant, marginTop: 2 }}>
-                ID: #{String(selectedLiveGame.matchId || '').slice(0, 10)}
-              </Text>
-            </View>
-            <TouchableOpacity onPress={() => setSelectedLiveGame(null)} style={{ padding: 4 }}>
-              <Ionicons name="close" size={20} color={C.onSurfaceVariant} />
-            </TouchableOpacity>
-          </View>
+      {/* ═══ FULL LIVE GAME & PLAYER INSPECTOR MODAL ═══ */}
+      <LiveGameInspectorModal
+        target={selectedLiveGame}
+        onClose={() => setSelectedLiveGame(null)}
+        onOpenUserDetail={(uid) => router.push(`/admin/user-detail?id=${uid}` as any)}
+        onRequestCancel={(gType, mId) => {
+          setSelectedLiveGame(null);
+          setCancelTarget({ game: { gameType: gType, matchId: mId }, gType, mId });
+        }}
+        cancelingMatchId={cancelingMatchId}
+      />
 
-          <ScrollView style={{ flex: 1, marginVertical: 12 }} showsVerticalScrollIndicator={false}>
-            <View style={{ gap: 14 }}>
-              {/* Game Badge & Stake */}
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <View style={[st.gameBadge, { backgroundColor: alpha(C.primary, 0.15) }]}>
-                  <Text style={[st.gameBadgeText, { color: C.primary }]}>
-                    {String(selectedLiveGame.gameType || 'XO').toUpperCase()}
-                  </Text>
-                </View>
-                <Text style={{ fontSize: 14, fontWeight: '800', color: C.success }}>
-                  Stake: {selectedLiveGame.betAmount || 0} ETB
-                </Text>
-              </View>
-
-              {/* Players Card */}
-              <View style={[st.inspectorPlayerBox, { backgroundColor: C.surfaceContainerLow, borderColor: C.border }]}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <View style={{ alignItems: 'center', gap: 4, flex: 1 }}>
-                    <Avatar uri={null} name={selectedLiveGame.player1Name} size={36} />
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: C.onSurface }}>
-                      {selectedLiveGame.player1Name || 'Player 1'}
-                    </Text>
-                    <Text style={{ fontSize: 9.5, color: C.primary, fontWeight: '800' }}>[PLAYER X]</Text>
-                  </View>
-                  <Text style={{ fontSize: 12, fontWeight: '900', color: C.onSurfaceVariant }}>VS</Text>
-                  <View style={{ alignItems: 'center', gap: 4, flex: 1 }}>
-                    <Avatar uri={null} name={selectedLiveGame.player2Name} size={36} />
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: C.onSurface }}>
-                      {selectedLiveGame.player2Name || 'Player 2'}
-                    </Text>
-                    <Text style={{ fontSize: 9.5, color: C.accentCyan, fontWeight: '800' }}>[PLAYER O]</Text>
-                  </View>
-                </View>
-              </View>
-
-              {/* Live Board / Status Visualizer */}
-              {selectedLiveGame.gameType === 'xo' || !selectedLiveGame.gameType ? (
-                <View style={{ alignItems: 'center', gap: 8, padding: 12, backgroundColor: C.surfaceContainerLow, borderRadius: 12, borderWidth: 1, borderColor: C.border }}>
-                  <Text style={{ fontSize: 11, fontWeight: '700', color: C.onSurfaceVariant }}>
-                    CURRENT TURN: {selectedLiveGame.turn || 'X'}
-                  </Text>
-                  {/* 3x3 Mock Grid Visualizer */}
-                  <View style={{ width: 150, height: 150, flexDirection: 'row', flexWrap: 'wrap', borderWidth: 2, borderColor: C.border, borderRadius: 8 }}>
-                    {[0, 1, 2, 3, 4, 5, 6, 7, 8].map(cellIdx => {
-                      const moves = selectedLiveGame.moves || [];
-                      const cellMove = moves.find((m: any) => m.index === cellIdx || m.cell === cellIdx);
-                      return (
-                        <View
-                          key={cellIdx}
-                          style={{
-                            width: '33.33%',
-                            height: '33.33%',
-                            borderWidth: 1,
-                            borderColor: C.border,
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                          }}
-                        >
-                          {cellMove && (
-                            <Text style={{ fontSize: 18, fontWeight: '900', color: cellMove.player === 'X' ? C.primary : C.accentCyan }}>
-                              {cellMove.player}
-                            </Text>
-                          )}
-                        </View>
-                      );
-                    })}
-                  </View>
-                </View>
-              ) : selectedLiveGame.gameType === 'rps' ? (
-                <View style={{ padding: 14, backgroundColor: C.surfaceContainerLow, borderRadius: 12, borderWidth: 1, borderColor: C.border, gap: 8 }}>
-                  <Text style={{ fontSize: 11, fontWeight: '700', color: C.onSurfaceVariant, textAlign: 'center' }}>
-                    BEST OF 3 ROUNDS
-                  </Text>
-                  <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 20 }}>
-                    <Text style={{ fontSize: 20, fontWeight: '900', color: C.primary }}>
-                      {selectedLiveGame.scoreP1 || 0}
-                    </Text>
-                    <Text style={{ fontSize: 16, fontWeight: '700', color: C.onSurfaceVariant }}>-</Text>
-                    <Text style={{ fontSize: 20, fontWeight: '900', color: C.accentCyan }}>
-                      {selectedLiveGame.scoreP2 || 0}
-                    </Text>
-                  </View>
-                </View>
-              ) : (
-                <View style={{ padding: 14, backgroundColor: C.surfaceContainerLow, borderRadius: 12, borderWidth: 1, borderColor: C.border, gap: 8 }}>
-                  <Text style={{ fontSize: 11, fontWeight: '700', color: C.onSurfaceVariant }}>
-                    SEATED PLAYERS ({selectedLiveGame.playersCount || 0}/{selectedLiveGame.maxPlayers || 5})
-                  </Text>
-                  <Text style={{ fontSize: 12, color: C.onSurface }}>
-                    Pot: {selectedLiveGame.pot || 0} ETB · Countdown: {selectedLiveGame.countdown || 0}s
-                  </Text>
-                </View>
-              )}
-            </View>
-          </ScrollView>
-
-          {/* Action buttons */}
-          <View style={{ gap: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: C.border }}>
-            <AdminButton
-              tone="danger"
-              icon="trash-outline"
-              loading={cancelingMatchId === selectedLiveGame.matchId}
-              onPress={() => handleForceCancel(selectedLiveGame)}
-            >
-              Cancel & Refund Match
-            </AdminButton>
-            <AdminButton tone="ghost" onPress={() => setSelectedLiveGame(null)}>
-              Close Inspector
-            </AdminButton>
-          </View>
-        </View>
-      )}
+      <ActionConfirmModal
+        visible={!!cancelTarget}
+        title="Cancel & Refund Match"
+        message={
+          cancelTarget
+            ? `Force-cancel ${cancelTarget.gType.toUpperCase()} match (${String(cancelTarget.mId).slice(0, 12)}...) and refund player stakes?`
+            : ''
+        }
+        confirmText="Cancel & Refund"
+        confirmColor="red"
+        iconName="close-circle-outline"
+        isLoading={!!cancelTarget && cancelingMatchId === cancelTarget.mId}
+        onCancel={() => setCancelTarget(null)}
+        onConfirm={confirmForceCancel}
+      />
     </View>
   );
 }

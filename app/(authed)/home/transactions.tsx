@@ -33,6 +33,7 @@ import DesktopSidebar from "../../../components/game/DesktopSidebar";
 import DesktopPageShell from "../../../components/game/DesktopPageShell";
 import { useBackgroundMusic } from "../../../context/BackgroundMusicProvider";
 import ReferralModal from "../../../components/ReferralModal";
+import WelcomeBonusModal from "../../../components/WelcomeBonusModal";
 import PwaInstallModal from "../../../components/game/PwaInstallModal";
 import NotificationsPopover from "../../../components/NotificationsPopover";
 import { TransactionDetailModal } from "../../../components/transactions/TransactionDetailModal";
@@ -40,6 +41,8 @@ import { BonusTrackingLogModal } from "../../../components/transactions/BonusTra
 import { downloadProfessionalReceipt } from "../../../lib/receiptGenerator";
 import { haptics } from "../../../lib/haptcs";
 import { playTickSound } from "../../../lib/pinTickAudio";
+import { isAccountBanned } from "../../../components/BannedAccountBanner";
+import WalletOverviewSection from "../../../components/transactions/WalletOverviewSection";
 
 type Transaction = {
   id: string;
@@ -103,6 +106,35 @@ function formatTimeOnly(iso: string) {
   } catch {
     return iso;
   }
+}
+
+function getDayGroupLabel(iso: string, isEN: boolean): string {
+  if (!iso) return isEN ? "Earlier" : "ቀደም ሲል";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return isEN ? "Earlier" : "ቀደም ሲል";
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startOfItem = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const diffDays = Math.round((startOfToday - startOfItem) / 86400000);
+  if (diffDays === 0) return isEN ? "Today" : "ዛሬ";
+  if (diffDays === 1) return isEN ? "Yesterday" : "ትናንት";
+  return d.toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" });
+}
+
+function groupTransactionsByDate(items: Transaction[], isEN: boolean): { label: string; items: Transaction[] }[] {
+  const groups: { label: string; items: Transaction[] }[] = [];
+  const labelMap = new Map<string, { label: string; items: Transaction[] }>();
+  for (const item of items) {
+    const label = getDayGroupLabel(item.createdAt || (item as any).created_at || "", isEN);
+    let grp = labelMap.get(label);
+    if (!grp) {
+      grp = { label, items: [] };
+      labelMap.set(label, grp);
+      groups.push(grp);
+    }
+    grp.items.push(item);
+  }
+  return groups;
 }
 
 function formatRelativeTime(iso: string) {
@@ -385,6 +417,7 @@ function SkeletonTransactionLoader() {
 export default function TransactionsScreen() {
   const router = useRouter();
   const { user, token, language, refreshProfile, switchLanguage, showAlert } = useAuth();
+  const accountBanned = isAccountBanned(user);
   const toast = useToast();
   const { isPlaying, toggleMusic } = useBackgroundMusic();
   const isEN = language === "en";
@@ -407,6 +440,7 @@ export default function TransactionsScreen() {
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [bonusModalVisible, setBonusModalVisible] = useState(false);
+  const [welcomeBonusModalVisible, setWelcomeBonusModalVisible] = useState(false);
   const [bonusLogs, setBonusLogs] = useState<any[]>([]);
   const [gameActivities, setGameActivities] = useState<GameActivityItem[]>([]);
 
@@ -687,13 +721,17 @@ export default function TransactionsScreen() {
 
     let depSum = 0;
     let witSum = 0;
+    let pendingWitSum = 0;
     let prizeSum = 0;
 
     txs.forEach((t) => {
       const s = normalizeStatus(t);
+      const type = normalizeType(t);
+      if (s === "pending" && type === "withdrawal") {
+        pendingWitSum += Number(t.amount) || 0;
+      }
       if (s !== "success") return;
       successCount++;
-      const type = normalizeType(t);
       if (type === "deposit") {
         depSum += Number(t.amount) || 0;
         depCount++;
@@ -707,12 +745,16 @@ export default function TransactionsScreen() {
     });
 
     const netFlow = depSum + prizeSum - witSum;
-    return { 
-      netFlow, 
+    return {
+      netFlow,
+      depSum,
+      witSum,
+      pendingWitSum,
+      prizeSum,
       successCount,
-      depCount, 
-      witCount, 
-      prizeCount 
+      depCount,
+      witCount,
+      prizeCount,
     };
   }, [txs]);
 
@@ -925,6 +967,14 @@ Status          : ${status.toUpperCase()}
     return bankingTxs.slice(start, start + desktopBankingPerPage);
   }, [bankingTxs, currentPage, desktopBankingPerPage]);
 
+  const groupedBankingTxs = useMemo(() => {
+    return groupTransactionsByDate(paginatedBankingTxs, isEN);
+  }, [paginatedBankingTxs, isEN]);
+
+  const groupedMobileTxs = useMemo(() => {
+    return groupTransactionsByDate(filteredTxs, isEN);
+  }, [filteredTxs, isEN]);
+
   const totalActivitiesPrize = useMemo(() => {
     return gameActivities
       .filter((a) => a.isWin)
@@ -990,7 +1040,7 @@ Status          : ${status.toUpperCase()}
 
   return (
     <SafeAreaView style={styles.safe} edges={isDesktop ? ["bottom"] : ["top", "left", "right", "bottom"]}>
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: "#0a0e1a" }]} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: "#060613" }]} />
 
       {/* ─── MODALS ─── */}
       <BonusTrackingLogModal 
@@ -1004,6 +1054,7 @@ Status          : ${status.toUpperCase()}
       <WebWithdrawModal visible={withdrawVisible} onClose={() => setWithdrawVisible(false)} user={user} token={token || undefined} onSuccess={refreshProfile} language={language} />
       <ProfileEditModal visible={!user?.username} onClose={() => {}} initialUsername={user?.username} initialDisplayName={(user as any)?.display_name} initialAvatar={(user as any)?.avatar} onSaved={refreshProfile} />
       <ReferralModal visible={showReferralModal} onClose={() => setShowReferralModal(false)} token={token || null} isEN={isEN} toast={undefined} />
+      <WelcomeBonusModal visible={welcomeBonusModalVisible} onClose={() => setWelcomeBonusModalVisible(false)} />
       <PwaInstallModal visible={pwaModalVisible} onClose={() => setPwaModalVisible(false)} />
       <NotificationsPopover visible={notificationsVisible} onClose={() => setNotificationsVisible(false)} onUnreadCountChange={setUnreadCount} />
 
@@ -1035,186 +1086,60 @@ Status          : ${status.toUpperCase()}
           {/* Main Scroll Content */}
           <ScrollView style={s.mainScrollView} contentContainerStyle={s.scrollContent} showsVerticalScrollIndicator={false}>
             <View style={s.pageContentWrapper}>
-              {/* 2-COLUMN CLASSIFICATION MATCHING INSPIRATION SPEC */}
+              {/* TOP: CLEAN BALANCE + DEPOSIT/WITHDRAW + HOME-STYLE BONUS BANNER */}
+              <WalletOverviewSection
+                availableBalance={Number(user?.available_balance || 0)}
+                bonusBalance={Number((user as any)?.bonus_balance || 0)}
+                isBonusClaimed={Boolean(
+                  ((user as any)?.claimed_giveaway_version && Number((user as any).claimed_giveaway_version) > 0) ||
+                  (Platform.OS === 'web' && typeof window !== 'undefined' && window.sessionStorage?.getItem('xoet_bonus_claimed') === 'true') ||
+                  bonusLogs.some((b: any) => String(b?.bonus_type || '').toUpperCase() === 'WELCOME')
+                )}
+                isBalanceHidden={isBalanceHidden}
+                onToggleHide={() => {
+                  try { playTickSound(); } catch {}
+                  haptics.tap();
+                  setIsBalanceHidden(!isBalanceHidden);
+                }}
+                onRefresh={handleRefreshWallet}
+                walletSpinDeg={walletSpinDeg}
+                onDeposit={() => {
+                  if (accountBanned) return;
+                  try { playTickSound(); } catch {}
+                  haptics.tap();
+                  setDepositVisible(true);
+                }}
+                onWithdraw={() => {
+                  if (accountBanned) return;
+                  try { playTickSound(); } catch {}
+                  haptics.tap();
+                  setWithdrawVisible(true);
+                }}
+                onBonusPress={() => {
+                  try { playTickSound(); } catch {}
+                  haptics.tap();
+                  const claimed = Boolean(
+                    ((user as any)?.claimed_giveaway_version && Number((user as any).claimed_giveaway_version) > 0) ||
+                    (Platform.OS === 'web' && typeof window !== 'undefined' && window.sessionStorage?.getItem('xoet_bonus_claimed') === 'true') ||
+                    bonusLogs.some((b: any) => String(b?.bonus_type || '').toUpperCase() === 'WELCOME')
+                  );
+                  if (claimed) setBonusModalVisible(true);
+                  else setWelcomeBonusModalVisible(true);
+                }}
+                accountBanned={accountBanned}
+                isCompact={false}
+                isEN={isEN}
+              />
+
+              {/* BELOW: RECENT TRANSACTIONS (MAIN) + GAME ACTIVITIES SIDEBAR */}
               <View style={s.twoColumnLayout}>
-                {/* ────────── LEFT COLUMN: Wallet Card + 2 Buttons + Activities ────────── */}
-                <View style={s.leftColumn}>
-                  {/* 1. Clean Wallet Balance Card (Balance + Eye Toggle + Refresh ONLY) */}
-                  <View style={s.cardWrapper}>
-                    <LinearGradient
-                      colors={["#10192d", "#090e1a", "#060911"]}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 1 }}
-                      style={s.walletBalanceCard}
-                    >
-                      {/* Top Row: Label + Eye Toggle & Refresh Buttons */}
-                      <View style={s.cardTopRow}>
-                        <View style={s.walletLabelRow}>
-                          <View style={s.walletLabelDot} />
-                          <Text style={s.cardBalanceLabel}>WALLET BALANCE</Text>
-                        </View>
-                        <View style={s.cardTopActions}>
-                          <TouchableOpacity
-                            onPress={() => {
-                              try { playTickSound(); } catch {}
-                              haptics.tap();
-                              setIsBalanceHidden(!isBalanceHidden);
-                            }}
-                            style={s.cardActionBtn}
-                            activeOpacity={0.7}
-                            accessibilityLabel="Toggle balance visibility"
-                          >
-                            <Ionicons name={isBalanceHidden ? "eye-off-outline" : "eye-outline"} size={16} color="#00DAF3" />
-                          </TouchableOpacity>
-                          <TouchableOpacity
-                            onPress={handleRefreshWallet}
-                            style={s.cardActionBtn}
-                            activeOpacity={0.7}
-                            accessibilityLabel="Refresh balance"
-                          >
-                            <Animated.View style={{ transform: [{ rotate: walletSpinDeg }] }}>
-                              <Ionicons name="refresh" size={16} color="#00DAF3" />
-                            </Animated.View>
-                          </TouchableOpacity>
-                        </View>
-                      </View>
-
-                      {/* Main Real Balance Amount */}
-                      <View style={s.walletAmountRow}>
-                        <Text style={s.walletCurrencyTag}>ETB</Text>
-                        <Text style={s.cardBalanceValue}>
-                          {isBalanceHidden
-                            ? "••••••"
-                            : Number(user?.available_balance || 0).toLocaleString(undefined, {
-                                minimumFractionDigits: 2,
-                                maximumFractionDigits: 2,
-                              })}
-                        </Text>
-                      </View>
-                    </LinearGradient>
-                  </View>
-
-                  {/* 2. Fast Transfer (Deposit & Withdraw Buttons) */}
-                  <View style={s.fastActionsSection}>
-                    <Text style={s.sectionHeaderTitle}>Fast transfer</Text>
-                    <View style={s.fastActionsRow}>
-                      {/* Deposit Button */}
-                      <TouchableOpacity
-                        onPress={() => {
-                          try { playTickSound(); } catch {}
-                          haptics.tap();
-                          setDepositVisible(true);
-                        }}
-                        style={[s.actionButtonCard, { borderColor: "rgba(16, 185, 129, 0.25)" }]}
-                        activeOpacity={0.8}
-                      >
-                        <View style={[s.actionIconWrap, { backgroundColor: "rgba(16, 185, 129, 0.15)" }]}>
-                          <Ionicons name="arrow-down" size={18} color="#10B981" />
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <Text style={s.actionBtnTitle}>Deposit</Text>
-                          <Text style={[s.actionBtnSubtitle, { color: "#10B981" }]}>Add funds</Text>
-                        </View>
-                      </TouchableOpacity>
-
-                      {/* Withdraw Button */}
-                      <TouchableOpacity
-                        onPress={() => {
-                          try { playTickSound(); } catch {}
-                          haptics.tap();
-                          setWithdrawVisible(true);
-                        }}
-                        style={[s.actionButtonCard, { borderColor: "rgba(0, 218, 243, 0.25)" }]}
-                        activeOpacity={0.8}
-                      >
-                        <View style={[s.actionIconWrap, { backgroundColor: "rgba(0, 218, 243, 0.15)" }]}>
-                          <Ionicons name="arrow-up" size={18} color="#00DAF3" />
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <Text style={s.actionBtnTitle}>Withdraw</Text>
-                          <Text style={[s.actionBtnSubtitle, { color: "#00DAF3" }]}>Cash out</Text>
-                        </View>
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-
-                  {/* 3. Activities Section (Game Prizes & Losses ONLY) */}
-                  <View style={s.activitiesSection}>
-                    <View style={s.activitiesHeaderRow}>
-                      <Text style={s.sectionHeaderTitle}>Activities</Text>
-                      <Text style={s.activitiesTotalSum}>
-                        +ETB {totalActivitiesPrize.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      </Text>
-                    </View>
-
-                    <View style={s.activitiesCard}>
-                      {gameActivities.length === 0 ? (
-                        <View style={s.emptyActivitiesBox}>
-                          <Ionicons name="trophy-outline" size={28} color="rgba(255,255,255,0.2)" />
-                          <Text style={s.emptyActivitiesText}>No game prizes recorded yet.</Text>
-                          <Text style={s.emptyActivitiesSub}>Play XO, Spin or RPS to win cash prizes!</Text>
-                        </View>
-                      ) : (
-                        gameActivities.slice(0, 6).map((item) => {
-                          const isWin = item.isWin;
-                          let iconName: keyof typeof Ionicons.glyphMap = "trophy";
-                          let iconColor = "#10B981";
-                          let iconBg = "rgba(16, 185, 129, 0.12)";
-
-                          if (item.gameType === "xo") {
-                            iconName = "grid";
-                            iconColor = "#00DAF3";
-                            iconBg = "rgba(0, 218, 243, 0.12)";
-                          } else if (item.gameType === "spin") {
-                            iconName = "disc";
-                            iconColor = "#F59E0B";
-                            iconBg = "rgba(245, 158, 11, 0.12)";
-                          } else if (item.gameType === "rps") {
-                            iconName = "hand-right";
-                            iconColor = "#A855F7";
-                            iconBg = "rgba(168, 85, 247, 0.12)";
-                          } else if (item.gameType === "bonus") {
-                            iconName = "gift";
-                            iconColor = "#10B981";
-                            iconBg = "rgba(16, 185, 129, 0.12)";
-                          }
-
-                          return (
-                            <View key={item.id} style={s.activityRow}>
-                              <View style={[s.activityIconBox, { backgroundColor: iconBg }]}>
-                                <Ionicons name={iconName} size={16} color={iconColor} />
-                              </View>
-                              <View style={{ flex: 1, minWidth: 0 }}>
-                                <Text style={s.activityTitle} numberOfLines={1}>{item.title}</Text>
-                                <Text style={s.activitySubtitle} numberOfLines={1}>{item.subtitle}</Text>
-                              </View>
-                              <View style={{ alignItems: "flex-end" }}>
-                                <Text style={[s.activityAmount, { color: isWin ? "#10B981" : "#F87171" }]}>
-                                  {isWin ? "+" : "-"}ETB {Number(item.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                                </Text>
-                                {item.categoryShare ? (
-                                  <Text style={s.activityShare}>{item.categoryShare}%</Text>
-                                ) : (
-                                  <Text style={[s.activityOutcomeTag, { color: isWin ? "#10B981" : "#F87171" }]}>
-                                    {isWin ? "WIN" : "LOSS"}
-                                  </Text>
-                                )}
-                              </View>
-                            </View>
-                          );
-                        })
-                      )}
-                    </View>
-                  </View>
-                </View>
-
-                {/* ────────── RIGHT COLUMN: Payment History (Deposit & Withdrawal only) ────────── */}
+                {/* ────────── MAIN COLUMN: Recent Transactions (Date Grouped) ────────── */}
                 <View style={s.rightColumnBox}>
-                  {/* Payment history Header & Search/Export */}
+                  {/* Recent Transactions Header & Search/Export */}
                   <View style={s.paymentHistoryHeader}>
                     <View>
-                      <Text style={s.paymentHistoryTitle}>Payment history</Text>
-                      <Text style={s.paymentHistorySub}>Deposit and withdrawal transactions</Text>
+                      <Text style={s.paymentHistoryTitle}>{isEN ? "Recent Transactions" : "የቅርብ ጊዜ ግብይቶች"}</Text>
+                      <Text style={s.paymentHistorySub}>{isEN ? "Deposits and withdrawals grouped by day" : "ተቀማጭ እና ወጪ ግብይቶች"}</Text>
                     </View>
 
                     {/* Tools: Search + Export */}
@@ -1249,9 +1174,8 @@ Status          : ${status.toUpperCase()}
                     </View>
                   </View>
 
-                  {/* Redesigned Unified Filtration Bar (Segmented Type Pills + Anchored Status Filter) */}
+                  {/* Redesigned Unified Filtration Bar */}
                   <View style={s.desktopFilterBar}>
-                    {/* Segmented Type Filter Pills */}
                     <View style={s.segmentedFilterWrap}>
                       {([
                         { key: "all", label: "All", icon: "layers-outline", count: bankingCounts.all },
@@ -1385,7 +1309,7 @@ Status          : ${status.toUpperCase()}
                     </View>
                   </View>
 
-                  {/* Payment List Card */}
+                  {/* Payment List Card Grouped by Day (Today / Yesterday / Date) */}
                   <View style={s.paymentListCard}>
                     {loading ? (
                       <View style={{ paddingVertical: 80, alignItems: "center", justifyContent: "center" }}>
@@ -1399,89 +1323,164 @@ Status          : ${status.toUpperCase()}
                         </Text>
                       </View>
                     ) : (
-                      paginatedBankingTxs.map((item, idx) => {
-                        const type = normalizeType(item);
-                        const status = normalizeStatus(item);
-                        const isDeposit = type === "deposit";
-                        const isSuccess = status === "success";
-                        const isPending = status === "pending";
+                      groupedBankingTxs.map((group) => (
+                        <View key={group.label} style={{ marginBottom: 10 }}>
+                          <Text style={{
+                            color: "#8B93A7",
+                            fontSize: 11.5,
+                            fontWeight: "700",
+                            paddingHorizontal: 12,
+                            paddingTop: 8,
+                            paddingBottom: 6,
+                          }}>
+                            {group.label}
+                          </Text>
+                          {group.items.map((item, idx) => {
+                            const type = normalizeType(item);
+                            const status = normalizeStatus(item);
+                            const isDeposit = type === "deposit";
+                            const isSuccess = status === "success";
+                            const isPending = status === "pending";
 
-                        const statusColor = isSuccess ? "#34d399" : isPending ? "#fbbf24" : "#f87171";
-                        const typeColor = isDeposit ? "#34d399" : "#FFFFFF";
-                        const typeIcon = isDeposit ? "arrow-down" : "arrow-up";
-                        const typeIconBg = isDeposit ? "rgba(16, 185, 129, 0.12)" : "rgba(239, 68, 68, 0.12)";
-                        const typeIconColor = isDeposit ? "#10B981" : "#F87171";
+                            const statusColor = isSuccess ? "#34d399" : isPending ? "#fbbf24" : "#f87171";
+                            const typeColor = isDeposit ? "#34d399" : "#F87171";
+                            const typeIcon = isDeposit ? "arrow-down" : "arrow-up";
+                            const typeIconBg = isDeposit ? "rgba(16, 185, 129, 0.12)" : "rgba(239, 68, 68, 0.12)";
+                            const typeIconColor = isDeposit ? "#10B981" : "#F87171";
 
-                        return (
-                          <TouchableOpacity
-                            key={item.id || idx}
-                            onPress={() => setSelectedDetailTx(item)}
-                            activeOpacity={0.8}
-                            style={[
-                              s.paymentItemRow,
-                              idx < paginatedBankingTxs.length - 1 && s.paymentItemBorder
-                            ]}
-                          >
-                            {/* Icon */}
-                            <View style={[s.paymentIconBox, { backgroundColor: typeIconBg }]}>
-                              <Ionicons name={typeIcon as any} size={16} color={typeIconColor} />
-                            </View>
+                            return (
+                              <TouchableOpacity
+                                key={item.id || idx}
+                                onPress={() => setSelectedDetailTx(item)}
+                                activeOpacity={0.8}
+                                style={[
+                                  s.paymentItemRow,
+                                  idx < group.items.length - 1 && s.paymentItemBorder
+                                ]}
+                              >
+                                <View
+                                  style={[
+                                    s.paymentIconBox,
+                                    {
+                                      backgroundColor: typeIconBg,
+                                      borderWidth: 1,
+                                      borderColor: isDeposit ? "rgba(16, 185, 129, 0.28)" : "rgba(239, 68, 68, 0.28)",
+                                    },
+                                  ]}
+                                >
+                                  <Ionicons name={typeIcon as any} size={16} color={typeIconColor} />
+                                </View>
 
-                            {/* Method & Reference */}
-                            <View style={{ flex: 1.5, minWidth: 110, paddingRight: 8 }}>
-                              <Text style={s.paymentItemTitle} numberOfLines={1}>
-                                {(item.method || "Chapa").toUpperCase()} {isDeposit ? "Deposit" : "Withdrawal"}
-                              </Text>
-                              <Text style={s.paymentItemRef} numberOfLines={1}>
-                                Ref: {String(item.ref || item.id || "—").slice(0, 16)}
-                              </Text>
-                            </View>
+                                <View style={{ flex: 1.5, minWidth: 120, paddingRight: 8 }}>
+                                  <Text style={s.paymentItemTitle} numberOfLines={1}>
+                                    {(item.method || "Chapa").toUpperCase()} {isDeposit ? "Deposit" : "Withdrawal"}
+                                  </Text>
+                                  <Text style={s.paymentItemRef} numberOfLines={1}>
+                                    {group.label} {formatTimeOnly(item.createdAt)} · Ref: {String(item.ref || item.id || "—").slice(0, 14)}
+                                  </Text>
+                                </View>
 
-                            {/* Date & Time */}
-                            <View style={{ flex: 1, minWidth: 88, paddingRight: 8 }}>
-                              <Text style={s.paymentItemDate} numberOfLines={1}>
-                                {formatDateOnly(item.createdAt)}
-                              </Text>
-                              <Text style={s.paymentItemTime} numberOfLines={1}>
-                                {formatTimeOnly(item.createdAt)}
-                              </Text>
-                            </View>
+                                <View style={{ minWidth: 94, flexShrink: 0, alignItems: "flex-start" }}>
+                                  <View style={[s.paymentStatusBadge, { backgroundColor: `${statusColor}18`, borderColor: `${statusColor}35` }]}>
+                                    <View style={[s.paymentStatusDot, { backgroundColor: statusColor }]} />
+                                    <Text style={[s.paymentStatusText, { color: statusColor }]} numberOfLines={1}>
+                                      {status.toUpperCase()}
+                                    </Text>
+                                  </View>
+                                </View>
 
-                            {/* Status Badge */}
-                            <View style={{ minWidth: 94, flexShrink: 0, alignItems: "flex-start" }}>
-                              <View style={[s.paymentStatusBadge, { backgroundColor: `${statusColor}18`, borderColor: `${statusColor}35` }]}>
-                                <View style={[s.paymentStatusDot, { backgroundColor: statusColor }]} />
-                                <Text style={[s.paymentStatusText, { color: statusColor }]} numberOfLines={1}>
-                                  {status.toUpperCase()}
-                                </Text>
-                              </View>
-                            </View>
+                                <View style={{ minWidth: 112, flexShrink: 0, alignItems: "flex-end" }}>
+                                  <Text style={[s.paymentItemAmount, { color: typeColor }]} numberOfLines={1}>
+                                    {isDeposit ? "+" : "-"}ETB {Number(item.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                  </Text>
+                                </View>
 
-                            {/* Amount */}
-                            <View style={{ minWidth: 108, flexShrink: 0, alignItems: "flex-end" }}>
-                              <Text style={[s.paymentItemAmount, { color: typeColor }]} numberOfLines={1}>
-                                {isDeposit ? "+" : "-"}ETB {Number(item.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                              </Text>
-                            </View>
-
-                            {/* Action: Download receipt icon */}
-                            <TouchableOpacity
-                              onPress={(e) => {
-                                e.stopPropagation();
-                                handleDownloadReceipt(item);
-                              }}
-                              style={s.paymentItemActionBtn}
-                              activeOpacity={0.7}
-                            >
-                              <Ionicons name="download-outline" size={13} color="#8b93a7" />
-                            </TouchableOpacity>
-                          </TouchableOpacity>
-                        );
-                      })
+                                <TouchableOpacity
+                                  onPress={(e) => {
+                                    e.stopPropagation();
+                                    handleDownloadReceipt(item);
+                                  }}
+                                  style={s.paymentItemActionBtn}
+                                  activeOpacity={0.7}
+                                >
+                                  <Ionicons name="download-outline" size={13} color="#8b93a7" />
+                                </TouchableOpacity>
+                              </TouchableOpacity>
+                            );
+                          })}
+                        </View>
+                      ))
                     )}
 
                     {/* Pagination */}
                     {renderBankingPagination()}
+                  </View>
+                </View>
+
+                {/* ────────── RIGHT SIDEBAR COLUMN: Game Prizes & Activities ────────── */}
+                <View style={s.leftColumn}>
+                  <View style={s.activitiesSection}>
+                    <View style={s.activitiesHeaderRow}>
+                      <Text style={s.sectionHeaderTitle}>Game Winnings</Text>
+                      <Text style={s.activitiesTotalSum}>
+                        +ETB {totalActivitiesPrize.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </Text>
+                    </View>
+
+                    <View style={s.activitiesCard}>
+                      {gameActivities.length === 0 ? (
+                        <View style={s.emptyActivitiesBox}>
+                          <Ionicons name="trophy-outline" size={28} color="rgba(255,255,255,0.2)" />
+                          <Text style={s.emptyActivitiesText}>No game prizes recorded yet.</Text>
+                          <Text style={s.emptyActivitiesSub}>Play XO, Spin or RPS to win cash prizes!</Text>
+                        </View>
+                      ) : (
+                        gameActivities.slice(0, 7).map((item) => {
+                          const isWin = item.isWin;
+                          let iconName: keyof typeof Ionicons.glyphMap = "trophy";
+                          let iconColor = "#10B981";
+                          let iconBg = "rgba(16, 185, 129, 0.12)";
+
+                          if (item.gameType === "xo") {
+                            iconName = "grid";
+                            iconColor = "#00DAF3";
+                            iconBg = "rgba(0, 218, 243, 0.12)";
+                          } else if (item.gameType === "spin") {
+                            iconName = "disc";
+                            iconColor = "#F59E0B";
+                            iconBg = "rgba(245, 158, 11, 0.12)";
+                          } else if (item.gameType === "rps") {
+                            iconName = "hand-right";
+                            iconColor = "#A855F7";
+                            iconBg = "rgba(168, 85, 247, 0.12)";
+                          } else if (item.gameType === "bonus") {
+                            iconName = "gift";
+                            iconColor = "#10B981";
+                            iconBg = "rgba(16, 185, 129, 0.12)";
+                          }
+
+                          return (
+                            <View key={item.id} style={s.activityRow}>
+                              <View style={[s.activityIconBox, { backgroundColor: iconBg }]}>
+                                <Ionicons name={iconName} size={16} color={iconColor} />
+                              </View>
+                              <View style={{ flex: 1, minWidth: 0 }}>
+                                <Text style={s.activityTitle} numberOfLines={1}>{item.title}</Text>
+                                <Text style={s.activitySubtitle} numberOfLines={1}>{item.subtitle}</Text>
+                              </View>
+                              <View style={{ alignItems: "flex-end" }}>
+                                <Text style={[s.activityAmount, { color: isWin ? "#10B981" : "#F87171" }]}>
+                                  {isWin ? "+" : "-"}ETB {Number(item.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                </Text>
+                                <Text style={[s.activityOutcomeTag, { color: isWin ? "#10B981" : "#F87171" }]}>
+                                  {isWin ? "WIN" : "LOSS"}
+                                </Text>
+                              </View>
+                            </View>
+                          );
+                        })
+                      )}
+                    </View>
                   </View>
                 </View>
               </View>
@@ -1490,16 +1489,23 @@ Status          : ${status.toUpperCase()}
         </DesktopPageShell>
       ) : (
         /* ────────── MOBILE PORTRAIT LAYOUT (XOET Dark Gaming Theme) ────────── */
-        <View style={{ flex: 1, backgroundColor: "#07090e" }}>
-          {/* ─── FIXED / PINNED TOP SECTION (Header, Balance, 2 Action Buttons, Filter Row) ─── */}
-          <View style={{ paddingHorizontal: 16 }}>
-            {/* 1. Header: Back Chevron + "Welcome back" + Language Switcher + Notifications Bell */}
+        <View style={{ flex: 1, backgroundColor: "#060613" }}>
+          {/* ─── SLIM PINNED MOBILE HEADER ─── */}
+          <View
+            style={{
+              paddingHorizontal: 16,
+              backgroundColor: "#060613",
+              borderBottomWidth: 1,
+              borderBottomColor: "rgba(255, 255, 255, 0.06)",
+            }}
+          >
+            {/* 1. Header: Back Chevron + "Wallet" + Language Switcher + Notifications Bell */}
             <View style={{
               flexDirection: "row",
               alignItems: "center",
               justifyContent: "space-between",
               paddingTop: 10,
-              paddingBottom: 12,
+              paddingBottom: 10,
             }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
                 <TouchableOpacity
@@ -1528,11 +1534,11 @@ Status          : ${status.toUpperCase()}
                   fontFamily: "Inter, sans-serif",
                   letterSpacing: -0.2,
                 }}>
-                  {isEN ? "Welcome back" : "እንኳን ደህና መጡ"}
+                  {isEN ? "Wallet" : "ቦርሳ"}
                 </Text>
               </View>
 
-              {/* Right: Language Selector + Notifications Bell (Beside notification as requested) */}
+              {/* Right: Language Selector + Notifications Bell */}
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                 <TouchableOpacity
                   onPress={handleLanguageToggle}
@@ -1588,189 +1594,60 @@ Status          : ${status.toUpperCase()}
                 </TouchableOpacity>
               </View>
             </View>
+          </View>
 
-            {/* 2. Account Balance Card (Dark Gaming Styling) */}
-            <View style={{
-              backgroundColor: "#111625",
-              borderRadius: 22,
-              padding: 18,
-              borderWidth: 1.2,
-              borderColor: "rgba(255, 255, 255, 0.08)",
-              shadowColor: "#000",
-              shadowOffset: { width: 0, height: 4 },
-              shadowOpacity: 0.3,
-              shadowRadius: 12,
-              elevation: 6,
-              marginBottom: 14,
-            }}>
-              {/* Top Row: Label & Eye Icon */}
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-                <Text style={{
-                  color: "#8b93a7",
-                  fontSize: 13,
-                  fontWeight: "700",
-                  fontFamily: "Inter, sans-serif",
-                }}>
-                  {isEN ? "Wallet balance" : "የቦርሳ ቀሪ ሂሳብ"}
-                </Text>
-
-                <TouchableOpacity
-                  onPress={() => {
-                    try { playTickSound(); } catch {}
-                    haptics.tap();
-                    setIsBalanceHidden((prev) => !prev);
-                  }}
-                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                  activeOpacity={0.7}
-                  style={{
-                    width: 34,
-                    height: 34,
-                    borderRadius: 17,
-                    backgroundColor: "rgba(255, 255, 255, 0.07)",
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Ionicons
-                    name={isBalanceHidden ? "eye-off-outline" : "eye-outline"}
-                    size={18}
-                    color={isBalanceHidden ? "#ff2a5f" : "#cbd5e1"}
-                  />
-                </TouchableOpacity>
-              </View>
-
-              {/* Main Balance Row: Left-Aligned Big Balance + Refresh directly under eye */}
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-                <Text style={{
-                  color: "#ffffff",
-                  fontSize: 32,
-                  fontWeight: "900",
-                  fontFamily: "Inter, sans-serif",
-                  letterSpacing: -0.5,
-                }}>
-                  {isBalanceHidden
-                    ? "••••••••"
-                    : `ETB ${Math.floor(Number(user?.available_balance ?? 0)).toLocaleString()}`}
-                </Text>
-
-                {/* Refresh button directly under the eye (gray icon only matching eye toggle) */}
-                <TouchableOpacity
-                  onPress={handleRefreshWallet}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  activeOpacity={0.7}
-                  style={{
-                    width: 34,
-                    height: 34,
-                    borderRadius: 17,
-                    backgroundColor: "rgba(255, 255, 255, 0.07)",
-                    borderWidth: 1,
-                    borderColor: "rgba(255, 255, 255, 0.1)",
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                  accessibilityLabel="Refresh Balance"
-                >
-                  <Animated.View style={{ transform: [{ rotate: walletSpinDeg }] }}>
-                    <SyncIcon size={15} color="#cbd5e1" />
-                  </Animated.View>
-                </TouchableOpacity>
-              </View>
-
-              {/* Account / Phone pill */}
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                <TouchableOpacity
-                  onPress={() => {
-                    haptics.tap();
-                    const phoneOrId = user?.number || (user as any)?.phone || user?.id?.slice(0, 10) || "1289440585";
-                    if (typeof navigator !== "undefined" && navigator.clipboard) {
-                      navigator.clipboard.writeText(phoneOrId);
-                    }
-                    showAlert(isEN ? "Copied" : "ተገልብጧል", phoneOrId);
-                  }}
-                  activeOpacity={0.7}
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 6,
-                    paddingHorizontal: 10,
-                    paddingVertical: 3.5,
-                    borderRadius: 10,
-                    backgroundColor: "rgba(255, 255, 255, 0.04)",
-                    borderWidth: 1,
-                    borderColor: "rgba(255, 255, 255, 0.06)",
-                  }}
-                >
-                  <Ionicons name="copy-outline" size={12} color="#8b93a7" />
-                  <Text style={{ color: "#8b93a7", fontSize: 11.5, fontWeight: "600" }}>
-                    {user?.number || (user as any)?.phone || user?.id?.slice(0, 10) || "1289440585"}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            {/* 3. ONLY 2 ACTION BUTTONS: [ Deposit ] and [ Withdrawal ] (Misleading buttons removed) */}
-            <View style={{
-              flexDirection: "row",
-              gap: 12,
-              marginBottom: 14,
-            }}>
-              {/* Deposit Button */}
-              <TouchableOpacity
-                activeOpacity={0.85}
-                onPress={() => {
+          {/* ─── SCROLLABLE WALLET OVERVIEW + DATE-GROUPED TRANSACTIONS ─── */}
+          <ScrollView
+            style={{ flex: 1 }}
+            contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 140 }}
+            showsVerticalScrollIndicator={false}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#00daf3" colors={["#00daf3"]} />}
+          >
+            {/* 2. Clean Balance Card + Deposit/Withdraw + Home-Style Welcome Bonus Card */}
+            <View style={{ marginBottom: 18 }}>
+              <WalletOverviewSection
+                availableBalance={Number(user?.available_balance || 0)}
+                bonusBalance={Number((user as any)?.bonus_balance || 0)}
+                isBonusClaimed={Boolean(
+                  ((user as any)?.claimed_giveaway_version && Number((user as any).claimed_giveaway_version) > 0) ||
+                  (Platform.OS === 'web' && typeof window !== 'undefined' && window.sessionStorage?.getItem('xoet_bonus_claimed') === 'true') ||
+                  bonusLogs.some((b: any) => String(b?.bonus_type || '').toUpperCase() === 'WELCOME')
+                )}
+                isBalanceHidden={isBalanceHidden}
+                onToggleHide={() => {
+                  try { playTickSound(); } catch {}
+                  haptics.tap();
+                  setIsBalanceHidden((prev) => !prev);
+                }}
+                onRefresh={handleRefreshWallet}
+                walletSpinDeg={walletSpinDeg}
+                onDeposit={() => {
+                  if (accountBanned) return;
                   haptics.impact();
                   setDepositVisible(true);
                 }}
-                style={{
-                  flex: 1,
-                  height: 48,
-                  borderRadius: 16,
-                  backgroundColor: "#10b981",
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 8,
-                  shadowColor: "#10b981",
-                  shadowOffset: { width: 0, height: 4 },
-                  shadowOpacity: 0.35,
-                  shadowRadius: 10,
-                  elevation: 6,
-                }}
-              >
-                <Ionicons name="add-circle-outline" size={20} color="#052e16" />
-                <Text style={{ color: "#052e16", fontSize: 14.5, fontWeight: "900", letterSpacing: 0.3 }}>
-                  {isEN ? "Deposit" : "ገንዘብ አስገባ"}
-                </Text>
-              </TouchableOpacity>
-
-              {/* Withdrawal Button */}
-              <TouchableOpacity
-                activeOpacity={0.85}
-                onPress={() => {
+                onWithdraw={() => {
+                  if (accountBanned) return;
                   haptics.impact();
                   setWithdrawVisible(true);
                 }}
-                style={{
-                  flex: 1,
-                  height: 48,
-                  borderRadius: 16,
-                  backgroundColor: "#161c2e",
-                  borderWidth: 1.2,
-                  borderColor: "rgba(255, 255, 255, 0.12)",
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 8,
+                onBonusPress={() => {
+                  haptics.tap();
+                  const claimed = Boolean(
+                    ((user as any)?.claimed_giveaway_version && Number((user as any).claimed_giveaway_version) > 0) ||
+                    (Platform.OS === 'web' && typeof window !== 'undefined' && window.sessionStorage?.getItem('xoet_bonus_claimed') === 'true') ||
+                    bonusLogs.some((b: any) => String(b?.bonus_type || '').toUpperCase() === 'WELCOME')
+                  );
+                  if (claimed) setBonusModalVisible(true);
+                  else setWelcomeBonusModalVisible(true);
                 }}
-              >
-                <Ionicons name="arrow-up-circle-outline" size={20} color="#ffffff" />
-                <Text style={{ color: "#ffffff", fontSize: 14.5, fontWeight: "800", letterSpacing: 0.3 }}>
-                  {isEN ? "Withdrawal" : "ገንዘብ አውጣ"}
-                </Text>
-              </TouchableOpacity>
+                accountBanned={accountBanned}
+                isCompact={width < 560}
+                isEN={isEN}
+              />
             </View>
 
-            {/* 4. Transactions Title Row with Filter Dropdown Trigger */}
+            {/* 3. Recent Transactions Title Row with Filter / See All Trigger */}
             <View style={{
               flexDirection: "row",
               alignItems: "center",
@@ -1786,7 +1663,7 @@ Status          : ${status.toUpperCase()}
                   fontFamily: "Inter, sans-serif",
                   letterSpacing: -0.2,
                 }}>
-                  {isEN ? "Transactions" : "ግብይቶች"}
+                  {isEN ? "Recent Transactions" : "የቅርብ ጊዜ ግብይቶች"}
                 </Text>
                 <View style={{
                   backgroundColor: "rgba(255, 255, 255, 0.08)",
@@ -1800,7 +1677,7 @@ Status          : ${status.toUpperCase()}
                 </View>
               </View>
 
-              {/* Filter Button / Active Filter Pill */}
+              {/* See All / Filter Button */}
               <TouchableOpacity
                 onPress={() => {
                   haptics.tap();
@@ -1810,41 +1687,32 @@ Status          : ${status.toUpperCase()}
                 style={{
                   flexDirection: "row",
                   alignItems: "center",
-                  gap: 6,
+                  gap: 5,
                   paddingHorizontal: 10,
                   paddingVertical: 5,
-                  borderRadius: 12,
-                  backgroundColor: (typeFilter !== "all" || statusFilter !== "all") ? "rgba(0, 218, 243, 0.15)" : "rgba(255, 255, 255, 0.05)",
-                  borderWidth: 1,
-                  borderColor: (typeFilter !== "all" || statusFilter !== "all") ? "#00daf3" : "rgba(255, 255, 255, 0.08)",
+                  borderRadius: 10,
+                  backgroundColor: (typeFilter !== "all" || statusFilter !== "all") ? "rgba(0, 218, 243, 0.15)" : "transparent",
+                  borderWidth: (typeFilter !== "all" || statusFilter !== "all") ? 1 : 0,
+                  borderColor: "#00daf3",
                 }}
               >
-                <Ionicons name="options-outline" size={14} color={(typeFilter !== "all" || statusFilter !== "all") ? "#00daf3" : "#8b93a7"} />
                 <Text style={{
-                  color: (typeFilter !== "all" || statusFilter !== "all") ? "#00daf3" : "#8b93a7",
-                  fontSize: 12,
+                  color: (typeFilter !== "all" || statusFilter !== "all") ? "#00daf3" : "#94a3b8",
+                  fontSize: 13,
                   fontWeight: "700",
                 }}>
                   {typeFilter === "all" && statusFilter === "all"
-                    ? (isEN ? "Filter" : "አጣራ")
+                    ? (isEN ? "See All" : "ሁሉንም እይ")
                     : `${typeFilter.toUpperCase()}${statusFilter !== "all" ? ` • ${statusFilter.toUpperCase()}` : ""}`}
                 </Text>
+                <Ionicons name="options-outline" size={14} color={(typeFilter !== "all" || statusFilter !== "all") ? "#00daf3" : "#94a3b8"} />
               </TouchableOpacity>
             </View>
-          </View>
-
-          {/* ─── SCROLLABLE TRANSACTION LIST (Only this scrolls!) ─── */}
-          <ScrollView
-            style={{ flex: 1 }}
-            contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 140 }}
-            showsVerticalScrollIndicator={false}
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#00daf3" colors={["#00daf3"]} />}
-          >
             {loading ? (
               <SkeletonTransactionLoader />
             ) : filteredTxs.length === 0 ? (
               <View style={{
-                backgroundColor: "#111625",
+                backgroundColor: "#0D1320",
                 borderRadius: 18,
                 paddingVertical: 45,
                 alignItems: "center",
@@ -1860,101 +1728,116 @@ Status          : ${status.toUpperCase()}
                 </Text>
               </View>
             ) : (
-              filteredTxs.map((item) => {
-                const type = normalizeType(item);
-                const isDeposit = type === "deposit";
-                const isPrize = type === "prize";
-                const txDate = item.createdAt || (item as any)?.created_at || "";
-                const status = normalizeStatus(item);
+              groupedMobileTxs.map((group) => (
+                <View key={group.label} style={{ marginBottom: 12 }}>
+                  <Text style={{
+                    color: "#8b93a7",
+                    fontSize: 12,
+                    fontWeight: "700",
+                    marginBottom: 8,
+                    paddingHorizontal: 4,
+                  }}>
+                    {group.label}
+                  </Text>
+                  <View style={{
+                    backgroundColor: "#0D1320",
+                    borderRadius: 18,
+                    borderWidth: 1,
+                    borderColor: "rgba(255, 255, 255, 0.08)",
+                    overflow: "hidden",
+                  }}>
+                    {group.items.map((item, idx) => {
+                      const type = normalizeType(item);
+                      const isDeposit = type === "deposit";
+                      const isPrize = type === "prize";
+                      const txDate = item.createdAt || (item as any)?.created_at || "";
+                      const status = normalizeStatus(item);
 
-                const iconName = isDeposit ? "arrow-down" : isPrize ? "gift" : "arrow-up";
-                const iconBg = isDeposit
-                  ? "rgba(16, 185, 129, 0.16)"
-                  : isPrize
-                  ? "rgba(245, 182, 66, 0.16)"
-                  : "rgba(255, 42, 95, 0.16)";
-                const iconColor = isDeposit ? "#10b981" : isPrize ? "#f5b642" : "#ff2a5f";
-                const amtPrefix = isDeposit || isPrize ? "+" : "-";
-                const amtColor = isDeposit ? "#10b981" : isPrize ? "#f5b642" : "#ff2a5f";
+                      const iconName = isDeposit ? "arrow-down" : isPrize ? "gift" : "arrow-up";
+                      const iconBg = isDeposit
+                        ? "rgba(16, 185, 129, 0.16)"
+                        : isPrize
+                        ? "rgba(245, 182, 66, 0.16)"
+                        : "rgba(255, 42, 95, 0.16)";
+                      const iconColor = isDeposit ? "#10b981" : isPrize ? "#f5b642" : "#ff2a5f";
+                      const amtPrefix = isDeposit || isPrize ? "+" : "-";
+                      const amtColor = isDeposit ? "#10b981" : isPrize ? "#f5b642" : "#ff2a5f";
 
-                return (
-                  <TouchableOpacity
-                    key={item.id}
-                    activeOpacity={0.82}
-                    onPress={() => {
-                      haptics.tap();
-                      setSelectedDetailTx(item);
-                    }}
-                    style={{
-                      backgroundColor: "#111625",
-                      borderRadius: 18,
-                      padding: 14,
-                      marginBottom: 10,
-                      flexDirection: "row",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      borderWidth: 1,
-                      borderColor: "rgba(255, 255, 255, 0.06)",
-                      shadowColor: "#000",
-                      shadowOffset: { width: 0, height: 2 },
-                      shadowOpacity: 0.2,
-                      shadowRadius: 6,
-                      elevation: 3,
-                    }}
-                  >
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1, marginRight: 10 }}>
-                      <View style={{
-                        width: 44,
-                        height: 44,
-                        borderRadius: 22,
-                        backgroundColor: iconBg,
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}>
-                        <Ionicons name={iconName} size={18} color={iconColor} />
-                      </View>
+                      return (
+                        <TouchableOpacity
+                          key={item.id}
+                          activeOpacity={0.82}
+                          onPress={() => {
+                            haptics.tap();
+                            setSelectedDetailTx(item);
+                          }}
+                          style={{
+                            padding: 14,
+                            flexDirection: "row",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            borderBottomWidth: idx < group.items.length - 1 ? 1 : 0,
+                            borderBottomColor: "rgba(255, 255, 255, 0.06)",
+                          }}
+                        >
+                          <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1, marginRight: 10 }}>
+                            <View style={{
+                              width: 42,
+                              height: 42,
+                              borderRadius: 12,
+                              borderWidth: 1,
+                              borderColor: isDeposit ? "rgba(16, 185, 129, 0.28)" : isPrize ? "rgba(245, 182, 66, 0.28)" : "rgba(255, 42, 95, 0.28)",
+                              backgroundColor: iconBg,
+                              alignItems: "center",
+                              justifyContent: "center",
+                            }}>
+                              <Ionicons name={iconName} size={18} color={iconColor} />
+                            </View>
 
-                      <View style={{ flex: 1 }}>
-                        <Text style={{
-                          color: "#ffffff",
-                          fontSize: 14.5,
-                          fontWeight: "800",
-                          fontFamily: "Inter, sans-serif",
-                        }} numberOfLines={1}>
-                          {isDeposit
-                            ? (isEN ? "Deposit" : "ተቀማጭ")
-                            : isPrize
-                            ? (isEN ? "Prize Reward" : "የስጦታ ሽልማት")
-                            : (isEN ? "Withdrawal" : "ወጪ")}
-                        </Text>
-                        <Text style={{ color: "#8b93a7", fontSize: 11.5, fontWeight: "500", marginTop: 2 }} numberOfLines={1}>
-                          {isDeposit ? "Received" : "Sent by you"} • {txDate ? formatRelativeTime(txDate) || formatDateOnly(txDate) : "Recent"}
-                        </Text>
-                      </View>
-                    </View>
+                            <View style={{ flex: 1 }}>
+                              <Text style={{
+                                color: "#ffffff",
+                                fontSize: 14,
+                                fontWeight: "800",
+                                fontFamily: "Inter, sans-serif",
+                              }} numberOfLines={1}>
+                                {isDeposit
+                                  ? `${(item.method || "Chapa").toUpperCase()} Deposit`
+                                  : isPrize
+                                  ? (isEN ? "Prize Reward" : "የስጦታ ሽልማት")
+                                  : `${(item.method || "Payout").toUpperCase()} Withdrawal`}
+                              </Text>
+                              <Text style={{ color: "#8b93a7", fontSize: 11.5, fontWeight: "500", marginTop: 2 }} numberOfLines={1}>
+                                {group.label} {txDate ? formatTimeOnly(txDate) : ""}
+                              </Text>
+                            </View>
+                          </View>
 
-                    <View style={{ alignItems: "flex-end" }}>
-                      <Text style={{
-                        color: amtColor,
-                        fontSize: 15,
-                        fontWeight: "900",
-                        fontFamily: "Inter, sans-serif",
-                      }}>
-                        {amtPrefix}ETB {Number(item.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                      </Text>
-                      <Text style={{
-                        color: status === "success" ? "#10b981" : status === "pending" ? "#f59e0b" : "#ef4444",
-                        fontSize: 11,
-                        fontWeight: "700",
-                        marginTop: 2,
-                        textTransform: "capitalize",
-                      }}>
-                        {status === "success" ? (isEN ? "Completed" : "ተጠናቅቋል") : status}
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-                );
-              })
+                          <View style={{ alignItems: "flex-end" }}>
+                            <Text style={{
+                              color: amtColor,
+                              fontSize: 14.5,
+                              fontWeight: "900",
+                              fontFamily: "Inter, sans-serif",
+                            }}>
+                              {amtPrefix}ETB {Number(item.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                            </Text>
+                            <Text style={{
+                              color: status === "success" ? "#10b981" : status === "pending" ? "#f59e0b" : "#ef4444",
+                              fontSize: 10.5,
+                              fontWeight: "700",
+                              marginTop: 2,
+                              textTransform: "capitalize",
+                            }}>
+                              {status === "success" ? (isEN ? "Completed" : "ተጠናቅቋል") : status}
+                            </Text>
+                          </View>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+              ))
             )}
           </ScrollView>
         </View>
@@ -2975,7 +2858,7 @@ const s = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#0a0a1a" },
+  safe: { flex: 1, backgroundColor: "#060613" },
   container: { flex: 1 },
   desktopContainer: { maxWidth: 960, alignSelf: "center", width: "100%" },
   header: {

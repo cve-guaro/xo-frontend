@@ -482,8 +482,8 @@ function AdminLayoutInner() {
     return (
       <AdminThemeContext.Provider value={{ mode: themeMode, theme: currentTheme, isDark: themeMode === 'dark', toggleTheme }}>
         <View style={{ flex: 1, backgroundColor: currentTheme.background }}>
-          <SafeAreaView style={[s.mobileSafeArea, { backgroundColor: currentTheme.surfaceContainerLowest }]}>
-            <View style={[s.mobileTopbar, { backgroundColor: currentTheme.surfaceContainerLowest, borderBottomColor: currentTheme.border }]}>
+          <SafeAreaView style={[s.mobileSafeArea, { backgroundColor: currentTheme.background }]}>
+            <View style={[s.mobileTopbar, { backgroundColor: currentTheme.background, borderBottomColor: currentTheme.border }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <TouchableOpacity 
                   onPress={() => setMobileSidebarVisible(true)} 
@@ -733,7 +733,7 @@ function AdminLayoutInner() {
         </View>
 
         {/* Topbar matching Image 1 & 2 */}
-        <View style={[s.topbar, { left: sidebarW, backgroundColor: currentTheme.surfaceContainerLowest, borderBottomColor: currentTheme.border }]}>
+        <View style={[s.topbar, { left: sidebarW, backgroundColor: currentTheme.background, borderBottomColor: currentTheme.border }]}>
           <View style={s.topbarLeft}>
             <AdminGlobalSearch />
           </View>

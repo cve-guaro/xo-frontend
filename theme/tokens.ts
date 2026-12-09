@@ -114,6 +114,7 @@ export const colors = {
 // ── Typography ──────────────────────────────────────────────────────────────
 // Scale is deliberate: display → body → caption. No ad-hoc sizes.
 export const type = {
+  statusCode: { fontSize: 44, fontWeight: "700" as const, letterSpacing: -1 },
   display: { fontSize: 22, fontWeight: "800" as const, letterSpacing: -0.3 },
   title: { fontSize: 17, fontWeight: "800" as const, letterSpacing: 0 },
   titleSm: { fontSize: 15, fontWeight: "700" as const, letterSpacing: 0 },

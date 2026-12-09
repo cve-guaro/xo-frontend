@@ -25,6 +25,7 @@ import { playClickSound, playTickSound, playNotificationSound } from "../../lib/
 import { useAuth } from "../../context/authContext";
 import Avatar from "../ui/Avatar";
 import { API_URL } from "../../config";
+import { isAccountBanned } from "../BannedAccountBanner";
 
 export type RoomSheetMode = "STAKES" | "FRIENDS";
 
@@ -80,7 +81,7 @@ const RoomSheet = memo(function RoomSheet({
   inviteResult?: any;
 }) {
   const isEN = language === "en";
-  const { token } = useAuth();
+  const { user, token } = useAuth();
   const { height: screenHeight } = useWindowDimensions();
 
   // Modal screen flow: "STAKES" -> "FRIENDS"
@@ -314,6 +315,7 @@ const RoomSheet = memo(function RoomSheet({
 
   // Handle Play Now click
   const handlePlayNow = () => {
+    if (isAccountBanned(user)) return;
     if (!selectedStake) return;
     try { playClickSound(); } catch {}
     haptics.impact();
@@ -357,6 +359,7 @@ const RoomSheet = memo(function RoomSheet({
 
   // Send friend match invite
   const handleInviteUser = (username: string) => {
+    if (isAccountBanned(user)) return;
     if (!selectedStake || balance < selectedStake) return;
     try { playNotificationSound(); } catch {}
     haptics.impact();
@@ -509,13 +512,13 @@ const RoomSheet = memo(function RoomSheet({
                   <View style={styles.primaryPlay3DBase}>
                     <Animated.View style={{ transform: [{ translateY: playNowPressAnim }] }}>
                       <Pressable
-                        disabled={selectedStake === null}
+                        disabled={selectedStake === null || isAccountBanned(user)}
                         onPressIn={onPressInPlayNow}
                         onPressOut={onPressOutPlayNow}
                         onPress={handlePlayNow}
                         style={[
                           styles.primaryPlayBtn,
-                          selectedStake === null && styles.primaryPlayBtnDisabled,
+                          (selectedStake === null || isAccountBanned(user)) && styles.primaryPlayBtnDisabled,
                         ]}
                       >
                         <LinearGradient
@@ -711,7 +714,7 @@ const RoomSheet = memo(function RoomSheet({
                     friendsList.map((userItem) => {
                       const isOffline = !userItem.isOnline;
                       const isInsufficientBalance = selectedStake === null || balance < selectedStake;
-                      const canInvite = userItem.isOnline && !isInsufficientBalance;
+                      const canInvite = !isAccountBanned(user) && userItem.isOnline && !isInsufficientBalance;
                       const isAlreadyInvited = !!invitedUsers[userItem.username];
 
                       return (
@@ -779,7 +782,7 @@ const RoomSheet = memo(function RoomSheet({
                       const isOffline = !userItem.isOnline;
                       const isInsufficientBalance = selectedStake === null || balance < selectedStake;
                       const isAlreadyInvited = !!invitedUsers[userItem.username];
-                      const canInvite = userItem.isOnline && !isInsufficientBalance;
+                      const canInvite = !isAccountBanned(user) && userItem.isOnline && !isInsufficientBalance;
 
                       return (
                         <View key={userItem.id} style={styles.playerRow}>

@@ -26,6 +26,7 @@ type RpsBetSelectModalProps = {
   onClose: () => void;
   onConfirm: (amount: number) => void;
   onOpenFriendMatch?: (stake?: any) => void;
+  disabled?: boolean;
   userBalance?: number;
   language?: string;
   defaultAmount?: number;
@@ -35,6 +36,7 @@ export default function RpsBetSelectModal({
   visible,
   onClose,
   onConfirm,
+  disabled = false,
   userBalance = 0,
   language = "en",
   defaultAmount = 10,
@@ -43,18 +45,19 @@ export default function RpsBetSelectModal({
   const isAmharic = language === "am";
 
   const handleSelectPreset = (amount: number) => {
+    if (disabled) return;
     try { playTickSound(); } catch {}
     haptics.tap();
     setSelectedAmount(amount);
   };
 
   const isAffordable = userBalance >= selectedAmount && selectedAmount >= 10;
+  const canStart = isAffordable && !disabled;
 
   const handleConfirm = () => {
-    if (!isAffordable) return;
+    if (!canStart) return;
     haptics.impact();
     onConfirm(selectedAmount);
-    onClose();
   };
 
   return (
@@ -140,15 +143,24 @@ export default function RpsBetSelectModal({
             onPress={handleConfirm}
             style={[
               s.confirmBtn,
-              !isAffordable ? s.confirmBtnDisabled : s.confirmBtnActive,
+              !canStart ? s.confirmBtnDisabled : s.confirmBtnActive,
             ]}
             activeOpacity={0.88}
-            disabled={!isAffordable}
+            disabled={!canStart}
             accessibilityRole="button"
-            accessibilityLabel={isAffordable ? `Find opponent for ${selectedAmount} ETB` : "Insufficient balance"}
+            accessibilityState={{ disabled: !canStart }}
+            accessibilityLabel={
+              disabled
+                ? "Account restricted"
+                : isAffordable
+                ? `Find opponent for ${selectedAmount} ETB`
+                : "Insufficient balance"
+            }
           >
-            <Text style={[s.confirmText, !isAffordable && { color: "#64748b" }]}>
-              {!isAffordable
+            <Text style={[s.confirmText, !canStart && { color: "#64748b" }]}>
+              {disabled
+                ? (isAmharic ? "መለያው ታግዷል" : "Account restricted")
+                : !isAffordable
                 ? (isAmharic ? "ቀሪ ሂሳብ አነስተኛ ነው" : "Insufficient balance")
                 : (isAmharic ? `ተጋጣሚ ፈልግ (${selectedAmount} ETB)` : `Find opponent (${selectedAmount} ETB)`)}
             </Text>

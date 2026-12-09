@@ -19,6 +19,7 @@ import { haptics } from "../../lib/haptcs";
 import { playTickSound } from "../../lib/pinTickAudio";
 import { colors, radius, space } from "../../theme/tokens";
 import Avatar from "../ui/Avatar";
+import { isAccountBanned } from "../BannedAccountBanner";
 
 export type DesktopTabType = "SPIN" | "XO_GAME" | "RPS" | "COMING_SOON";
 
@@ -58,6 +59,7 @@ export default function DesktopHeader({
 
   // Wallet action modal state
   const [walletMenuVisible, setWalletMenuVisible] = useState(false);
+  const accountBanned = isAccountBanned(user);
 
   const displayBalance =
     balance !== undefined
@@ -65,6 +67,7 @@ export default function DesktopHeader({
       : Number(user?.available_balance || 0);
 
   const handleWalletAction = (action: "deposit" | "withdraw") => {
+    if (accountBanned) return;
     setWalletMenuVisible(false);
     try {
       playTickSound();
@@ -246,17 +249,21 @@ export default function DesktopHeader({
               {/* Option 1: DEPOSIT */}
               <TouchableOpacity
                 onPress={() => handleWalletAction("deposit")}
-                style={s.walletActionRow}
+                disabled={accountBanned}
+                style={[s.walletActionRow, accountBanned && { opacity: 0.45 }]}
                 activeOpacity={0.85}
                 accessibilityRole="button"
                 accessibilityLabel="Deposit funds"
+                accessibilityState={{ disabled: accountBanned }}
               >
                 <View style={[s.walletActionIconBox, { backgroundColor: colors.tintPrimary, borderColor: colors.primary }]}>
                   <Ionicons name="arrow-down-circle" size={24} color={colors.primary} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={s.walletActionTitle}>Deposit funds</Text>
-                  <Text style={s.walletActionSubtitle}>Top up via Chapa or Telebirr</Text>
+                  <Text style={s.walletActionSubtitle}>
+                    {accountBanned ? "Unavailable while account is banned" : "Top up via Chapa or Telebirr"}
+                  </Text>
                 </View>
                 <Ionicons name="chevron-forward" size={18} color={colors.primary} />
               </TouchableOpacity>
@@ -264,17 +271,21 @@ export default function DesktopHeader({
               {/* Option 2: WITHDRAW */}
               <TouchableOpacity
                 onPress={() => handleWalletAction("withdraw")}
-                style={s.walletActionRow}
+                disabled={accountBanned}
+                style={[s.walletActionRow, accountBanned && { opacity: 0.45 }]}
                 activeOpacity={0.85}
                 accessibilityRole="button"
                 accessibilityLabel="Withdraw funds"
+                accessibilityState={{ disabled: accountBanned }}
               >
                 <View style={[s.walletActionIconBox, { backgroundColor: colors.tintSuccess, borderColor: colors.success }]}>
                   <Ionicons name="arrow-up-circle" size={24} color={colors.success} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={s.walletActionTitle}>Withdraw funds</Text>
-                  <Text style={s.walletActionSubtitle}>Payout to your bank or phone account</Text>
+                  <Text style={s.walletActionSubtitle}>
+                    {accountBanned ? "Unavailable while account is banned" : "Payout to your bank or phone account"}
+                  </Text>
                 </View>
                 <Ionicons name="chevron-forward" size={18} color={colors.success} />
               </TouchableOpacity>
@@ -289,9 +300,9 @@ export default function DesktopHeader({
 const s = StyleSheet.create({
   header: {
     height: 64,
-    backgroundColor: colors.bgDeep,
+    backgroundColor: "#060613",
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    borderBottomColor: "rgba(255,255,255,0.06)",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",

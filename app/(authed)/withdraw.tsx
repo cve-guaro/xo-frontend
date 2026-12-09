@@ -26,6 +26,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { WebView, WebViewNavigation } from "react-native-webview";
 import { useAuth } from "../../context/authContext";
+import { isAccountBanned } from "../../components/BannedAccountBanner";
 
 /**
  * Modern Withdraw:
@@ -400,10 +401,14 @@ export default function WithdrawScreen() {
 
             <View style={[styles.footer, isDesktop && styles.desktopFooter]}>
               <TouchableOpacity
-                onPress={startWithdraw}
-                disabled={busy || isInvalidAmount}
+                onPress={() => {
+                  if (isAccountBanned(user)) return;
+                  startWithdraw();
+                }}
+                disabled={busy || isInvalidAmount || isAccountBanned(user)}
                 activeOpacity={0.92}
-                style={[styles.ctaOuter, (busy || isInvalidAmount) && { opacity: 0.5 }]}
+                style={[styles.ctaOuter, (busy || isInvalidAmount || isAccountBanned(user)) && { opacity: 0.45 }]}
+                accessibilityState={{ disabled: busy || isInvalidAmount || isAccountBanned(user) }}
               >
                 <LinearGradient colors={methodMeta.colors as any} style={styles.cta}>
                   {busy ? <ActivityIndicator color="#0B0B0F" /> : (

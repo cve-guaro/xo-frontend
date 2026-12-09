@@ -24,6 +24,9 @@ interface User {
   bonus_balance: number;
   withdrawable_balance?: number;
   banned: boolean;
+  ban_type?: 'temporary' | 'permanent' | null;
+  banned_until?: string | null;
+  ban_reason?: string | null;
   created_at: string;
   last_seen?: string;
   role?: string;
@@ -198,7 +201,7 @@ export default function AdminUsers() {
         kicker={`${fmt(total)} registered accounts · Click any row for 360° analytics`}
         noPadBody
         right={
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, width: isMobile ? '100%' : undefined }}>
             {/* Status Tabs */}
             <View style={[st.tabGroup, { backgroundColor: C.surfaceContainerHighest }]}>
               {([
@@ -218,36 +221,38 @@ export default function AdminUsers() {
               ))}
             </View>
 
-            {/* Sort Select */}
-            {Platform.OS === 'web' ? (
-              <select
-                value={sort}
-                onChange={(e: any) => setSort(e.target.value)}
-                style={{
-                  height: 32, borderRadius: 8, border: `1px solid ${C.border}`,
-                  backgroundColor: C.surface, paddingLeft: 8, paddingRight: 8,
-                  fontSize: 11, fontWeight: 600, color: C.onSurface, outline: 'none',
-                  cursor: 'pointer',
-                } as any}
-              >
-                <option value="wagered">Sort: Total Wagered</option>
-                <option value="balance">Sort: Wallet Balance</option>
-                <option value="winrate">Sort: Win Rate</option>
-                <option value="recent">Sort: Recently Joined</option>
-              </select>
-            ) : null}
+            {/* Sort Select + Refresh wrap cleanly on 375px */}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+              {Platform.OS === 'web' ? (
+                <select
+                  value={sort}
+                  onChange={(e: any) => setSort(e.target.value)}
+                  style={{
+                    height: 32, maxWidth: isMobile ? 165 : undefined, borderRadius: 8, border: `1px solid ${C.border}`,
+                    backgroundColor: C.surface, paddingLeft: 8, paddingRight: 8,
+                    fontSize: 11, fontWeight: 600, color: C.onSurface, outline: 'none',
+                    cursor: 'pointer',
+                  } as any}
+                >
+                  <option value="wagered">Sort: Total Wagered</option>
+                  <option value="balance">Sort: Wallet Balance</option>
+                  <option value="winrate">Sort: Win Rate</option>
+                  <option value="recent">Sort: Recently Joined</option>
+                </select>
+              ) : null}
 
-            <AdminButton
-              tone="ghost"
-              icon="refresh"
-              size="sm"
-              loading={loading}
-              onPress={() => {
-                fetchUsers();
-              }}
-            >
-              Refresh
-            </AdminButton>
+              <AdminButton
+                tone="ghost"
+                icon="refresh"
+                size="sm"
+                loading={loading}
+                onPress={() => {
+                  fetchUsers();
+                }}
+              >
+                Refresh
+              </AdminButton>
+            </View>
           </View>
         }
       >
@@ -276,6 +281,86 @@ export default function AdminUsers() {
           <View style={{ paddingVertical: 60, alignItems: 'center' }}>
             <ActivityIndicator size="large" color={C.primary} />
             <Text style={{ color: C.onSurfaceVariant, fontSize: 12, marginTop: 12 }}>Loading player roster...</Text>
+          </View>
+        ) : isMobile ? (
+          <View style={{ padding: 12, gap: 10 }}>
+            {sorted.map(u => {
+              const wr = winRate(u);
+              const totalBalance = (u.available_balance || 0) + (u.withdrawable_balance || 0) + (u.bonus_balance || 0);
+              const isOnline = !u.banned;
+              return (
+                <TouchableOpacity
+                  key={u.id}
+                  onPress={() => router.push(`/admin/user-detail?id=${u.id}` as any)}
+                  activeOpacity={0.75}
+                  style={{
+                    borderRadius: 14,
+                    borderWidth: 1,
+                    borderColor: C.border,
+                    backgroundColor: C.surfaceContainerLow,
+                    padding: 14,
+                    gap: 10,
+                  }}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
+                      <View style={{ position: 'relative', flexShrink: 0 }}>
+                        <Avatar uri={u.avatar} name={u.display_name || u.username} size="sm" />
+                        <View style={[st.onlineDot, { backgroundColor: isOnline ? C.success : 'rgba(255,255,255,0.2)' }]} />
+                      </View>
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                          <Text style={{ fontWeight: '800', color: C.onSurface, fontSize: 13.5 }} numberOfLines={1}>
+                            {u.display_name || u.username || 'Anonymous'}
+                          </Text>
+                          {u.role && u.role !== 'user' && (
+                            <View style={[st.roleBadge, { backgroundColor: 'rgba(0, 218, 243, 0.15)', borderColor: 'rgba(0, 218, 243, 0.4)' }]}>
+                              <Text style={{ color: C.primary, fontSize: 8, fontWeight: '800' }}>{u.role.toUpperCase()}</Text>
+                            </View>
+                          )}
+                        </View>
+                        <Text style={{ fontSize: 11, color: C.onSurfaceVariant, marginTop: 2 }} numberOfLines={1}>
+                          @{u.username || 'unknown'} · {u.number || 'No phone'}
+                        </Text>
+                      </View>
+                    </View>
+                    <AdminPill tone={u.banned ? (u.ban_type === 'temporary' ? 'gold' : 'coral') : 'positive'} dot>
+                      {u.banned ? (u.ban_type === 'temporary' ? 'Temp Ban' : 'Perm Ban') : 'Active'}
+                    </AdminPill>
+                  </View>
+
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <View style={{ flex: 1, backgroundColor: C.surface, borderRadius: 10, padding: 9, borderWidth: 1, borderColor: C.border }}>
+                      <Text style={{ fontSize: 9.5, color: C.onSurfaceVariant, fontWeight: '700' }}>WALLET</Text>
+                      <Text style={{ fontSize: 12.5, fontWeight: '800', color: totalBalance > 0 ? C.success : C.onSurface, marginTop: 2 }}>
+                        {fmt(totalBalance)} ETB
+                      </Text>
+                    </View>
+                    <View style={{ flex: 1, backgroundColor: C.surface, borderRadius: 10, padding: 9, borderWidth: 1, borderColor: C.border }}>
+                      <Text style={{ fontSize: 9.5, color: C.onSurfaceVariant, fontWeight: '700' }}>WAGERED</Text>
+                      <Text style={{ fontSize: 12.5, fontWeight: '800', color: C.onSurface, marginTop: 2 }}>
+                        {fmtCompact(u.total_wagered || 0)} ETB
+                      </Text>
+                    </View>
+                    <View style={{ flex: 0.85, backgroundColor: C.surface, borderRadius: 10, padding: 9, borderWidth: 1, borderColor: C.border }}>
+                      <Text style={{ fontSize: 9.5, color: C.onSurfaceVariant, fontWeight: '700' }}>WIN RATE</Text>
+                      <Text style={{ fontSize: 12.5, fontWeight: '800', color: wr >= 50 ? C.accentGold : C.onSurface, marginTop: 2 }}>
+                        {wr}%
+                      </Text>
+                    </View>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+
+            {sorted.length === 0 && (
+              <View style={{ padding: 36, alignItems: 'center' }}>
+                <Ionicons name="people-outline" size={36} color={C.onSurfaceVariant} />
+                <Text style={{ fontSize: 13, color: C.onSurfaceVariant, marginTop: 10, fontWeight: '600', textAlign: 'center' }}>
+                  No players found matching your search.
+                </Text>
+              </View>
+            )}
           </View>
         ) : (
           <ScrollView horizontal showsHorizontalScrollIndicator={Platform.OS === 'web'} contentContainerStyle={{ minWidth: '100%' }}>
@@ -388,8 +473,8 @@ export default function AdminUsers() {
 
                     {/* Status */}
                     <View style={[st.tableCell, { flex: 0.95, minWidth: 92, paddingHorizontal: 12, paddingVertical: 12 }]}>
-                      <AdminPill tone={u.banned ? 'coral' : 'positive'} dot>
-                        {u.banned ? 'Banned' : 'Active'}
+                      <AdminPill tone={u.banned ? (u.ban_type === 'temporary' ? 'gold' : 'coral') : 'positive'} dot>
+                        {u.banned ? (u.ban_type === 'temporary' ? 'Temp Ban' : 'Perm Ban') : 'Active'}
                       </AdminPill>
                     </View>
 

@@ -34,6 +34,7 @@ import NotificationsPopover from "../../../components/NotificationsPopover";
 import { SkeletonBox, SkeletonRow } from "../../../components/SkeletonLoading";
 import { haptics } from "../../../lib/haptcs";
 import { playTickSound } from "../../../lib/pinTickAudio";
+import { isAccountBanned } from "../../../components/BannedAccountBanner";
 
 // Formats membership date (e.g. "July 2026")
 function formatMemberSince(iso: string) {
@@ -58,6 +59,7 @@ export default function ProfileScreen() {
   const isLargeScreen = isDesktop || isTablet;
 
   const { user, token, language, refreshProfile, logout, switchLanguage, isSuperAdmin, fixUrl } = useAuth();
+  const accountBanned = isAccountBanned(user);
   const { isPlaying, toggleMusic } = useBackgroundMusic();
   const [notificationsVisible, setNotificationsVisible] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -254,7 +256,7 @@ export default function ProfileScreen() {
     return (
       <View style={s.rootContainer}>
         {/* Dark background */}
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: "#0a0e1a" }]} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: "#060613" }]} />
 
         {/* Modals */}
         <WebDepositModal visible={depositVisible} onClose={() => setDepositVisible(false)} user={user} token={token || undefined} onSuccess={refreshProfile} />
@@ -305,12 +307,15 @@ export default function ProfileScreen() {
                     {/* Big Avatar with Photo Change Action */}
                     <TouchableOpacity
                       activeOpacity={0.85}
+                      disabled={accountBanned}
+                      accessibilityState={{ disabled: accountBanned }}
                       onPress={() => {
+                        if (accountBanned) return;
                         playTickSound();
                         haptics.tap();
                         setEditModalVisible(true);
                       }}
-                      style={[s.profileBigAvatarShell, { position: "relative" }]}
+                      style={[s.profileBigAvatarShell, { position: "relative" }, accountBanned && { opacity: 0.45 }]}
                       accessibilityRole="button"
                       accessibilityLabel="Edit profile photo"
                     >
@@ -332,14 +337,17 @@ export default function ProfileScreen() {
                           <Text style={s.profileUsernameText}>{user?.username || (user?.number ? `User ${user.number.slice(-4)}` : "Set Your Name")}</Text>
                           <TouchableOpacity
                             onPress={() => {
+                              if (accountBanned) return;
                               playTickSound();
                               haptics.tap();
                               setEditModalVisible(true);
                             }}
+                            disabled={accountBanned}
                             activeOpacity={0.8}
-                            style={s.editProfileChip}
+                            style={[s.editProfileChip, accountBanned && { opacity: 0.45 }]}
                             accessibilityRole="button"
                             accessibilityLabel="Change profile photo"
+                            accessibilityState={{ disabled: accountBanned }}
                           >
                             <Ionicons name="camera-outline" size={14} color="#00daf3" />
                             <Text style={s.editProfileChipText}>{isEN ? "Change photo" : "ፎቶ ቀይር"}</Text>
@@ -482,7 +490,16 @@ export default function ProfileScreen() {
                     </TouchableOpacity>
 
                     {/* Row 1: Edit Profile */}
-                    <TouchableOpacity onPress={() => setEditModalVisible(true)} style={s.settingsListRow} activeOpacity={0.8}>
+                    <TouchableOpacity
+                      onPress={() => {
+                        if (accountBanned) return;
+                        setEditModalVisible(true);
+                      }}
+                      disabled={accountBanned}
+                      style={[s.settingsListRow, accountBanned && { opacity: 0.45 }]}
+                      activeOpacity={0.8}
+                      accessibilityState={{ disabled: accountBanned }}
+                    >
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
                         <View style={s.settingsIconWrap}>
                           <Ionicons name="create-outline" size={17} color="#94A3B8" />
@@ -600,7 +617,7 @@ export default function ProfileScreen() {
 
   // ─── MOBILE VIEW LAYOUT (XOET Brand Theme & Real Gaming Features) ───
   return (
-    <View style={{ flex: 1, backgroundColor: "#07090e" }}>
+    <View style={{ flex: 1, backgroundColor: "#060613" }}>
       {/* Modals */}
       <WebDepositModal visible={depositVisible} onClose={() => setDepositVisible(false)} user={user} token={token || undefined} onSuccess={refreshProfile} />
       <WebWithdrawModal visible={withdrawVisible} onClose={() => setWithdrawVisible(false)} user={user} token={token || undefined} onSuccess={refreshProfile} />
@@ -699,7 +716,10 @@ export default function ProfileScreen() {
               {/* Circular Avatar with Camera overlay */}
               <TouchableOpacity
                 activeOpacity={0.85}
+                disabled={accountBanned}
+                accessibilityState={{ disabled: accountBanned }}
                 onPress={() => {
+                  if (accountBanned) return;
                   playTickSound();
                   haptics.tap();
                   setEditModalVisible(true);
@@ -713,6 +733,7 @@ export default function ProfileScreen() {
                   alignItems: "center",
                   justifyContent: "center",
                   position: "relative",
+                  opacity: accountBanned ? 0.45 : 1,
                 }}
                 accessibilityRole="button"
                 accessibilityLabel="Edit profile photo"
@@ -762,7 +783,10 @@ export default function ProfileScreen() {
 
             {/* Change Photo Button */}
             <TouchableOpacity
+              disabled={accountBanned}
+              accessibilityState={{ disabled: accountBanned }}
               onPress={() => {
+                if (accountBanned) return;
                 playTickSound();
                 haptics.tap();
                 setEditUsername(user?.username || "");
@@ -780,6 +804,7 @@ export default function ProfileScreen() {
                 backgroundColor: "rgba(0, 218, 243, 0.1)",
                 borderWidth: 1,
                 borderColor: "rgba(0, 218, 243, 0.3)",
+                opacity: accountBanned ? 0.45 : 1,
               }}
               accessibilityRole="button"
               accessibilityLabel="Change profile photo"
@@ -982,7 +1007,10 @@ export default function ProfileScreen() {
             {/* Deposit Funds */}
             <TouchableOpacity
               activeOpacity={0.7}
+              disabled={accountBanned}
+              accessibilityState={{ disabled: accountBanned }}
               onPress={() => {
+                if (accountBanned) return;
                 playTickSound();
                 haptics.tap();
                 setDepositVisible(true);
@@ -995,6 +1023,7 @@ export default function ProfileScreen() {
                 paddingHorizontal: 16,
                 borderBottomWidth: 1,
                 borderBottomColor: "rgba(255, 255, 255, 0.05)",
+                opacity: accountBanned ? 0.45 : 1,
               }}
             >
               <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
@@ -1018,7 +1047,10 @@ export default function ProfileScreen() {
             {/* Withdraw Earnings */}
             <TouchableOpacity
               activeOpacity={0.7}
+              disabled={accountBanned}
+              accessibilityState={{ disabled: accountBanned }}
               onPress={() => {
+                if (accountBanned) return;
                 playTickSound();
                 haptics.tap();
                 setWithdrawVisible(true);
@@ -1031,6 +1063,7 @@ export default function ProfileScreen() {
                 paddingHorizontal: 16,
                 borderBottomWidth: 1,
                 borderBottomColor: "rgba(255, 255, 255, 0.05)",
+                opacity: accountBanned ? 0.45 : 1,
               }}
             >
               <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
@@ -1401,7 +1434,7 @@ export default function ProfileScreen() {
 }
 
 const s = StyleSheet.create({
-  rootContainer: { flex: 1, backgroundColor: "#0a0e1a" },
+  rootContainer: { flex: 1, backgroundColor: "#060613" },
 
   // Header Style (Same as gameplay & history headers)
   header: {

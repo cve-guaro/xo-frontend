@@ -27,6 +27,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { WebView, WebViewNavigation } from "react-native-webview";
 import { useAuth } from "../../context/authContext";
 import { haptics } from "../../lib/haptcs";
+import { isAccountBanned } from "../../components/BannedAccountBanner";
 
 /**
  * Modern Deposit:
@@ -155,7 +156,7 @@ const MethodCard = memo(function MethodCard({ item, selected, onPress }: { item:
 // ---------------- Screen ----------------
 export default function DepositScreen() {
   const router = useRouter();
-  const { token, refreshProfile, paymentMethod, language } = useAuth();
+  const { user, token, refreshProfile, paymentMethod, language } = useAuth();
   const isEN = language === "en";
   const { width } = useWindowDimensions();
   const isWeb = Platform.OS === "web";
@@ -398,10 +399,14 @@ export default function DepositScreen() {
             {/* Sticky Actions */}
             <View style={[styles.footer, isDesktop && styles.desktopFooter]}>
               <TouchableOpacity
-                onPress={startDeposit}
-                disabled={busy || isInvalidAmount}
+                onPress={() => {
+                  if (isAccountBanned(user)) return;
+                  startDeposit();
+                }}
+                disabled={busy || isInvalidAmount || isAccountBanned(user)}
                 activeOpacity={0.92}
-                style={[styles.ctaOuter, (busy || isInvalidAmount) && { opacity: 0.5 }]}
+                style={[styles.ctaOuter, (busy || isInvalidAmount || isAccountBanned(user)) && { opacity: 0.45 }]}
+                accessibilityState={{ disabled: busy || isInvalidAmount || isAccountBanned(user) }}
               >
                 <LinearGradient colors={(methodMeta?.colors as any) || ["#00daf3", "#00a3ff"]} style={styles.cta}>
                   {busy ? <ActivityIndicator color="#0B0B0F" /> : (

@@ -19,6 +19,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { haptics } from "../../lib/haptics";
 import { playTickSound } from "../../lib/pinTickAudio";
+import { useAuth } from "../../context/authContext";
+import { isAccountBanned } from "../BannedAccountBanner";
 
 const STAKE_PRESETS = [10, 25, 50, 100, 200, 500];
 
@@ -54,12 +56,15 @@ export default function SpinBetSelectModal({
     setSelectedAmount(prev => Math.max(10, Math.min(10000, prev + delta)));
   };
 
+  const { user } = useAuth();
+  const accountBanned = isAccountBanned(user);
   // Validation and balance calculations
   const remainingBalance = userBalance - selectedAmount;
   const isAffordable = userBalance >= selectedAmount && selectedAmount >= 10;
+  const canJoin = isAffordable && !accountBanned;
 
   const handleConfirm = () => {
-    if (!isAffordable) return;
+    if (!canJoin) return;
     haptics.impact();
     onConfirm(selectedAmount);
     onClose();
@@ -190,19 +195,22 @@ export default function SpinBetSelectModal({
           {/* Action Button: [ JOIN ROOM · 100 ETB ] */}
           <TouchableOpacity
             onPress={handleConfirm}
-            style={[s.confirmBtn, !isAffordable && { opacity: 0.55 }]}
+            style={[s.confirmBtn, !canJoin && { opacity: 0.55 }]}
             activeOpacity={0.88}
-            disabled={!isAffordable}
+            disabled={!canJoin}
+            accessibilityState={{ disabled: !canJoin }}
           >
             <LinearGradient
-              colors={isAffordable ? ["#DC2626", "#991B1B"] : ["#475569", "#334155"]}
+              colors={canJoin ? ["#DC2626", "#991B1B"] : ["#475569", "#334155"]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={s.confirmGrad}
             >
-              <Ionicons name={isAffordable ? "play" : "alert-circle"} size={16} color="#FFFFFF" />
+              <Ionicons name={canJoin ? "play" : "alert-circle"} size={16} color="#FFFFFF" />
               <Text style={s.confirmText}>
-                {!isAffordable
+                {accountBanned
+                  ? (isAmharic ? "መለያው ታግዷል" : "ACCOUNT RESTRICTED")
+                  : !isAffordable
                   ? (isAmharic ? "ቀሪ ሂሳብ አነስተኛ ነው" : "INSUFFICIENT BALANCE")
                   : (isAmharic ? `ተቀላቀል · ${selectedAmount} ETB` : `JOIN ROOM · ${selectedAmount} ETB`)}
               </Text>

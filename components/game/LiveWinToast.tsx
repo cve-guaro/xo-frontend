@@ -1,7 +1,7 @@
 // components/game/LiveWinToast.tsx
 // Animated live activity notification banner ("🔥 LIVE Abel won ETB 2,500")
 import React, { useEffect, useRef } from "react";
-import { View, Text, Animated, StyleSheet, Easing } from "react-native";
+import { View, Text, Animated, StyleSheet, Easing, Platform } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 
@@ -22,13 +22,13 @@ export const LiveWinToast: React.FC<LiveWinToastProps> = ({ message }) => {
         Animated.timing(opacityAnim, {
           toValue: 1,
           duration: 300,
-          useNativeDriver: true,
+          useNativeDriver: Platform.OS !== "web",
         }),
         Animated.spring(slideAnim, {
           toValue: 0,
           speed: 16,
           bounciness: 6,
-          useNativeDriver: true,
+          useNativeDriver: Platform.OS !== "web",
         }),
       ]).start();
     }

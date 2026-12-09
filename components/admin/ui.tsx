@@ -28,9 +28,11 @@ export function alpha(hex: string, a: number): string {
 function useAdminMetrics() {
   const { width } = useWindowDimensions();
   const wide = width >= 1024;
+  const narrow = width < 768;
   return {
     wide,
-    panelPad: wide ? 24 : 20,
+    narrow,
+    panelPad: wide ? 24 : narrow ? 16 : 20,
     panelTitleFs: wide ? 17 : 16,
     panelKickerFs: wide ? 12 : 11,
     kpiValueFs: wide ? 28 : 25,
@@ -58,8 +60,12 @@ export function AdminPanel({
       style,
     ]}>
       {(title || right) && (
-        <View style={[s.panelHeader, { paddingHorizontal: m.panelPad, paddingTop: m.panelPad }]}>
-          <View style={{ flex: 1, minWidth: 0 }}>
+        <View style={[
+          s.panelHeader,
+          m.narrow && { flexDirection: "column", alignItems: "stretch", gap: 10 },
+          { paddingHorizontal: m.panelPad, paddingTop: m.panelPad },
+        ]}>
+          <View style={m.narrow ? { width: "100%" } : { flex: 1, minWidth: 160 }}>
             {title ? (
               <Text style={[s.panelTitle, { color: theme.onSurface, fontSize: m.panelTitleFs }]}>
                 {title}
@@ -71,7 +77,11 @@ export function AdminPanel({
               </Text>
             ) : null}
           </View>
-          {right && <View style={s.panelHeaderRight}>{right}</View>}
+          {right && (
+            <View style={[s.panelHeaderRight, m.narrow && { width: "100%" }]}>
+              {right}
+            </View>
+          )}
         </View>
       )}
       <View style={[

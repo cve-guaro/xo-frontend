@@ -84,11 +84,13 @@ export default function AdminLedger() {
     try {
       let url = '';
       let method = 'PATCH';
+      let reqBody: string | undefined;
       if (action === 'approve') url = `${API_URL}/admin/transactions/${txId}/approve`;
       if (action === 'reject') url = `${API_URL}/admin/transactions/${txId}/reject`;
       if (action === 'ban') {
         url = `${API_URL}/admin/users/${userId}/ban`;
-        method = 'POST';
+        method = 'PATCH';
+        reqBody = JSON.stringify({ banned: true, banType: 'permanent', reason: 'Flagged on financial ledger review' });
       }
       if (action === 'delete') {
         url = `${API_URL}/admin/users/${userId}`;
@@ -97,7 +99,12 @@ export default function AdminLedger() {
 
       const res = await fetch(url, {
         method,
-        headers: { Authorization: `Bearer ${token}`, 'x-platform': 'web' },
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'x-platform': 'web',
+          ...(reqBody ? { 'Content-Type': 'application/json' } : {}),
+        },
+        ...(reqBody ? { body: reqBody } : {}),
       });
       if (res.ok) {
         showAlert('Success', `Action ${action} completed successfully.`);

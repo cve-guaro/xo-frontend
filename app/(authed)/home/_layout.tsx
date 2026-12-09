@@ -9,6 +9,7 @@ import { playTickSound } from "../../../lib/pinTickAudio";
 import { WebPressable } from "../../../components/WebPressable";
 import { BlurView } from "expo-blur";
 import { BREAKPOINTS } from "../../../constants/breakpoints";
+import { RouteLoadingSkeleton } from "../../../components/SkeletonLoading";
 
 const TAB_H = Platform.OS === "ios" ? 90 : 82;
 
@@ -80,11 +81,26 @@ export default function AuthedLayout() {
   const { user, language, logout, activeGameMode } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
+  const hasPrefetchedScreens = useRef(false);
   const isSpinMode = activeGameMode === 'spin';
   const isInGameRoom = pathname.includes('/spin') || pathname.includes('/room') || pathname.includes('/waiting');
   const { width } = useWindowDimensions();
   const isDesktop = Platform.OS === "web" && width >= BREAKPOINTS.TABLET;
   const insets = useSafeAreaInsets();
+
+  useEffect(() => {
+    if (!user || pathname !== '/home/gameplay' || hasPrefetchedScreens.current) return;
+
+    const timeout = setTimeout(() => {
+      hasPrefetchedScreens.current = true;
+      router.prefetch('/(authed)/home/history');
+      router.prefetch('/(authed)/home/leaderboard');
+      router.prefetch('/(authed)/home/transactions');
+      router.prefetch('/(authed)/home/account');
+    }, 1200);
+
+    return () => clearTimeout(timeout);
+  }, [pathname, router, user]);
 
   const getTabTitle = useCallback(
     (routeName: string) => {
@@ -111,6 +127,7 @@ export default function AuthedLayout() {
         tabBarInactiveTintColor: colors.inactive,
 
         tabBarShowLabel: false,
+        sceneStyle: { backgroundColor: "#07070E" },
 
         tabBarLabelStyle: {
           display: "none",
@@ -160,19 +177,21 @@ export default function AuthedLayout() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <Tabs
-        initialRouteName="gameplay"
-        screenOptions={({ route }) => ({
-          ...baseScreenOptions,
-          tabBarStyle: { display: "none" }, // completely hide default bar
-        })}
-      >
-        <Tabs.Screen name="gameplay" options={{ title: getTabTitle("gameplay") }} />
-        <Tabs.Screen name="history" options={{ title: language === 'am' ? 'ታሪክ' : 'History' }} />
-        <Tabs.Screen name="leaderboard" options={{ title: language === 'am' ? 'ሊደርቦርድ' : 'Leaderboard' }} />
-        <Tabs.Screen name="transactions" options={{ title: getTabTitle("transactions") }} />
-        <Tabs.Screen name="account" options={{ title: getTabTitle("account") }} />
-      </Tabs>
+      <React.Suspense fallback={<RouteLoadingSkeleton />}>
+        <Tabs
+          initialRouteName="gameplay"
+          screenOptions={({ route }) => ({
+            ...baseScreenOptions,
+            tabBarStyle: { display: "none" }, // completely hide default bar
+          })}
+        >
+          <Tabs.Screen name="gameplay" options={{ title: getTabTitle("gameplay") }} />
+          <Tabs.Screen name="history" options={{ title: language === 'am' ? 'ታሪክ' : 'History' }} />
+          <Tabs.Screen name="leaderboard" options={{ title: language === 'am' ? 'ሊደርቦርድ' : 'Leaderboard' }} />
+          <Tabs.Screen name="transactions" options={{ title: getTabTitle("transactions") }} />
+          <Tabs.Screen name="account" options={{ title: getTabTitle("account") }} />
+        </Tabs>
+      </React.Suspense>
 
       {/* Global Custom Floating Bottom Nav — Hidden in Game Rooms & on Desktop */}
       {!isDesktop && !isInGameRoom && (() => {

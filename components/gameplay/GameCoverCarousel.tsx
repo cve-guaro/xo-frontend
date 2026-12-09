@@ -23,6 +23,8 @@ import Animated, {
   interpolate,
   useSharedValue,
 } from "react-native-reanimated";
+import { useAuth } from "../../context/authContext";
+import { isAccountBanned } from "../BannedAccountBanner";
 
 const spinCardBordImg = require("../../assets/images/spin-card bord.webp");
 const spinBgRedImg = require("../../assets/images/spin-background-red.webp");
@@ -65,6 +67,8 @@ export const GameCoverCarousel: React.FC<GameCoverCarouselProps> = ({
   onOpenRpsFriendMatch,
 }) => {
   const { height: winH } = useWindowDimensions();
+  const { user } = useAuth();
+  const accountBanned = isAccountBanned(user);
   const isCompactHeight = winH < 780;
   const carouselHeight = isCompactHeight ? 485 : 575;
   const artHeight = isCompactHeight ? 200 : 265;
@@ -225,17 +229,20 @@ export const GameCoverCarousel: React.FC<GameCoverCarouselProps> = ({
         {/* Inner Card Button: [ ▶ REAL SPIN ] */}
         <TouchableOpacity
           activeOpacity={0.88}
+          disabled={accountBanned}
+          accessibilityState={{ disabled: accountBanned }}
           onPress={() => {
+            if (accountBanned) return;
             haptics.impact();
             setSpinBetModalVisible(true);
           }}
-          style={{
+          style={[{
             width: "100%",
             height: 50,
             borderRadius: 16,
             overflow: "hidden",
             boxShadow: "0 4px 20px rgba(255, 42, 95, 0.45)",
-          } as any}
+          } as any, accountBanned && { opacity: 0.45 }]}
         >
           <LinearGradient
             colors={["#ff2a5f", "#c01048"]}
@@ -284,14 +291,17 @@ export const GameCoverCarousel: React.FC<GameCoverCarouselProps> = ({
       {/* Outer Button: [ 5 Players Room > ] */}
       <TouchableOpacity
         activeOpacity={0.8}
+        disabled={accountBanned}
+        accessibilityState={{ disabled: accountBanned }}
         onPress={() => {
+          if (accountBanned) return;
           haptics.impact();
           router.push({
             pathname: "/(authed)/home/spin",
             params: { mode: "5_PLAYER" },
           } as any);
         }}
-        style={{
+        style={[{
           width: "100%",
           flexDirection: "row",
           alignItems: "center",
@@ -302,7 +312,7 @@ export const GameCoverCarousel: React.FC<GameCoverCarouselProps> = ({
           borderColor: "rgba(255, 42, 95, 0.35)",
           paddingVertical: 10,
           paddingHorizontal: 14,
-        }}
+        }, accountBanned && { opacity: 0.45 }]}
       >
         <View style={{ flexDirection: "row", alignItems: "center", gap: -6 }}>
           {["#FF1744", "#00DAF3", "#7C3AED", "#10B981"].map((c, i) => (
@@ -404,17 +414,20 @@ export const GameCoverCarousel: React.FC<GameCoverCarouselProps> = ({
         {/* Inner Card Button: [ ▶ PLAY NOW ] */}
         <TouchableOpacity
           activeOpacity={0.88}
+          disabled={accountBanned}
+          accessibilityState={{ disabled: accountBanned }}
           onPress={() => {
+            if (accountBanned) return;
             haptics.impact();
             openRoomSheet();
           }}
-          style={{
+          style={[{
             width: "100%",
             height: 50,
             borderRadius: 16,
             overflow: "hidden",
             boxShadow: "0 4px 20px rgba(0, 218, 243, 0.45)",
-          } as any}
+          } as any, accountBanned && { opacity: 0.45 }]}
         >
           <LinearGradient
             colors={["#00daf3", "#0284c7"]}
@@ -463,11 +476,14 @@ export const GameCoverCarousel: React.FC<GameCoverCarouselProps> = ({
       {/* Outer Button: [ Play with Friends > ] */}
       <TouchableOpacity
         activeOpacity={0.8}
+        disabled={accountBanned}
+        accessibilityState={{ disabled: accountBanned }}
         onPress={() => {
+          if (accountBanned) return;
           haptics.impact();
           openRoomSheet("FRIENDS");
         }}
-        style={{
+        style={[{
           width: "100%",
           flexDirection: "row",
           alignItems: "center",
@@ -478,7 +494,7 @@ export const GameCoverCarousel: React.FC<GameCoverCarouselProps> = ({
           borderColor: "rgba(0, 218, 243, 0.35)",
           paddingVertical: 12,
           paddingHorizontal: 16,
-        }}
+        }, accountBanned && { opacity: 0.45 }]}
       >
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <Ionicons name="people" size={18} color="#00daf3" />
@@ -631,7 +647,10 @@ export const GameCoverCarousel: React.FC<GameCoverCarouselProps> = ({
         {/* Inner Card Button: [ ▶ PLAY NOW ] */}
         <TouchableOpacity
           activeOpacity={0.88}
+          disabled={accountBanned}
+          accessibilityState={{ disabled: accountBanned }}
           onPress={() => {
+            if (accountBanned) return;
             haptics.impact();
             if (setRpsBetModalVisible) {
               setRpsBetModalVisible(true);
@@ -639,13 +658,13 @@ export const GameCoverCarousel: React.FC<GameCoverCarouselProps> = ({
               router.push("/(authed)/games/rps");
             }
           }}
-          style={{
+          style={[{
             width: "100%",
             height: 50,
             borderRadius: 16,
             overflow: "hidden",
             boxShadow: "0 4px 20px rgba(245, 158, 11, 0.45)",
-          } as any}
+          } as any, accountBanned && { opacity: 0.45 }]}
         >
           <LinearGradient
             colors={["#f59e0b", "#d97706"]}
@@ -694,7 +713,10 @@ export const GameCoverCarousel: React.FC<GameCoverCarouselProps> = ({
       {/* Outer Button: [ Play with Friends > ] */}
       <TouchableOpacity
         activeOpacity={0.8}
+        disabled={accountBanned}
+        accessibilityState={{ disabled: accountBanned }}
         onPress={() => {
+          if (accountBanned) return;
           haptics.impact();
           if (onOpenRpsFriendMatch) {
             onOpenRpsFriendMatch();
@@ -702,7 +724,7 @@ export const GameCoverCarousel: React.FC<GameCoverCarouselProps> = ({
             openRoomSheet("FRIENDS");
           }
         }}
-        style={{
+        style={[{
           width: "100%",
           flexDirection: "row",
           alignItems: "center",
@@ -713,7 +735,7 @@ export const GameCoverCarousel: React.FC<GameCoverCarouselProps> = ({
           borderColor: "rgba(245, 158, 11, 0.35)",
           paddingVertical: 12,
           paddingHorizontal: 16,
-        }}
+        }, accountBanned && { opacity: 0.45 }]}
       >
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <Ionicons name="people" size={18} color="#f59e0b" />

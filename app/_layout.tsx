@@ -25,10 +25,10 @@ if (Platform.OS === "web") {
 }
 
 import { Redirect, Slot, useRootNavigationState, useSegments } from "expo-router";
+import { DarkTheme, ThemeProvider } from "@react-navigation/native";
 import { StatusBar } from "expo-status-bar";
-import React, { PropsWithChildren, memo, useEffect, useMemo, useRef } from "react";
+import React, { PropsWithChildren, Suspense, memo, useEffect, useMemo, useRef } from "react";
 import {
-  ActivityIndicator,
   Animated,
   Dimensions,
   Image,
@@ -47,6 +47,7 @@ import { ToastProvider } from "../context/ToastContext";
 import GlobalToastContainer from "../components/GlobalToast";
 import { PwaInstallBanner } from "../components/PwaInstallBanner";
 import { AnimatedXoetLogo } from "../components/ui/AnimatedXoetLogo";
+import { RouteLoadingSkeleton } from "../components/SkeletonLoading";
 import { FeatureProvider } from "../context/FeatureContext";
 import { FeatureGate } from "../components/FeatureGate";
 import { SmoothScroll } from "../components/SmoothScroll";
@@ -77,9 +78,9 @@ if (Platform.OS === 'web' && typeof console !== 'undefined') {
     'WebSocket',
     'AgoraRTC',
   ];
-  const isSuppressed = (msg: string) => SUPPRESSED.some(s => String(msg).includes(s));
-  console.warn = (...args: any[]) => { if (!isSuppressed(args[0])) _warn(...args); };
-  console.error = (...args: any[]) => { if (!isSuppressed(args[0])) _error(...args); };
+  const isSuppressed = (...args: any[]) => { const joined = args.map((a) => String(a?.message ?? a ?? '')).join(' '); return SUPPRESSED.some((s) => joined.includes(s)); };
+  console.warn = (...args: any[]) => { if (!isSuppressed(...args)) _warn(...args); };
+  console.error = (...args: any[]) => { if (!isSuppressed(...args)) _error(...args); }; LogBox?.ignoreLogs?.(['timeout exceeded', 'fontfaceobserver', 'Blocked aria-hidden', 'AgoraRTC']);
 }
 
 // ✅ Handle chunk loading / dynamic import errors gracefully (e.g. after new deployments)
@@ -196,10 +197,23 @@ if (Platform.OS === 'web' && typeof window !== 'undefined') {
   });
 }
 
+const XoetDarkTheme = {
+  ...DarkTheme,
+  colors: {
+    ...DarkTheme.colors,
+    background: "#07070E",
+    card: "#0B0B16",
+    text: "#EDEEF4",
+    border: "rgba(255, 255, 255, 0.08)",
+    primary: "#00DAF3",
+  },
+};
+
 function RootLayout() {
   useEffect(() => {
     if (Platform.OS === 'web') {
       document.title = "XO Ethiopia - Play Tic-Tac-Toe for Real Money";
+      document.getElementById("xoet-static-loader")?.remove();
 
       // Ensure standard 100% natural browser zoom
       if (typeof document !== 'undefined') {
@@ -242,16 +256,18 @@ function RootLayout() {
         <BackgroundMusicProvider>
           <ToastProvider>
             <SmoothScroll>
-              <SafeAreaProvider style={{ flex: 1, ...(Platform.OS === 'web' ? { height: '100vh', width: '100vw' } : {}) } as any}>
+              <SafeAreaProvider style={{ flex: 1, backgroundColor: '#07070E', ...(Platform.OS === 'web' ? { height: '100vh', width: '100vw' } : {}) } as any}>
                 <StatusBar style="light" />
-                <AuthGate>
+                <ThemeProvider value={XoetDarkTheme}><AuthGate>
                   <FeatureGate>
-                    <Slot />
+                    <Suspense fallback={<RouteLoadingSkeleton />}>
+                      <Slot />
+                    </Suspense>
                     <GlobalUIComponents />
                     <GlobalToastContainer />
                     {Platform.OS === 'web' && <PwaInstallBanner />}
                   </FeatureGate>
-                </AuthGate>
+                </AuthGate></ThemeProvider>
               </SafeAreaProvider>
             </SmoothScroll>
           </ToastProvider>
@@ -280,10 +296,11 @@ const BootSplash = memo(function BootSplash({ status }: { status: string }) {
   }, [fade]);
 
   return (
-    <View style={styles.bootRoot}>
+    <View style={styles.bootRoot} accessibilityRole="progressbar" accessibilityLabel={status}>
       <Animated.View style={{ opacity: fade, alignItems: "center", justifyContent: "center" }}>
         <AnimatedXoetLogo maxWidth={240} />
       </Animated.View>
+      <Text style={styles.bootStatus} accessibilityLiveRegion="polite">{status}</Text>
     </View>
   );
 });
@@ -294,6 +311,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "#04040a",
+    gap: 16,
+  },
+  bootStatus: {
+    color: "#94a3b8",
+    fontSize: 14,
+    fontWeight: "500",
   },
   logoFrame: {
     width: 92,
