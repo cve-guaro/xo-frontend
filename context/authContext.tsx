@@ -1434,6 +1434,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await storage.deleteItemAsync(KEY);
     await storage.deleteItemAsync(REFRESH_KEY);
     await storage.deleteItemAsync(USER_KEY);
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      try { window.sessionStorage.removeItem('adminUnlocked'); } catch {}
+    }
     setToken(null);
     setUser(null);
     setPendingNumber(null);

@@ -326,11 +326,21 @@ function AdminLayoutInner() {
 
   // ─── 2FA SECURITY GATE ────────────────────────────────────────
   const [adminUnlocked, setAdminUnlocked] = useState(() => {
-    if (Platform.OS === 'web') {
-      try { return sessionStorage.getItem('adminUnlocked') === 'true'; } catch(e) {}
+    if (Platform.OS === 'web' && user?.id) {
+      try { return sessionStorage.getItem('adminUnlocked') === String(user.id); } catch(e) {}
     }
     return false;
   });
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    try {
+      const saved = sessionStorage.getItem('adminUnlocked');
+      setAdminUnlocked(Boolean(user?.id && saved === String(user.id)));
+    } catch {
+      setAdminUnlocked(false);
+    }
+  }, [user?.id]);
   const [otpSent, setOtpSent] = useState(false);
   const [otpCode, setOtpCode] = useState('');
   const [otpLoading, setOtpLoading] = useState(false);
@@ -369,8 +379,8 @@ function AdminLayoutInner() {
       const data = await res.json();
       if (res.ok) {
         setAdminUnlocked(true);
-        if (Platform.OS === 'web') {
-          try { sessionStorage.setItem('adminUnlocked', 'true'); } catch(e) {}
+        if (Platform.OS === 'web' && user?.id) {
+          try { sessionStorage.setItem('adminUnlocked', String(user.id)); } catch(e) {}
         }
       } else {
         setOtpError(data.error || 'Invalid code');
@@ -397,8 +407,8 @@ function AdminLayoutInner() {
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
         setAdminUnlocked(true);
-        if (Platform.OS === 'web') {
-          try { sessionStorage.setItem('adminUnlocked', 'true'); } catch(e) {}
+        if (Platform.OS === 'web' && user?.id) {
+          try { sessionStorage.setItem('adminUnlocked', String(user.id)); } catch(e) {}
         }
       } else {
         setOtpError(data.error || 'Quick pass is restricted to Super Admin. Use Security Code instead.');
