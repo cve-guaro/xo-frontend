@@ -10,7 +10,7 @@ const getApiUrl = () => {
   if (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
     return 'http://localhost:2000';
   }
-  return 'https://xo-backend-production-fdff.up.railway.app';
+  return 'https://xo-backend-production-03f5aa90.up.railway.app';
 };
 
 export const API_URL = getApiUrl();
