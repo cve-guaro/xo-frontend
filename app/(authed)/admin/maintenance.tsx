@@ -9,7 +9,7 @@ import { useFeatures } from '../../../context/FeatureContext';
 import { useToast } from '../../../context/ToastContext';
 import { API_URL } from '../../../config';
 import ActionConfirmModal from '../../../components/ActionConfirmModal';
-import { SETTING_KEYS } from '../../../../shared/settingKeys';
+import { SETTING_KEYS } from '../../../constants/settingKeys';
 
 interface FeatureRowProps {
   title: string;

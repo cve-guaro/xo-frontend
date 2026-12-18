@@ -5,7 +5,7 @@ import { useAuth } from '../../../context/authContext';
 import { API_URL } from '../../../config';
 import { useAdminTheme } from './_layout';
 import ReferralDetailsModal from '../../../components/ReferralDetailsModal';
-import { SETTING_KEYS } from '../../../../shared/settingKeys';
+import { SETTING_KEYS } from '../../../constants/settingKeys';
 
 import { LinearGradient } from 'expo-linear-gradient';
 

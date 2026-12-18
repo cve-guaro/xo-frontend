@@ -19,7 +19,7 @@ import ActionConfirmModal from '../../../components/ActionConfirmModal';
 import LiveGameInspectorModal, { type LiveMatchTarget } from '../../../components/admin/LiveGameInspectorModal';
 import LiveMatchesTable from '../../../components/admin/LiveMatchesTable';
 import SystemTopBanner, { type BannerVariant } from '../../../components/SystemTopBanner';
-import { SETTING_KEYS } from '../../../../shared/settingKeys';
+import { SETTING_KEYS } from '../../../constants/settingKeys';
 
 const fmt = (n: number) => Number(n || 0).toLocaleString();
 const fmtETB = (n: number) => `${fmt(n)} ETB`;

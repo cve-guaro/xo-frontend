@@ -20,7 +20,7 @@ import { useAuth } from '../../../context/authContext';
 import { API_URL } from '../../../config';
 import { SkeletonRow } from '../../../components/SkeletonLoading';
 import { useAdminTheme } from './_layout';
-import { SETTING_KEYS } from '../../../../shared/settingKeys';
+import { SETTING_KEYS } from '../../../constants/settingKeys';
 
 const fmt = (n: number) => Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const timeFmt = (d: string) => {

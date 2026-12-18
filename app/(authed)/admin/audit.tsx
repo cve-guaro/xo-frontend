@@ -15,7 +15,7 @@ import { useAdminTheme } from '../../../constants/adminTheme';
 import {
   AdminPanel, AdminPill, AdminButton, AdminToggle, AdminPager,
 } from '../../../components/admin/ui';
-import { SETTING_KEYS } from '../../../../shared/settingKeys';
+import { SETTING_KEYS } from '../../../constants/settingKeys';
 
 /* ── helpers ─────────────────────────────────────────── */
 const timeSince = (iso?: string) => {
