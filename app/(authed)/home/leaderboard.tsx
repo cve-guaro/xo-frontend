@@ -223,7 +223,7 @@ export default function LeaderboardScreen() {
   const [secondsRemaining, setSecondsRemaining] = useState(0);
   const [previousWeekWin, setPreviousWeekWin] = useState<PreviousWeekWin>(null);
   const [showCongrats, setShowCongrats] = useState(false);
-  const [totalParticipants, setTotalParticipants] = useState(1200);
+  const [totalParticipants, setTotalParticipants] = useState(0);
   const [isLeaderboardDisabled, setIsLeaderboardDisabled] = useState(false);
 
   // Timeframe filters
@@ -254,7 +254,7 @@ export default function LeaderboardScreen() {
         setIsLeaderboardDisabled(false);
         setWeeklyPrizes(data.prizes || []);
         setSecondsRemaining(data.secondsRemaining || 0);
-        setTotalParticipants(data.total || 1200);
+        setTotalParticipants(Number(data.total) || 0);
         if (data.previousWeekWin) {
           setPreviousWeekWin(data.previousWeekWin);
           setShowCongrats(true);
