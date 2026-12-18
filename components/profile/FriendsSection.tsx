@@ -411,7 +411,6 @@ export default function FriendsSection({ token, isEN, disabled = false }: Friend
           accessibilityRole="button"
           accessibilityLabel={isEN ? "Open friends and followers list" : "የጓደኞች እና የተከታዮች ዝርዝር ክፈት"}
         >
-          <Ionicons name="people-outline" size={20} color="#FFFFFF" />
           <View style={{ flex: 1, minWidth: 0 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
               <Text style={s.headerTitle} numberOfLines={1}>
@@ -802,17 +801,6 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: space.md,
-  },
-  headerIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: colors.tintPrimary,
-    borderWidth: 1,
-    borderColor: colors.tintPrimaryStrong,
-    alignItems: "center",
-    justifyContent: "center",
-    flexShrink: 0,
   },
   headerTitle: {
     color: colors.text,
