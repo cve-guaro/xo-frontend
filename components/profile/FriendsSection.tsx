@@ -560,7 +560,7 @@ export default function FriendsSection({ token, isEN, disabled = false }: Friend
       <Modal visible={modalVisible} transparent animationType="none" onRequestClose={closeModal}>
         <Animated.View style={[s.modalOverlay, isDesktop && s.modalOverlayDesktop, { opacity: sheetAnim }]}>
           <Pressable
-            style={StyleSheet.absoluteFill}
+            style={[StyleSheet.absoluteFill, { zIndex: 1 }]}
             onPress={closeModal}
             accessibilityRole="button"
             accessibilityLabel={isEN ? "Close friends list" : "ዝጋ"}
@@ -699,11 +699,14 @@ export default function FriendsSection({ token, isEN, disabled = false }: Friend
                   const isFriend = Boolean(u.is_friend);
                   const isBusy = busyId === u.id;
                   const displayLabel = u.display_name || u.username;
+                  const isMutual = isFriend && Boolean(u.is_follower || u.follows_back);
                   const subLabel = u.is_follower && !isFriend
                     ? (isEN ? "Added you as friend" : "ጓደኛ አድርጎዎታል")
-                    : u.follows_back
+                    : isMutual
                       ? (isEN ? "Mutual friend" : "የጋራ ጓደኛ")
-                      : `@${u.username}`;
+                      : isFriend
+                        ? (isEN ? "Following" : "ተከትለዋል")
+                        : `@${u.username}`;
 
                   return (
                     <View key={u.id} style={s.userRow}>
@@ -728,7 +731,11 @@ export default function FriendsSection({ token, isEN, disabled = false }: Friend
                           onPress={() => requestRemoveFriend(u)}
                           activeOpacity={0.75}
                           accessibilityRole="button"
-                          accessibilityLabel={isEN ? `Remove ${displayLabel}` : `${displayLabel} አስወግድ`}
+                          accessibilityLabel={
+                            isMutual
+                              ? (isEN ? `Remove ${displayLabel}` : `${displayLabel} አስወግድ`)
+                              : (isEN ? `Unfollow ${displayLabel}` : `${displayLabel} መከተል አቁም`)
+                          }
                           style={s.rowRemoveIconBtn}
                         >
                           {isBusy ? (
@@ -945,6 +952,7 @@ const s = StyleSheet.create({
     borderBottomWidth: 0,
     padding: 18,
     width: "100%",
+    zIndex: 2,
   },
   modalCardDesktop: {
     maxWidth: 500,
