@@ -192,17 +192,19 @@ type Snapshot = {
 };
 
 /* ── rank medal styling (matching User Leaderboard) ── */
-const MEDAL_COLORS = [
-  { bg: 'rgba(245, 182, 66, 0.16)', border: '#F5B642', fg: '#F5B642' },
-  { bg: 'rgba(148, 163, 184, 0.16)', border: '#94A3B8', fg: '#E2E8F0' },
-  { bg: 'rgba(205, 127, 50, 0.16)', border: '#CD7F32', fg: '#FDBA74' },
+const getMedalColors = (isDark: boolean) => [
+  { bg: 'rgba(245, 182, 66, 0.16)', border: '#F5B642', fg: isDark ? '#F5B642' : '#B45309' },
+  { bg: 'rgba(148, 163, 184, 0.16)', border: '#94A3B8', fg: isDark ? '#E2E8F0' : '#475569' },
+  { bg: 'rgba(205, 127, 50, 0.16)', border: '#CD7F32', fg: isDark ? '#FDBA74' : '#9A3412' },
 ];
 
 /* ════════════════════════════════════════════════════════════════════ */
 export default function AdminLeaderboardPage() {
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
+  const isNarrowSplit = width < 1100;
   const { theme: C, isDark } = useAdminTheme();
+  const medalColors = useMemo(() => getMedalColors(isDark), [isDark]);
   const { token, isSuperAdmin, showAlert } = useAuth();
   const headers = useMemo(
     () => ({ Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'x-platform': 'web' }),
@@ -405,10 +407,10 @@ export default function AdminLeaderboardPage() {
                           }}
                         >
                           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                            <Text style={{ fontSize: 12, fontWeight: '800', color: active ? '#F5B642' : C.onSurface }}>
+                            <Text style={{ fontSize: 12, fontWeight: '800', color: active ? (isDark ? '#F5B642' : '#B45309') : C.onSurface }}>
                               {m === 'auto' ? 'Automatic' : 'Manual approval'}
                             </Text>
-                            {active && <Ionicons name="checkmark-circle" size={15} color="#F5B642" />}
+                            {active && <Ionicons name="checkmark-circle" size={15} color={isDark ? '#F5B642' : '#B45309'} />}
                           </View>
                           <Text style={{ fontSize: 10, color: C.onSurfaceVariant, marginTop: 4, lineHeight: 15 }}>
                             {m === 'auto'
@@ -434,9 +436,9 @@ export default function AdminLeaderboardPage() {
             </View>
 
             {/* ── Bottom row: standings table + last week ── */}
-            <View style={!isMobile ? { flexDirection: 'row', gap: 16, alignItems: 'flex-start' } : { gap: 16 }}>
+            <View style={!isNarrowSplit ? { flexDirection: 'row', gap: 16, alignItems: 'flex-start' } : { gap: 16 }}>
               {/* Live standings */}
-              <View style={!isMobile ? { flex: 1, minWidth: 0 } : { width: '100%' }}>
+              <View style={!isNarrowSplit ? { flex: 1, minWidth: 0 } : { width: '100%' }}>
                 <AdminPanel
                   title="Live weekly standings"
                   kicker="Ranked by wins · prizes are credited to the withdrawable wallet"
@@ -449,7 +451,7 @@ export default function AdminLeaderboardPage() {
                         const globalIdx = (page - 1) * LIMIT + idx;
                         const snap = snapshots.find(s => s.user_id === row.id);
                         const status = snap?.prize_status || 'PENDING';
-                        const medal = globalIdx < 3 ? MEDAL_COLORS[globalIdx] : null;
+                        const medal = globalIdx < 3 ? medalColors[globalIdx] : null;
                         return (
                           <View
                             key={row.id}
@@ -526,7 +528,7 @@ export default function AdminLeaderboardPage() {
                         const globalIdx = (page - 1) * LIMIT + idx;
                         const snap = snapshots.find(s => s.user_id === row.id);
                         const status = snap?.prize_status || 'PENDING';
-                        const medal = globalIdx < 3 ? MEDAL_COLORS[globalIdx] : null;
+                        const medal = globalIdx < 3 ? medalColors[globalIdx] : null;
                         return (
                           <View
                             key={row.id}
@@ -593,7 +595,7 @@ export default function AdminLeaderboardPage() {
               </View>
 
               {/* Last week winners */}
-              <View style={!isMobile ? { width: 360 } : { width: '100%' }}>
+              <View style={!isNarrowSplit ? { width: 360 } : { width: '100%' }}>
                 <AdminPanel
                   title="Last week's winners"
                   kicker={lastWeekWinners.length > 0 ? `${fmtDay(lastWeekWinners[0]?.week_start || '')} - ${fmtDay(lastWeekWinners[0]?.week_end || '')}` : 'No past snapshot'}
@@ -605,7 +607,7 @@ export default function AdminLeaderboardPage() {
                   ) : (
                     <View style={{ gap: 8 }}>
                       {lastWeekWinners.map((row, i) => {
-                        const medal = i < 3 ? MEDAL_COLORS[i] : null;
+                        const medal = i < 3 ? medalColors[i] : null;
                         return (
                           <View
                             key={row.id || `${i}`}
@@ -641,7 +643,7 @@ export default function AdminLeaderboardPage() {
                               <Text style={{ fontSize: 10.5, color: C.onSurfaceVariant }}>{fmtInt(row.wins)} wins</Text>
                             </View>
                             <View style={{ alignItems: 'flex-end', gap: 3 }}>
-                              <Text style={{ fontSize: 12, fontWeight: '800', color: '#F5B642' }}>{fmtETB(row.prize_amount)}</Text>
+                              <Text style={{ fontSize: 12, fontWeight: '800', color: isDark ? '#F5B642' : '#B45309' }}>{fmtETB(row.prize_amount)}</Text>
                               <AdminPill tone="positive">PAID</AdminPill>
                             </View>
                           </View>
@@ -661,17 +663,23 @@ export default function AdminLeaderboardPage() {
       </ScrollView>
 
       {/* ── Confirm payout modal ── */}
-      <Modal visible={confirm} transparent animationType="fade">
-        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.5)' }}>
-          <View style={{ width: 460, maxWidth: '90%' as any, borderRadius: 16, backgroundColor: C.surface, padding: 24 }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <View>
+      <Modal visible={confirm} transparent animationType="fade" onRequestClose={() => setConfirm(false)}>
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.5)', padding: 20 }}>
+          <View style={{ width: 460, maxWidth: '100%' as any, borderRadius: 16, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, padding: 24 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={{ fontSize: 17, fontWeight: '800', color: C.onSurface }}>Confirm weekly prize payout</Text>
                 <Text style={{ fontSize: 11, color: C.onSurfaceVariant, marginTop: 4 }}>
                   These amounts will be credited to each winner's withdrawable balance and written to the ledger.
                 </Text>
               </View>
-              <TouchableOpacity onPress={() => setConfirm(false)}>
+              <TouchableOpacity
+                onPress={() => setConfirm(false)}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel="Close payout modal"
+                style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}
+              >
                 <Ionicons name="close" size={20} color={C.onSurfaceVariant} />
               </TouchableOpacity>
             </View>

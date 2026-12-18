@@ -60,6 +60,7 @@ export default function IncomingSpinInviteModal({
             onPress={onDecline}
             style={s.closeBtn}
             activeOpacity={0.75}
+            accessibilityRole="button"
             accessibilityLabel={isEN ? "Close invitation" : "ዝጋ"}
           >
             <Ionicons name="close" size={16} color={colors.textMuted} />
@@ -74,7 +75,7 @@ export default function IncomingSpinInviteModal({
             </View>
           </View>
 
-          <Text style={s.title} numberOfLines={1}>
+          <Text style={s.title} numberOfLines={2}>
             {isEN ? `${senderName} invites you` : `${senderName} ጋብዞዎታል`}
           </Text>
           <Text style={s.subtitle} numberOfLines={2}>
@@ -95,7 +96,7 @@ export default function IncomingSpinInviteModal({
               accessibilityRole="button"
               accessibilityLabel={isEN ? "Join spin" : "ተቀላቀል"}
             >
-              <Text style={s.acceptPillText}>{isEN ? "Join spin" : "ተቀላቀል"}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={s.acceptPillText}>{isEN ? "Join spin" : "ተቀላቀል"}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -109,7 +110,7 @@ export default function IncomingSpinInviteModal({
               accessibilityRole="button"
               accessibilityLabel={isEN ? "Decline" : "አትቀበል"}
             >
-              <Text style={s.rejectPillText}>{isEN ? "Reject" : "አትቀበል"}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={s.rejectPillText}>{isEN ? "Reject" : "አትቀበል"}</Text>
             </TouchableOpacity>
           </View>
 
@@ -145,11 +146,11 @@ const s = StyleSheet.create({
   },
   closeBtn: {
     position: "absolute",
-    top: 14,
-    right: 14,
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    top: 10,
+    right: 10,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: colors.cardRaised,
     alignItems: "center",
     justifyContent: "center",

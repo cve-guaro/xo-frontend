@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from './authContext';
@@ -101,13 +101,13 @@ export const BackgroundMusicProvider: React.FC<{ children: React.ReactNode }> = 
     };
   }, [p]);
 
-  const unlockAudio = async () => {
+  const unlockAudio = useCallback(async () => {
     if (isPlayingRef.current && p && !p.playing) {
       safePlay(p);
     }
-  };
+  }, [p]);
 
-  const muteMusic = async () => {
+  const muteMusic = useCallback(async () => {
     setIsPlaying(false);
     isPlayingRef.current = false;
 
@@ -122,10 +122,10 @@ export const BackgroundMusicProvider: React.FC<{ children: React.ReactNode }> = 
     }
 
     if (p && p.pause) p.pause();
-  };
+  }, [p, token]);
 
-  const toggleMusic = async () => {
-    const nextState = !isPlaying;
+  const toggleMusic = useCallback(async () => {
+    const nextState = !isPlayingRef.current;
     setIsPlaying(nextState);
     isPlayingRef.current = nextState;
 
@@ -144,16 +144,21 @@ export const BackgroundMusicProvider: React.FC<{ children: React.ReactNode }> = 
     } else {
       if (p && p.pause) p.pause();
     }
-  };
+  }, [p, token]);
 
-  const setVolume = async (volume: number) => {
+  const setVolume = useCallback(async (volume: number) => {
     if (p) {
       p.volume = volume;
     }
-  };
+  }, [p]);
+
+  const value = useMemo(
+    () => ({ isPlaying, toggleMusic, muteMusic, setVolume, unlockAudio }),
+    [isPlaying, toggleMusic, muteMusic, setVolume, unlockAudio]
+  );
 
   return (
-    <BackgroundMusicContext.Provider value={{ isPlaying, toggleMusic, muteMusic, setVolume, unlockAudio }}>
+    <BackgroundMusicContext.Provider value={value}>
       {children}
     </BackgroundMusicContext.Provider>
   );

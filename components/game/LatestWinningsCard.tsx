@@ -93,9 +93,7 @@ export default function LatestWinningsCard({ style, isEN = true }: LatestWinning
       {/* ── Header Row (Title Only, Filters Removed per User Instructions) ── */}
       <View style={s.headerRow}>
         <View style={s.titleRow}>
-          <View style={s.ribbonBadge}>
-            <Ionicons name="ribbon-outline" size={17} color="#00DAF3" />
-          </View>
+          <Ionicons name="ribbon-outline" size={18} color="#FFFFFF" />
           <Text style={s.cardTitle}>
             {isEN ? "Latest winnings" : "የቅርብ ጊዜ አሸናፊዎች"}
           </Text>

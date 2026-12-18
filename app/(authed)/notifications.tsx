@@ -14,6 +14,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../context/authContext';
+import { useToast } from '../../context/ToastContext';
 import { API_URL } from '../../config';
 import DesktopPageShell from '../../components/game/DesktopPageShell';
 import { AdaptiveLoadingState, SkeletonRow } from '../../components/SkeletonLoading';
@@ -21,6 +22,7 @@ import { AdaptiveLoadingState, SkeletonRow } from '../../components/SkeletonLoad
 export default function NotificationsScreen() {
   const router = useRouter();
   const { user, token, language, refreshProfile } = useAuth();
+  const toast = useToast();
   const isEN = language === 'en';
   const { width } = useWindowDimensions();
   const isDesktop = Platform.OS === 'web' && width >= 1024;
@@ -28,6 +30,33 @@ export default function NotificationsScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [notifications, setNotifications] = useState<any[]>([]);
+  const [addedUserIds, setAddedUserIds] = useState<Record<string, boolean>>({});
+  const [addingId, setAddingId] = useState<string | null>(null);
+
+  const handleAddBack = useCallback(async (fromUserId: string, notifId: string, fromName?: string) => {
+    if (!token || !fromUserId || addingId) return;
+    setAddingId(notifId);
+    try {
+      const res = await fetch(`${API_URL}/friends/add`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ friendId: fromUserId }),
+      });
+      if (!res.ok) throw new Error('Failed to add friend');
+      setAddedUserIds((prev) => ({ ...prev, [fromUserId]: true }));
+      toast.success(
+        isEN ? 'Friend added' : 'ጓደኛ ታክሏል',
+        fromName ? (isEN ? `Added ${fromName} back` : `${fromName} ታክሏል`) : undefined
+      );
+    } catch {
+      toast.error(isEN ? 'Could not add friend' : 'ጓደኛ መጨመር አልተቻለም');
+    } finally {
+      setAddingId(null);
+    }
+  }, [token, addingId, toast, isEN]);
 
   const fetchNotifications = useCallback(async (showRefresh = false) => {
     if (showRefresh) setRefreshing(true);
@@ -78,12 +107,14 @@ export default function NotificationsScreen() {
           }}
           style={styles.iconBtn}
           activeOpacity={0.8}
+          accessibilityRole="button"
+          accessibilityLabel={isEN ? 'Go back' : 'ተመለስ'}
         >
           <Ionicons name="arrow-back" size={20} color="#ffffff" />
         </TouchableOpacity>
 
         {/* Title */}
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={styles.headerTitle}>
             {isEN ? 'Notifications' : 'ማስታወቂያዎች'}
           </Text>
@@ -93,7 +124,12 @@ export default function NotificationsScreen() {
         </View>
 
         {notifications.length > 0 && (
-          <TouchableOpacity onPress={markAllRead} style={styles.markReadBtn}>
+          <TouchableOpacity
+            onPress={markAllRead}
+            style={styles.markReadBtn}
+            accessibilityRole="button"
+            accessibilityLabel={isEN ? 'Mark all as read' : 'ሁሉንም አንብብ'}
+          >
             <Ionicons name="checkmark-done-outline" size={16} color="#00DAF3" />
             <Text style={styles.markReadText}>{isEN ? 'Mark all as read' : 'ሁሉንም አንብብ'}</Text>
           </TouchableOpacity>
@@ -162,8 +198,11 @@ export default function NotificationsScreen() {
           </View>
 
           {notifications.map((item, idx) => {
-            const isUnread = !item.isRead;
+            const isUnread = !item.isRead && !item.read;
             const initial = (item.title || 'X')[0].toUpperCase();
+            const fromUserId = item.meta?.action === 'add_back' ? item.meta?.fromUserId : null;
+            const isAdded = Boolean(fromUserId && addedUserIds[String(fromUserId)]);
+            const isAdding = addingId === String(item.id);
             return (
               <View key={item.id || idx} style={[styles.notifCard, isUnread && styles.notifCardUnread]}>
                 {/* Category Avatar */}
@@ -180,7 +219,7 @@ export default function NotificationsScreen() {
 
                     <View style={styles.notifMetaRow}>
                       <Text style={styles.notifDate}>
-                        {item.createdAt ? new Date(item.createdAt).toLocaleDateString() : 'Today'}
+                        {item.createdAt || item.created_at ? new Date(item.createdAt || item.created_at).toLocaleDateString() : 'Today'}
                       </Text>
                       {isUnread && <View style={styles.unreadDot} />}
                     </View>
@@ -189,6 +228,20 @@ export default function NotificationsScreen() {
                   <Text style={styles.notifBody} numberOfLines={3}>
                     {item.message || item.body || 'New notification update from XO Ethiopia.'}
                   </Text>
+
+                  {Boolean(fromUserId) && (
+                    <TouchableOpacity
+                      disabled={isAdded || isAdding}
+                      onPress={() => handleAddBack(String(fromUserId), String(item.id), item.meta?.fromDisplayName || item.meta?.fromUsername)}
+                      activeOpacity={0.85}
+                      accessibilityRole="button"
+                      style={[styles.addBackBtn, isAdded && styles.addBackBtnDone]}
+                    >
+                      <Text style={[styles.addBackBtnText, isAdded && styles.addBackBtnTextDone]}>
+                        {isAdded ? (isEN ? 'Added' : 'ታክሏል') : isAdding ? '...' : (isEN ? 'Add back' : 'ጨምር')}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
                 </View>
               </View>
             );
@@ -200,7 +253,7 @@ export default function NotificationsScreen() {
 
   if (isDesktop) {
     return (
-      <View style={{ flex: 1, backgroundColor: '#060613' }}>
+      <View style={{ flex: 1, backgroundColor: '#0A0D14' }}>
         <DesktopPageShell
           currentScreen="home"
           user={user}
@@ -209,9 +262,9 @@ export default function NotificationsScreen() {
           refreshProfile={refreshProfile}
           router={router}
         >
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 24 }}>
+          <View style={{ flex: 1, padding: 24 }}>
             {renderContent()}
-          </ScrollView>
+          </View>
         </DesktopPageShell>
       </View>
     );
@@ -219,7 +272,7 @@ export default function NotificationsScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#060814" />
+      <StatusBar barStyle="light-content" backgroundColor="#0A0D14" />
       {renderContent()}
     </SafeAreaView>
   );
@@ -228,11 +281,11 @@ export default function NotificationsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#07090e',
+    backgroundColor: '#0A0D14',
   },
   innerWrap: {
     flex: 1,
-    backgroundColor: '#07090e',
+    backgroundColor: '#0A0D14',
   },
   innerWrapDesktop: {
     maxWidth: 860,
@@ -243,6 +296,7 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
     paddingHorizontal: 16,
     paddingVertical: 14,
     gap: 12,
@@ -250,12 +304,13 @@ const styles = StyleSheet.create({
     borderBottomColor: 'rgba(255, 255, 255, 0.06)',
   },
   iconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: 'rgba(255, 255, 255, 0.06)',
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   headerTitle: {
     color: '#ffffff',
@@ -273,12 +328,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    minHeight: 40,
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: 8,
     borderRadius: 12,
     backgroundColor: 'rgba(0, 218, 243, 0.1)',
     borderWidth: 1,
     borderColor: 'rgba(0, 218, 243, 0.25)',
+    flexShrink: 0,
   },
   markReadText: {
     color: '#00DAF3',
@@ -336,8 +393,10 @@ const styles = StyleSheet.create({
   refreshEmptyBtn: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 8,
-    paddingHorizontal: 16,
+    minHeight: 44,
+    paddingHorizontal: 18,
     paddingVertical: 10,
     borderRadius: 14,
     backgroundColor: 'rgba(0, 218, 243, 0.1)',
@@ -430,5 +489,28 @@ const styles = StyleSheet.create({
     color: 'rgba(255, 255, 255, 0.7)',
     fontSize: 12,
     lineHeight: 16,
+  },
+  addBackBtn: {
+    alignSelf: 'flex-start',
+    marginTop: 10,
+    minHeight: 40,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    backgroundColor: '#00DAF3',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addBackBtnDone: {
+    backgroundColor: 'rgba(16, 185, 129, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.35)',
+  },
+  addBackBtnText: {
+    color: '#07090E',
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  addBackBtnTextDone: {
+    color: '#34D399',
   },
 });

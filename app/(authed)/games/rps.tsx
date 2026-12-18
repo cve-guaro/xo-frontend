@@ -23,6 +23,9 @@ import { useToast } from '../../../context/ToastContext';
 import { colors } from '../../../theme/tokens';
 import { playWinSound, playLoseSound, playTickSound } from '../../../lib/pinTickAudio';
 import { triggerWinCelebration } from '../../../components/ui/confetti';
+import { voiceService } from '../../../lib/voiceService';
+import { AGORA_APP_ID } from '../../../config';
+import { haptics } from '../../../lib/haptcs';
 
 import {
   Choice,
@@ -59,7 +62,7 @@ export default function RPSScreen() {
     feePercent?: string;
     bestOf?: string;
   }>();
-  const { user, token, refreshProfile } = useAuth();
+  const { user, token, refreshProfile, language } = useAuth();
   const { onMessage, send, emitAck, ensureConnected } = useSocketActions();
   const toast = useToast();
   const safeGoBack = useCallback(() => {
@@ -103,6 +106,126 @@ export default function RPSScreen() {
   const [showLeaveConfirm, setShowLeaveConfirm] = useState<boolean>(false);
   const [friendModalVisible, setFriendModalVisible] = useState<boolean>(false);
   const [inviteResult, setInviteResult] = useState<any>(null);
+
+  // Voice conversation state (Agora RTC)
+  const [micMuted, setMicMuted] = useState<boolean>(true);
+  const [speakerMuted, setSpeakerMuted] = useState<boolean>(false);
+  const [isSpeaking, setIsSpeaking] = useState<boolean>(false);
+  const [opponentSpeaking, setOpponentSpeaking] = useState<boolean>(false);
+  const [voiceConnected, setVoiceConnected] = useState<boolean>(false);
+
+  // 5-Emoji reactions state
+  const RPS_EMOJIS = ['🔥', '😂', '👏', '😮', '😎'] as const;
+  const [youReaction, setYouReaction] = useState<{ key: number; emoji: string } | null>(null);
+  const [opponentReaction, setOpponentReaction] = useState<{ key: number; emoji: string } | null>(null);
+  const lastRpsEmojiAtRef = useRef<number>(0);
+  const emojiTimersRef = useRef<{
+    you?: ReturnType<typeof setTimeout>;
+    opponent?: ReturnType<typeof setTimeout>;
+  }>({});
+
+  const triggerRpsEmoji = useCallback((who: 'you' | 'opponent', emoji: string) => {
+    if (emojiTimersRef.current[who]) {
+      clearTimeout(emojiTimersRef.current[who]);
+    }
+    const payload = { key: Date.now() + Math.random(), emoji };
+    if (who === 'you') {
+      setYouReaction(payload);
+      emojiTimersRef.current.you = setTimeout(() => setYouReaction(null), 1900);
+    } else {
+      setOpponentReaction(payload);
+      emojiTimersRef.current.opponent = setTimeout(() => setOpponentReaction(null), 1900);
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (emojiTimersRef.current.you) clearTimeout(emojiTimersRef.current.you);
+      if (emojiTimersRef.current.opponent) clearTimeout(emojiTimersRef.current.opponent);
+    };
+  }, []);
+
+  // Join Agora voice room automatically for the active RPS match
+  useEffect(() => {
+    const rpsRoomId = match?.roomId;
+    if (!rpsRoomId) {
+      setVoiceConnected(false);
+      setIsSpeaking(false);
+      setOpponentSpeaking(false);
+      return;
+    }
+
+    const voiceUid = voiceService.stringToUid(String(user?.id || ''));
+    let cancelled = false;
+    let unsubscribeSpeaking: (() => void) | null = null;
+
+    voiceService.initialize(AGORA_APP_ID).then(async (initialized) => {
+      if (cancelled || !initialized) return;
+      try {
+        const joined = await voiceService.joinChannel(
+          `rps_room_${rpsRoomId}`,
+          voiceUid,
+          undefined,
+          token || undefined
+        );
+        if (cancelled) {
+          voiceService.leaveChannel().catch(() => {});
+          return;
+        }
+        if (joined) {
+          setVoiceConnected(true);
+          await voiceService.setMute(true);
+          setMicMuted(true);
+          await voiceService.muteAllRemoteUsers(false);
+          setSpeakerMuted(false);
+
+          unsubscribeSpeaking = voiceService.onSpeaking((speakers) => {
+            const myVoiceStr = String(voiceUid);
+            setIsSpeaking(speakers.includes(myVoiceStr));
+            setOpponentSpeaking(speakers.some((s) => s !== myVoiceStr));
+          });
+        }
+      } catch (err) {
+        console.warn('[RPS Voice] joinChannel failed:', err);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      if (unsubscribeSpeaking) unsubscribeSpeaking();
+      voiceService.leaveChannel().catch(() => {});
+      setVoiceConnected(false);
+      setIsSpeaking(false);
+      setOpponentSpeaking(false);
+    };
+  }, [match?.roomId, user?.id, token]);
+
+  const handleToggleMic = useCallback(async () => {
+    const nextMuted = !micMuted;
+    setMicMuted(nextMuted);
+    try { haptics.tap(); } catch {}
+    await voiceService.setMute(nextMuted);
+  }, [micMuted]);
+
+  const handleToggleSpeaker = useCallback(async () => {
+    const nextMuted = !speakerMuted;
+    setSpeakerMuted(nextMuted);
+    try { haptics.tap(); } catch {}
+    await voiceService.muteAllRemoteUsers(nextMuted);
+  }, [speakerMuted]);
+
+  const handleSendEmoji = useCallback(
+    (emoji: string) => {
+      if (!match?.roomId) return;
+      const now = Date.now();
+      if (now - lastRpsEmojiAtRef.current < 800) return;
+      lastRpsEmojiAtRef.current = now;
+      try { haptics.tap(); } catch {}
+      send('rps:send_emoji', { roomId: match.roomId, emoji, token });
+      triggerRpsEmoji('you', emoji);
+    },
+    [match?.roomId, send, token, triggerRpsEmoji]
+  );
 
   // Initialize match from route params (handles instant redirect from match_found)
   useEffect(() => {
@@ -361,6 +484,14 @@ export default function RPSScreen() {
           break;
         }
 
+        case 'rps:emoji_received': {
+          const incomingEmoji = msg.payload?.emoji;
+          if (typeof incomingEmoji === 'string' && incomingEmoji.length > 0) {
+            triggerRpsEmoji('opponent', incomingEmoji);
+          }
+          break;
+        }
+
         case 'friend_invite_result': {
           setInviteResult(msg.payload);
           break;
@@ -388,19 +519,20 @@ export default function RPSScreen() {
   // ── Choose Phase Timer ────────────────────────────────────────────────────
   const startChooseTimer = (seconds: number) => {
     clearChooseTimer();
-    setSecondsRemaining(seconds);
+    let remaining = seconds;
+    setSecondsRemaining(remaining);
 
     chooseTimerRef.current = setInterval(() => {
-      setSecondsRemaining((prev) => {
-        if (prev <= 1) {
-          clearChooseTimer();
-          return 0;
-        }
-        if (prev <= 4) {
-          playTickSound();
-        }
-        return prev - 1;
-      });
+      remaining -= 1;
+      if (remaining <= 0) {
+        clearChooseTimer();
+        setSecondsRemaining(0);
+        return;
+      }
+      if (remaining <= 3) {
+        playTickSound();
+      }
+      setSecondsRemaining(remaining);
     }, 1000);
   };
 
@@ -537,6 +669,9 @@ export default function RPSScreen() {
     setRoundBanner(null);
     setShowFinalSheet(false);
     setShowLeaveConfirm(false);
+    setYouReaction(null);
+    setOpponentReaction(null);
+    voiceService.leaveChannel().catch(() => {});
   };
 
   // ── Poses for Hand Figures (kept fist until simultaneous reveal) ──────────
@@ -596,7 +731,7 @@ export default function RPSScreen() {
           }}
           disabled={banned}
           userBalance={totalBalance}
-          language="en"
+          language={language || "en"}
           defaultAmount={selectedTier}
         />
         <FriendMatchModal
@@ -645,6 +780,17 @@ export default function RPSScreen() {
         }}
         onLockChoice={() => handleLockChoice()}
         onLeaveGame={handleLeaveGame}
+        emojis={RPS_EMOJIS}
+        onSendEmoji={handleSendEmoji}
+        youReaction={youReaction}
+        opponentReaction={opponentReaction}
+        micMuted={micMuted}
+        speakerMuted={speakerMuted}
+        isSpeaking={isSpeaking}
+        opponentSpeaking={opponentSpeaking}
+        voiceConnected={voiceConnected}
+        onToggleMic={handleToggleMic}
+        onToggleSpeaker={handleToggleSpeaker}
       />
 
       {/* Forfeit Confirmation Modal */}

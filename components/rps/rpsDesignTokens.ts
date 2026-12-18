@@ -1,6 +1,11 @@
 // components/rps/rpsDesignTokens.ts
 // Exact visual tokens from the rock-paper-scissors-ui-design specification
 export const rpsPalette = {
+  gold: '#F59E0B',
+  goldBright: '#FBBF24',
+  goldDeep: '#D97706',
+  goldSoft: 'rgba(245, 158, 11, 0.18)',
+  goldBorder: 'rgba(245, 158, 11, 0.55)',
   crimson: '#ff2d4d',
   crimsonDeep: '#c2153a',
   crimsonSoft: 'rgba(255, 45, 77, 0.15)',

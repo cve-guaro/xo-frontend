@@ -1,9 +1,9 @@
 // components/rps/RpsIllustrations.tsx
-// High-fidelity 3D vector graphics matching the reference design:
+// High-fidelity 3D vector graphics for Rock Paper Scissors:
 // - Robotic Hand (Opponent, electric blue joints, metallic shell)
-// - Human Hand (Player, red wrist gadget, navy sleeve, natural tones)
+// - Human Hand (Player, crimson wrist gadget, navy sleeve, natural tones)
 // - Rock, Paper, Scissors selection card 3D illustrations
-import React from 'react';
+import React, { useId } from 'react';
 import Svg, {
   G,
   Path,
@@ -15,7 +15,12 @@ import Svg, {
   Stop,
   Polygon,
 } from 'react-native-svg';
-import { Pose, Choice } from '../../lib/rps/rpsTypes';
+import { Pose } from '../../lib/rps/rpsTypes';
+
+function useSvgUid(prefix: string): string {
+  const raw = useId();
+  return `${prefix}_${raw.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+}
 
 // ────────────────────────────────────────────────────────────────────────────
 // 1. ROBOTIC HAND (Opponent — Facing Right towards center)
@@ -29,33 +34,32 @@ export function RoboticHandIllustration({
   width?: number;
   height?: number;
 }) {
+  const uid = useSvgUid('robo');
+  const normalizedPose = pose === 'rock' ? 'fist' : pose;
+
   return (
-    <Svg width={width} height={height} viewBox="0 0 320 220" fill="none">
+    <Svg width={width} height={height} viewBox="0 0 340 230" fill="none">
       <Defs>
-        {/* Arm shell gradient */}
-        <LinearGradient id="roboArmGrad" x1="0" y1="0" x2="1" y2="0.6">
+        <LinearGradient id={`${uid}_arm`} x1="0" y1="0" x2="1" y2="0.6">
           <Stop offset="0%" stopColor="#8EA3BE" />
           <Stop offset="30%" stopColor="#D5E3F2" />
           <Stop offset="70%" stopColor="#9AB0CB" />
           <Stop offset="100%" stopColor="#607693" />
         </LinearGradient>
 
-        {/* Deep blue mechanical joint gradient */}
-        <LinearGradient id="roboJointGrad" x1="0" y1="0" x2="0" y2="1">
+        <LinearGradient id={`${uid}_joint`} x1="0" y1="0" x2="0" y2="1">
           <Stop offset="0%" stopColor="#0B2B5C" />
           <Stop offset="50%" stopColor="#0052CC" />
           <Stop offset="100%" stopColor="#051937" />
         </LinearGradient>
 
-        {/* Electric cyan glow gradient */}
-        <LinearGradient id="roboGlowGrad" x1="0" y1="0" x2="1" y2="0">
+        <LinearGradient id={`${uid}_glow`} x1="0" y1="0" x2="1" y2="0">
           <Stop offset="0%" stopColor="#00DAF3" />
           <Stop offset="50%" stopColor="#0091FF" />
           <Stop offset="100%" stopColor="#00DAF3" />
         </LinearGradient>
 
-        {/* Finger segment gradient */}
-        <LinearGradient id="roboFingerGrad" x1="0" y1="0" x2="0.5" y2="1">
+        <LinearGradient id={`${uid}_finger`} x1="0" y1="0" x2="0.5" y2="1">
           <Stop offset="0%" stopColor="#FFFFFF" />
           <Stop offset="35%" stopColor="#CDDCED" />
           <Stop offset="80%" stopColor="#8A9FB9" />
@@ -65,160 +69,138 @@ export function RoboticHandIllustration({
 
       {/* Forearm & Cuff */}
       <Path
-        d="M-20 60 L100 70 C115 72 125 80 128 95 L135 150 C132 165 118 172 100 172 L-20 180 Z"
-        fill="url(#roboArmGrad)"
+        d="M0 64 L104 74 C118 76 126 84 129 98 L134 152 C131 166 118 174 102 174 L0 182 Z"
+        fill={`url(#${uid}_arm)`}
       />
-      {/* Arm metallic panel seam lines */}
-      <Path d="M20 65 L25 177" stroke="#485D77" strokeWidth="2.5" />
-      <Path d="M70 68 L76 173" stroke="#485D77" strokeWidth="2.5" />
+      <Path d="M26 67 L30 179" stroke="#485D77" strokeWidth="2.2" />
+      <Path d="M74 71 L79 175" stroke="#485D77" strokeWidth="2.2" />
 
       {/* Blue LED accent strip along arm */}
       <Path
-        d="M-10 118 L90 120"
-        stroke="url(#roboGlowGrad)"
+        d="M8 122 L94 124"
+        stroke={`url(#${uid}_glow)`}
         strokeWidth="4"
         strokeLinecap="round"
       />
 
-      {/* Mechanical Wrist Collar (Cylinder Ring) */}
+      {/* Mechanical Wrist Collar */}
       <Rect
-        x="105"
-        y="75"
+        x="106"
+        y="78"
         width="28"
         height="90"
         rx="8"
-        fill="url(#roboJointGrad)"
+        fill={`url(#${uid}_joint)`}
         stroke="#00DAF3"
         strokeWidth="1.5"
       />
-      {/* Wrist glowing circular node */}
-      <Circle cx="119" cy="120" r="7" fill="#00DAF3" />
-      <Circle cx="119" cy="120" r="3" fill="#FFFFFF" />
+      <Circle cx="120" cy="123" r="7" fill="#00DAF3" />
+      <Circle cx="120" cy="123" r="3" fill="#FFFFFF" />
 
       {/* Palm Core Housing */}
       <Path
-        d="M130 85 C140 75 165 72 195 80 C220 88 230 102 230 125 C230 148 215 162 185 165 C155 168 135 155 130 145 Z"
-        fill="url(#roboArmGrad)"
+        d="M132 88 C142 78 168 76 196 84 C218 90 228 104 228 126 C228 148 214 162 186 165 C158 168 138 156 132 146 Z"
+        fill={`url(#${uid}_arm)`}
         stroke="#607693"
         strokeWidth="1.5"
       />
-      {/* Palm blue hydraulic ring */}
-      <Circle cx="175" cy="122" r="14" fill="url(#roboJointGrad)" stroke="#00DAF3" strokeWidth="1.5" />
-      <Circle cx="175" cy="122" r="6" fill="#00DAF3" />
+      <Circle cx="176" cy="124" r="13" fill={`url(#${uid}_joint)`} stroke="#00DAF3" strokeWidth="1.5" />
+      <Circle cx="176" cy="124" r="5.5" fill="#00DAF3" />
 
-      {/* ── FINGERS ACCORDING TO POSE ── */}
-      {pose === 'scissors' ? (
-        /* SCISSORS: Index and middle fingers extended right in V shape */
+      {normalizedPose === 'scissors' ? (
         <G>
-          {/* Index Finger (Extended slightly upward) */}
-          <G transform="rotate(-7 195 95)">
-            {/* Knuckle 1 */}
-            <Circle cx="205" cy="95" r="9" fill="url(#roboJointGrad)" stroke="#00DAF3" strokeWidth="1.5" />
-            {/* Phalanx 1 */}
-            <Rect x="210" y="87" width="38" height="16" rx="6" fill="url(#roboFingerGrad)" />
-            {/* Joint 2 */}
-            <Circle cx="248" cy="95" r="7.5" fill="url(#roboJointGrad)" stroke="#00DAF3" strokeWidth="1" />
-            {/* Phalanx 2 (Tip) */}
-            <Path d="M250 88 L298 90 C306 91 310 96 308 101 C306 106 300 106 294 105 L250 102 Z" fill="url(#roboFingerGrad)" />
+          {/* Index Finger (Extended upward-right) */}
+          <G transform="rotate(-11 200 94)">
+            <Circle cx="204" cy="94" r="8.5" fill={`url(#${uid}_joint)`} stroke="#00DAF3" strokeWidth="1.5" />
+            <Rect x="209" y="86" width="40" height="16" rx="6" fill={`url(#${uid}_finger)`} />
+            <Circle cx="249" cy="94" r="7.5" fill={`url(#${uid}_joint)`} stroke="#00DAF3" strokeWidth="1" />
+            <Path
+              d="M251 87 L300 89 C308 90 312 95 310 100 C308 104 302 104 296 103 L251 101 Z"
+              fill={`url(#${uid}_finger)`}
+            />
           </G>
 
-          {/* Middle Finger (Extended straight forward) */}
-          <G transform="rotate(8 195 125)">
-            {/* Knuckle 1 */}
-            <Circle cx="208" cy="122" r="9" fill="url(#roboJointGrad)" stroke="#00DAF3" strokeWidth="1.5" />
-            {/* Phalanx 1 */}
-            <Rect x="213" y="114" width="40" height="16" rx="6" fill="url(#roboFingerGrad)" />
-            {/* Joint 2 */}
-            <Circle cx="253" cy="122" r="7.5" fill="url(#roboJointGrad)" stroke="#00DAF3" strokeWidth="1" />
-            {/* Phalanx 2 (Tip) */}
-            <Path d="M255 115 L306 117 C314 118 318 123 316 128 C314 133 308 133 302 132 L255 129 Z" fill="url(#roboFingerGrad)" />
+          {/* Middle Finger (Extended lower-right) */}
+          <G transform="rotate(10 202 118)">
+            <Circle cx="206" cy="118" r="8.5" fill={`url(#${uid}_joint)`} stroke="#00DAF3" strokeWidth="1.5" />
+            <Rect x="211" y="110" width="42" height="16" rx="6" fill={`url(#${uid}_finger)`} />
+            <Circle cx="253" cy="118" r="7.5" fill={`url(#${uid}_joint)`} stroke="#00DAF3" strokeWidth="1" />
+            <Path
+              d="M255 111 L308 113 C316 114 320 119 318 124 C316 128 310 128 304 127 L255 125 Z"
+              fill={`url(#${uid}_finger)`}
+            />
           </G>
 
-          {/* Ring Finger (Curled Inward) */}
-          <Rect x="188" y="138" width="28" height="15" rx="7" fill="url(#roboFingerGrad)" stroke="#4A607A" strokeWidth="1" />
-          <Circle cx="196" cy="145" r="5" fill="url(#roboJointGrad)" />
+          {/* Curled Ring & Pinky */}
+          <Rect x="188" y="138" width="28" height="15" rx="7.5" fill={`url(#${uid}_finger)`} stroke="#4A607A" strokeWidth="1" />
+          <Rect x="180" y="152" width="24" height="14" rx="7" fill={`url(#${uid}_finger)`} stroke="#4A607A" strokeWidth="1" />
 
-          {/* Pinky (Curled Inward) */}
-          <Rect x="180" y="152" width="24" height="14" rx="7" fill="url(#roboFingerGrad)" stroke="#4A607A" strokeWidth="1" />
-
-          {/* Thumb (Clamping curled fingers) */}
+          {/* Thumb clamping curled ring & pinky cleanly */}
           <Path
-            d="M155 105 C165 95 180 96 195 106 C205 114 204 125 194 130 C182 135 170 130 162 120 Z"
-            fill="url(#roboFingerGrad)"
+            d="M158 134 C170 128 190 132 204 142 C212 148 210 158 200 162 C186 166 168 158 158 146 Z"
+            fill={`url(#${uid}_finger)`}
             stroke="#607693"
             strokeWidth="1.5"
           />
-          <Circle cx="185" cy="114" r="6" fill="url(#roboJointGrad)" stroke="#00DAF3" strokeWidth="1" />
+          <Circle cx="192" cy="146" r="5.5" fill={`url(#${uid}_joint)`} stroke="#00DAF3" strokeWidth="1" />
         </G>
-      ) : pose === 'paper' ? (
-        /* PAPER: All fingers flat and extended right */
+      ) : normalizedPose === 'paper' ? (
         <G>
-          {/* Index Finger */}
-          <G transform="rotate(-10 195 85)">
-            <Rect x="200" y="78" width="42" height="14" rx="6" fill="url(#roboFingerGrad)" />
-            <Circle cx="242" cy="85" r="7" fill="url(#roboJointGrad)" stroke="#00DAF3" strokeWidth="1" />
-            <Path d="M244 79 L295 81 C302 82 305 87 302 91 C300 95 294 95 288 94 L244 92 Z" fill="url(#roboFingerGrad)" />
+          {/* Index */}
+          <G transform="rotate(-10 198 86)">
+            <Rect x="200" y="79" width="42" height="14" rx="6" fill={`url(#${uid}_finger)`} />
+            <Circle cx="242" cy="86" r="7" fill={`url(#${uid}_joint)`} stroke="#00DAF3" strokeWidth="1" />
+            <Path d="M244 80 L295 82 C302 83 305 88 302 92 C300 96 294 96 288 95 L244 93 Z" fill={`url(#${uid}_finger)`} />
           </G>
-
-          {/* Middle Finger */}
-          <G transform="rotate(-2 195 105)">
-            <Rect x="208" y="98" width="45" height="15" rx="6" fill="url(#roboFingerGrad)" />
-            <Circle cx="253" cy="105" r="7" fill="url(#roboJointGrad)" stroke="#00DAF3" strokeWidth="1" />
-            <Path d="M255 99 L310 101 C318 102 320 107 318 111 C315 115 310 115 304 114 L255 112 Z" fill="url(#roboFingerGrad)" />
+          {/* Middle */}
+          <G transform="rotate(-2 204 106)">
+            <Rect x="206" y="99" width="46" height="15" rx="6" fill={`url(#${uid}_finger)`} />
+            <Circle cx="252" cy="106" r="7" fill={`url(#${uid}_joint)`} stroke="#00DAF3" strokeWidth="1" />
+            <Path d="M254 100 L312 102 C320 103 322 108 320 112 C317 116 312 116 306 115 L254 113 Z" fill={`url(#${uid}_finger)`} />
           </G>
-
-          {/* Ring Finger */}
-          <G transform="rotate(6 195 125)">
-            <Rect x="204" y="118" width="42" height="14" rx="6" fill="url(#roboFingerGrad)" />
-            <Circle cx="246" cy="125" r="7" fill="url(#roboJointGrad)" stroke="#00DAF3" strokeWidth="1" />
-            <Path d="M248 119 L298 121 C305 122 308 127 305 131 C302 135 296 135 290 134 L248 132 Z" fill="url(#roboFingerGrad)" />
+          {/* Ring */}
+          <G transform="rotate(6 202 126)">
+            <Rect x="202" y="119" width="42" height="14" rx="6" fill={`url(#${uid}_finger)`} />
+            <Circle cx="244" cy="126" r="7" fill={`url(#${uid}_joint)`} stroke="#00DAF3" strokeWidth="1" />
+            <Path d="M246 120 L298 122 C305 123 308 128 305 132 C302 136 296 136 290 135 L246 133 Z" fill={`url(#${uid}_finger)`} />
           </G>
-
           {/* Pinky */}
-          <G transform="rotate(14 195 145)">
-            <Rect x="195" y="138" width="36" height="13" rx="5" fill="url(#roboFingerGrad)" />
-            <Circle cx="231" cy="144" r="6" fill="url(#roboJointGrad)" stroke="#00DAF3" strokeWidth="1" />
-            <Path d="M233 139 L276 141 C282 142 284 146 282 149 C280 152 275 152 270 151 L233 149 Z" fill="url(#roboFingerGrad)" />
+          <G transform="rotate(14 194 146)">
+            <Rect x="194" y="139" width="36" height="13" rx="5.5" fill={`url(#${uid}_finger)`} />
+            <Circle cx="230" cy="145" r="6" fill={`url(#${uid}_joint)`} stroke="#00DAF3" strokeWidth="1" />
+            <Path d="M232 140 L276 142 C282 143 284 147 282 150 C280 153 275 153 270 152 L232 150 Z" fill={`url(#${uid}_finger)`} />
           </G>
-
-          {/* Thumb extended below */}
-          <G transform="rotate(28 175 130)">
-            <Rect x="180" y="125" width="34" height="16" rx="7" fill="url(#roboFingerGrad)" />
-            <Circle cx="214" cy="133" r="7" fill="url(#roboJointGrad)" stroke="#00DAF3" strokeWidth="1" />
-            <Path d="M216 126 L254 128 C260 129 262 134 260 137 C258 141 253 141 248 140 L216 139 Z" fill="url(#roboFingerGrad)" />
+          {/* Outstretched Thumb below palm */}
+          <G transform="rotate(34 170 154)">
+            <Rect x="172" y="148" width="32" height="15" rx="7" fill={`url(#${uid}_finger)`} />
+            <Circle cx="204" cy="155.5" r="6.5" fill={`url(#${uid}_joint)`} stroke="#00DAF3" strokeWidth="1" />
+            <Path d="M206 149 L244 151 C250 152 252 156 250 160 C248 163 243 163 238 162 L206 161 Z" fill={`url(#${uid}_finger)`} />
           </G>
         </G>
       ) : (
-        /* FIST / ROCK: Powerful curled robotic fist punching right */
         <G>
-          {/* Curled Knuckles Column */}
-          <G>
-            {/* Knuckle 1 (Top / Index) */}
-            <Rect x="198" y="78" width="38" height="20" rx="9" fill="url(#roboFingerGrad)" stroke="#4A607A" strokeWidth="1" />
-            <Circle cx="228" cy="88" r="6" fill="url(#roboJointGrad)" stroke="#00DAF3" strokeWidth="1" />
+          {/* FIST / ROCK */}
+          <Rect x="198" y="80" width="38" height="20" rx="9" fill={`url(#${uid}_finger)`} stroke="#4A607A" strokeWidth="1" />
+          <Circle cx="228" cy="90" r="5.5" fill={`url(#${uid}_joint)`} stroke="#00DAF3" strokeWidth="1" />
 
-            {/* Knuckle 2 (Middle) */}
-            <Rect x="206" y="98" width="40" height="20" rx="9" fill="url(#roboFingerGrad)" stroke="#4A607A" strokeWidth="1" />
-            <Circle cx="236" cy="108" r="6" fill="url(#roboJointGrad)" stroke="#00DAF3" strokeWidth="1" />
+          <Rect x="206" y="100" width="40" height="20" rx="9" fill={`url(#${uid}_finger)`} stroke="#4A607A" strokeWidth="1" />
+          <Circle cx="236" cy="110" r="5.5" fill={`url(#${uid}_joint)`} stroke="#00DAF3" strokeWidth="1" />
 
-            {/* Knuckle 3 (Ring) */}
-            <Rect x="202" y="118" width="38" height="20" rx="9" fill="url(#roboFingerGrad)" stroke="#4A607A" strokeWidth="1" />
-            <Circle cx="232" cy="128" r="6" fill="url(#roboJointGrad)" stroke="#00DAF3" strokeWidth="1" />
+          <Rect x="202" y="120" width="38" height="20" rx="9" fill={`url(#${uid}_finger)`} stroke="#4A607A" strokeWidth="1" />
+          <Circle cx="232" cy="130" r="5.5" fill={`url(#${uid}_joint)`} stroke="#00DAF3" strokeWidth="1" />
 
-            {/* Knuckle 4 (Pinky) */}
-            <Rect x="192" y="138" width="34" height="18" rx="8" fill="url(#roboFingerGrad)" stroke="#4A607A" strokeWidth="1" />
-            <Circle cx="218" cy="147" r="5" fill="url(#roboJointGrad)" stroke="#00DAF3" strokeWidth="1" />
-          </G>
+          <Rect x="192" y="140" width="34" height="18" rx="8" fill={`url(#${uid}_finger)`} stroke="#4A607A" strokeWidth="1" />
+          <Circle cx="218" cy="149" r="5" fill={`url(#${uid}_joint)`} stroke="#00DAF3" strokeWidth="1" />
 
-          {/* Clamped Thumb across front of knuckles */}
+          {/* Clamped Thumb */}
           <Path
-            d="M165 92 C180 84 200 86 215 96 C225 104 225 118 212 125 C198 132 178 128 168 116 Z"
-            fill="url(#roboFingerGrad)"
+            d="M166 98 C180 90 200 92 214 102 C224 110 223 124 210 130 C196 136 178 132 168 120 Z"
+            fill={`url(#${uid}_finger)`}
             stroke="#607693"
             strokeWidth="1.5"
           />
-          <Circle cx="204" cy="108" r="7" fill="url(#roboJointGrad)" stroke="#00DAF3" strokeWidth="1.5" />
-          <Circle cx="204" cy="108" r="3" fill="#FFFFFF" />
+          <Circle cx="202" cy="112" r="6.5" fill={`url(#${uid}_joint)`} stroke="#00DAF3" strokeWidth="1.5" />
+          <Circle cx="202" cy="112" r="2.5" fill="#FFFFFF" />
         </G>
       )}
     </Svg>
@@ -237,39 +219,32 @@ export function HumanHandIllustration({
   width?: number;
   height?: number;
 }) {
+  const uid = useSvgUid('human');
+  const normalizedPose = pose === 'rock' ? 'fist' : pose;
+
   return (
-    <Svg width={width} height={height} viewBox="0 0 320 220" fill="none">
+    <Svg width={width} height={height} viewBox="0 0 340 230" fill="none">
       <Defs>
-        {/* Navy Tech Suit Sleeve */}
-        <LinearGradient id="humanSleeveGrad" x1="1" y1="0" x2="0" y2="0.8">
+        <LinearGradient id={`${uid}_sleeve`} x1="1" y1="0" x2="0" y2="0.8">
           <Stop offset="0%" stopColor="#1E2842" />
           <Stop offset="50%" stopColor="#2D3B5C" />
           <Stop offset="100%" stopColor="#121828" />
         </LinearGradient>
 
-        {/* Red Glowing Wrist Gadget */}
-        <LinearGradient id="humanCuffGrad" x1="0" y1="0" x2="0" y2="1">
+        <LinearGradient id={`${uid}_cuff`} x1="0" y1="0" x2="0" y2="1">
           <Stop offset="0%" stopColor="#2A101A" />
           <Stop offset="50%" stopColor="#551425" />
           <Stop offset="100%" stopColor="#1E0A12" />
         </LinearGradient>
 
-        <LinearGradient id="humanRedGlow" x1="0" y1="0" x2="1" y2="0">
-          <Stop offset="0%" stopColor="#FF3B57" />
-          <Stop offset="50%" stopColor="#FF1744" />
-          <Stop offset="100%" stopColor="#FF6B81" />
-        </LinearGradient>
-
-        {/* 3D Stylized Warm Human Skin Gradient */}
-        <LinearGradient id="humanSkinGrad" x1="1" y1="0" x2="0" y2="1">
+        <LinearGradient id={`${uid}_skin`} x1="1" y1="0" x2="0" y2="1">
           <Stop offset="0%" stopColor="#FFD8B8" />
           <Stop offset="40%" stopColor="#F5B98A" />
           <Stop offset="80%" stopColor="#D98A55" />
           <Stop offset="100%" stopColor="#A8572A" />
         </LinearGradient>
 
-        {/* Shadow Skin Gradient */}
-        <LinearGradient id="humanShadowSkin" x1="0" y1="0" x2="0" y2="1">
+        <LinearGradient id={`${uid}_shadow`} x1="0" y1="0" x2="0" y2="1">
           <Stop offset="0%" stopColor="#D98A55" />
           <Stop offset="100%" stopColor="#8A401C" />
         </LinearGradient>
@@ -277,136 +252,114 @@ export function HumanHandIllustration({
 
       {/* Forearm / Navy Suit Sleeve */}
       <Path
-        d="M340 60 L220 70 C205 72 195 80 192 95 L185 150 C188 165 202 172 220 172 L340 180 Z"
-        fill="url(#humanSleeveGrad)"
+        d="M340 64 L236 74 C222 76 214 84 211 98 L206 152 C209 166 222 174 238 174 L340 182 Z"
+        fill={`url(#${uid}_sleeve)`}
       />
-      {/* Sleeve seam stitches */}
-      <Path d="M300 65 L295 177" stroke="#121828" strokeWidth="2.5" />
-      <Path d="M250 68 L244 173" stroke="#121828" strokeWidth="2.5" />
+      <Path d="M314 67 L310 179" stroke="#121828" strokeWidth="2.2" />
+      <Path d="M266 71 L261 175" stroke="#121828" strokeWidth="2.2" />
 
       {/* High-Tech Wrist Cuff */}
       <Rect
-        x="184"
-        y="75"
+        x="204"
+        y="78"
         width="30"
         height="90"
         rx="8"
-        fill="url(#humanCuffGrad)"
+        fill={`url(#${uid}_cuff)`}
         stroke="#FF3B57"
         strokeWidth="1.5"
       />
-      {/* Red Glowing LED Node / Status Display */}
-      <Rect x="194" y="108" width="14" height="24" rx="4" fill="#FF1744" />
-      <Rect x="197" y="113" width="8" height="14" rx="2" fill="#FFA1B0" />
+      <Rect x="213" y="111" width="14" height="24" rx="4" fill="#FF1744" />
+      <Rect x="216" y="116" width="8" height="14" rx="2" fill="#FFA1B0" />
 
-      {/* Hand Palm Flesh Core */}
+      {/* Hand Palm Core */}
       <Path
-        d="M190 85 C180 75 155 72 125 80 C100 88 90 102 90 125 C90 148 105 162 135 165 C165 168 185 155 190 145 Z"
-        fill="url(#humanSkinGrad)"
+        d="M208 88 C198 78 172 76 144 84 C122 90 112 104 112 126 C112 148 126 162 154 165 C182 168 202 156 208 146 Z"
+        fill={`url(#${uid}_skin)`}
       />
 
-      {/* ── FINGERS ACCORDING TO POSE (Facing Left) ── */}
-      {pose === 'scissors' ? (
-        /* SCISSORS: Index and middle fingers extended left in V shape */
+      {normalizedPose === 'scissors' ? (
         <G>
-          {/* Index Finger (Extended slightly upward left) */}
-          <G transform="rotate(7 125 95)">
+          {/* Index Finger (up-left) */}
+          <G transform="rotate(11 140 94)">
             <Path
-              d="M115 86 L65 88 C55 89 50 94 52 100 C54 105 60 105 68 104 L115 101 Z"
-              fill="url(#humanSkinGrad)"
+              d="M138 86 L64 88 C54 89 49 94 51 100 C53 105 59 105 67 104 L138 101 Z"
+              fill={`url(#${uid}_skin)`}
             />
-            {/* Knuckle crease */}
-            <Path d="M100 88 L102 101" stroke="url(#humanShadowSkin)" strokeWidth="1.5" />
-            <Path d="M78 89 L80 102" stroke="url(#humanShadowSkin)" strokeWidth="1.5" />
+            <Path d="M110 88 L112 101 M86 89 L88 102" stroke={`url(#${uid}_shadow)`} strokeWidth="1.5" />
           </G>
 
-          {/* Middle Finger (Extended straight forward left) */}
-          <G transform="rotate(-8 125 125)">
+          {/* Middle Finger (lower-left) */}
+          <G transform="rotate(-10 138 118)">
             <Path
-              d="M112 113 L56 115 C46 116 42 121 44 127 C46 132 52 132 60 131 L112 128 Z"
-              fill="url(#humanSkinGrad)"
+              d="M136 110 L54 112 C44 113 40 118 42 124 C44 129 50 129 58 128 L136 125 Z"
+              fill={`url(#${uid}_skin)`}
             />
-            {/* Knuckle crease */}
-            <Path d="M96 115 L98 128" stroke="url(#humanShadowSkin)" strokeWidth="1.5" />
-            <Path d="M74 116 L76 129" stroke="url(#humanShadowSkin)" strokeWidth="1.5" />
+            <Path d="M108 112 L110 125 M82 113 L84 126" stroke={`url(#${uid}_shadow)`} strokeWidth="1.5" />
           </G>
 
-          {/* Ring Finger (Curled Inward) */}
-          <Rect x="104" y="138" width="30" height="17" rx="8.5" fill="url(#humanSkinGrad)" />
-          {/* Pinky (Curled Inward) */}
-          <Rect x="114" y="153" width="26" height="15" rx="7.5" fill="url(#humanSkinGrad)" />
+          {/* Curled Ring & Pinky */}
+          <Rect x="124" y="138" width="30" height="17" rx="8.5" fill={`url(#${uid}_skin)`} stroke="#B36537" strokeWidth="1" />
+          <Rect x="134" y="153" width="26" height="15" rx="7.5" fill={`url(#${uid}_skin)`} stroke="#B36537" strokeWidth="1" />
 
-          {/* Thumb curled across front */}
+          {/* Thumb clamping curled ring & pinky */}
           <Path
-            d="M165 105 C155 95 140 96 125 106 C115 114 116 125 126 130 C138 135 150 130 158 120 Z"
-            fill="url(#humanSkinGrad)"
-            stroke="url(#humanShadowSkin)"
-            strokeWidth="1"
+            d="M182 134 C170 128 150 132 136 142 C128 148 130 158 140 162 C154 166 172 158 182 146 Z"
+            fill={`url(#${uid}_skin)`}
+            stroke="#B36537"
+            strokeWidth="1.2"
           />
         </G>
-      ) : pose === 'paper' ? (
-        /* PAPER: All fingers flat and extended left */
+      ) : normalizedPose === 'paper' ? (
         <G>
-          {/* Index Finger */}
-          <G transform="rotate(10 125 85)">
-            <Path d="M120 78 L68 80 C60 81 56 86 58 91 C60 95 66 95 74 94 L120 92 Z" fill="url(#humanSkinGrad)" />
-            <Path d="M98 80 L100 92" stroke="url(#humanShadowSkin)" strokeWidth="1.5" />
+          {/* Index */}
+          <G transform="rotate(10 142 86)">
+            <Path d="M140 79 L68 81 C60 82 56 87 58 92 C60 96 66 96 74 95 L140 93 Z" fill={`url(#${uid}_skin)`} />
+            <Path d="M106 81 L108 93" stroke={`url(#${uid}_shadow)`} strokeWidth="1.5" />
           </G>
-
-          {/* Middle Finger */}
-          <G transform="rotate(2 125 105)">
-            <Path d="M112 98 L52 100 C44 101 40 106 42 111 C45 115 50 115 58 114 L112 112 Z" fill="url(#humanSkinGrad)" />
-            <Path d="M90 100 L92 112" stroke="url(#humanShadowSkin)" strokeWidth="1.5" />
+          {/* Middle */}
+          <G transform="rotate(2 136 106)">
+            <Path d="M136 99 L52 101 C44 102 40 107 42 112 C45 116 50 116 58 115 L136 113 Z" fill={`url(#${uid}_skin)`} />
+            <Path d="M98 101 L100 113" stroke={`url(#${uid}_shadow)`} strokeWidth="1.5" />
           </G>
-
-          {/* Ring Finger */}
-          <G transform="rotate(-6 125 125)">
-            <Path d="M116 118 L64 120 C56 121 52 126 55 130 C58 134 64 134 72 133 L116 131 Z" fill="url(#humanSkinGrad)" />
-            <Path d="M94 120 L96 132" stroke="url(#humanShadowSkin)" strokeWidth="1.5" />
+          {/* Ring */}
+          <G transform="rotate(-6 138 126)">
+            <Path d="M138 119 L64 121 C56 122 52 127 55 131 C58 135 64 135 72 134 L138 132 Z" fill={`url(#${uid}_skin)`} />
+            <Path d="M104 121 L106 133" stroke={`url(#${uid}_shadow)`} strokeWidth="1.5" />
           </G>
-
           {/* Pinky */}
-          <G transform="rotate(-14 125 145)">
-            <Path d="M125 138 L84 140 C78 141 74 145 76 149 C78 152 84 152 90 151 L125 149 Z" fill="url(#humanSkinGrad)" />
-            <Path d="M106 140 L108 150" stroke="url(#humanShadowSkin)" strokeWidth="1.5" />
+          <G transform="rotate(-14 146 146)">
+            <Path d="M146 139 L84 141 C78 142 74 146 76 150 C78 153 84 153 90 152 L146 150 Z" fill={`url(#${uid}_skin)`} />
+            <Path d="M116 141 L118 151" stroke={`url(#${uid}_shadow)`} strokeWidth="1.5" />
           </G>
-
           {/* Thumb */}
-          <G transform="rotate(-28 145 130)">
-            <Path d="M140 125 L102 127 C96 128 92 133 94 137 C96 141 102 141 108 140 L140 139 Z" fill="url(#humanSkinGrad)" />
+          <G transform="rotate(-34 170 154)">
+            <Path d="M168 148 L104 150 C96 151 94 156 96 160 C98 163 104 163 110 162 L168 160 Z" fill={`url(#${uid}_skin)`} />
           </G>
         </G>
       ) : (
-        /* FIST / ROCK: Powerful human fist punching left (matches reference image!) */
         <G>
-          {/* Curled Knuckles Column (Facing Left) */}
-          <G>
-            {/* Knuckle 1 (Top / Index) */}
-            <Rect x="84" y="78" width="40" height="21" rx="10" fill="url(#humanSkinGrad)" stroke="#B36537" strokeWidth="1" />
-            <Path d="M102 82 C104 88 104 94 102 98" stroke="url(#humanShadowSkin)" strokeWidth="1.5" />
+          {/* FIST / ROCK */}
+          <Rect x="104" y="80" width="40" height="21" rx="10" fill={`url(#${uid}_skin)`} stroke="#B36537" strokeWidth="1" />
+          <Path d="M122 84 C124 90 124 96 122 100" stroke={`url(#${uid}_shadow)`} strokeWidth="1.5" />
 
-            {/* Knuckle 2 (Middle — Most Prominent) */}
-            <Rect x="74" y="98" width="44" height="22" rx="10.5" fill="url(#humanSkinGrad)" stroke="#B36537" strokeWidth="1" />
-            <Path d="M94 102 C96 108 96 114 94 118" stroke="url(#humanShadowSkin)" strokeWidth="1.5" />
+          <Rect x="94" y="100" width="44" height="22" rx="10.5" fill={`url(#${uid}_skin)`} stroke="#B36537" strokeWidth="1" />
+          <Path d="M114 104 C116 110 116 116 114 120" stroke={`url(#${uid}_shadow)`} strokeWidth="1.5" />
 
-            {/* Knuckle 3 (Ring) */}
-            <Rect x="80" y="119" width="42" height="21" rx="10" fill="url(#humanSkinGrad)" stroke="#B36537" strokeWidth="1" />
-            <Path d="M100 123 C102 129 102 135 100 139" stroke="url(#humanShadowSkin)" strokeWidth="1.5" />
+          <Rect x="100" y="121" width="42" height="21" rx="10" fill={`url(#${uid}_skin)`} stroke="#B36537" strokeWidth="1" />
+          <Path d="M120 125 C122 131 122 137 120 141" stroke={`url(#${uid}_shadow)`} strokeWidth="1.5" />
 
-            {/* Knuckle 4 (Pinky) */}
-            <Rect x="94" y="139" width="36" height="19" rx="9" fill="url(#humanSkinGrad)" stroke="#B36537" strokeWidth="1" />
-            <Path d="M112 143 C114 148 114 153 112 156" stroke="url(#humanShadowSkin)" strokeWidth="1.5" />
-          </G>
+          <Rect x="114" y="141" width="36" height="19" rx="9" fill={`url(#${uid}_skin)`} stroke="#B36537" strokeWidth="1" />
+          <Path d="M132 145 C134 150 134 155 132 158" stroke={`url(#${uid}_shadow)`} strokeWidth="1.5" />
 
-          {/* Clamped Thumb across front of knuckles */}
+          {/* Clamped Thumb */}
           <Path
-            d="M155 92 C140 84 120 86 105 96 C95 104 95 118 108 125 C122 132 142 128 152 116 Z"
-            fill="url(#humanSkinGrad)"
+            d="M174 98 C160 90 140 92 126 102 C116 110 117 124 130 130 C144 136 162 132 172 120 Z"
+            fill={`url(#${uid}_skin)`}
             stroke="#B36537"
-            strokeWidth="1.5"
+            strokeWidth="1.4"
           />
-          {/* Thumb knuckle fold line */}
-          <Path d="M125 96 C129 104 129 114 123 120" stroke="url(#humanShadowSkin)" strokeWidth="2" strokeLinecap="round" />
+          <Path d="M146 102 C150 110 150 119 144 125" stroke={`url(#${uid}_shadow)`} strokeWidth="2" strokeLinecap="round" />
         </G>
       )}
     </Svg>
@@ -417,185 +370,120 @@ export function HumanHandIllustration({
 // 3. 3D SELECTION CARD ILLUSTRATIONS (Rock, Paper, Scissors)
 // ────────────────────────────────────────────────────────────────────────────
 
-// 3a. Realistic 3D Rock / Boulder
 export function RockCardIllustration({ size = 72 }: { size?: number }) {
+  const uid = useSvgUid('rockCard');
   return (
     <Svg width={size} height={size} viewBox="0 0 100 100" fill="none">
       <Defs>
-        <RadialGradient id="rockHighlight" cx="35%" cy="30%" r="65%">
+        <RadialGradient id={`${uid}_hi`} cx="35%" cy="30%" r="65%">
           <Stop offset="0%" stopColor="#E2E8F0" />
           <Stop offset="35%" stopColor="#94A3B8" />
           <Stop offset="70%" stopColor="#475569" />
           <Stop offset="100%" stopColor="#1E293B" />
         </RadialGradient>
-        <LinearGradient id="rockFacet1" x1="0" y1="0" x2="1" y2="1">
+        <LinearGradient id={`${uid}_f1`} x1="0" y1="0" x2="1" y2="1">
           <Stop offset="0%" stopColor="#CBD5E1" />
           <Stop offset="100%" stopColor="#64748B" />
         </LinearGradient>
-        <LinearGradient id="rockFacet2" x1="1" y1="0" x2="0" y2="1">
+        <LinearGradient id={`${uid}_f2`} x1="1" y1="0" x2="0" y2="1">
           <Stop offset="0%" stopColor="#64748B" />
           <Stop offset="100%" stopColor="#334155" />
         </LinearGradient>
-        <LinearGradient id="rockShadow" x1="0" y1="0" x2="0" y2="1">
+        <LinearGradient id={`${uid}_sh`} x1="0" y1="0" x2="0" y2="1">
           <Stop offset="0%" stopColor="#334155" />
           <Stop offset="100%" stopColor="#0F172A" />
         </LinearGradient>
       </Defs>
 
-      {/* Ground Soft Glow/Shadow */}
       <Path d="M12 78 C25 88 75 88 88 78 C75 84 25 84 12 78 Z" fill="rgba(0, 218, 243, 0.25)" />
-
-      {/* Main Boulder Silhouette */}
-      <Polygon
-        points="30,18 62,14 84,32 88,64 74,82 34,84 14,68 12,38"
-        fill="url(#rockHighlight)"
-      />
-
-      {/* Facet Polygons for 3D Chiseled Look */}
-      <Polygon points="30,18 62,14 54,38 32,42" fill="url(#rockFacet1)" opacity="0.9" />
-      <Polygon points="62,14 84,32 68,48 54,38" fill="url(#rockFacet2)" opacity="0.8" />
-      <Polygon points="84,32 88,64 66,62 68,48" fill="url(#rockShadow)" opacity="0.85" />
-      <Polygon points="88,64 74,82 52,70 66,62" fill="url(#rockShadow)" opacity="0.95" />
-      <Polygon points="74,82 34,84 38,62 52,70" fill="url(#rockFacet2)" opacity="0.9" />
-      <Polygon points="34,84 14,68 26,52 38,62" fill="url(#rockShadow)" opacity="0.8" />
-      <Polygon points="14,68 12,38 32,42 26,52" fill="url(#rockFacet1)" opacity="0.85" />
+      <Polygon points="30,18 62,14 84,32 88,64 74,82 34,84 14,68 12,38" fill={`url(#${uid}_hi)`} />
+      <Polygon points="30,18 62,14 54,38 32,42" fill={`url(#${uid}_f1)`} opacity="0.9" />
+      <Polygon points="62,14 84,32 68,48 54,38" fill={`url(#${uid}_f2)`} opacity="0.8" />
+      <Polygon points="84,32 88,64 66,62 68,48" fill={`url(#${uid}_sh)`} opacity="0.85" />
+      <Polygon points="88,64 74,82 52,70 66,62" fill={`url(#${uid}_sh)`} opacity="0.95" />
+      <Polygon points="74,82 34,84 38,62 52,70" fill={`url(#${uid}_f2)`} opacity="0.9" />
+      <Polygon points="34,84 14,68 26,52 38,62" fill={`url(#${uid}_sh)`} opacity="0.8" />
+      <Polygon points="14,68 12,38 32,42 26,52" fill={`url(#${uid}_f1)`} opacity="0.85" />
       <Polygon points="12,38 30,18 32,42" fill="#E2E8F0" opacity="0.6" />
-
-      {/* Center Highlight Plateau */}
-      <Polygon points="32,42 54,38 68,48 66,62 52,70 38,62 26,52" fill="url(#rockFacet1)" opacity="0.7" />
-
-      {/* Crag detail lines */}
+      <Polygon points="32,42 54,38 68,48 66,62 52,70 38,62 26,52" fill={`url(#${uid}_f1)`} opacity="0.7" />
       <Path d="M38 62 L48 50 L64 54" stroke="#1E293B" strokeWidth="1.2" opacity="0.7" />
       <Path d="M52 70 L58 60" stroke="#0F172A" strokeWidth="1" opacity="0.8" />
     </Svg>
   );
 }
 
-// 3b. 3D Paper Document / Scroll
 export function PaperCardIllustration({ size = 72 }: { size?: number }) {
+  const uid = useSvgUid('paperCard');
   return (
     <Svg width={size} height={size} viewBox="0 0 100 100" fill="none">
       <Defs>
-        <LinearGradient id="paperSheetGrad" x1="0" y1="0" x2="1" y2="1">
+        <LinearGradient id={`${uid}_sheet`} x1="0" y1="0" x2="1" y2="1">
           <Stop offset="0%" stopColor="#FFFFFF" />
           <Stop offset="60%" stopColor="#F1F5F9" />
           <Stop offset="100%" stopColor="#CBD5E1" />
         </LinearGradient>
-        <LinearGradient id="paperClipGrad" x1="0" y1="0" x2="0" y2="1">
+        <LinearGradient id={`${uid}_clip`} x1="0" y1="0" x2="0" y2="1">
           <Stop offset="0%" stopColor="#94A3B8" />
           <Stop offset="50%" stopColor="#475569" />
           <Stop offset="100%" stopColor="#1E293B" />
         </LinearGradient>
       </Defs>
 
-      {/* Paper Drop Shadow */}
       <Path
         d="M26 22 L74 22 C78 22 81 25 81 29 L81 81 C81 85 78 88 74 88 L26 88 C22 88 19 85 19 81 L19 29 C19 25 22 22 26 22 Z"
         fill="rgba(0, 0, 0, 0.4)"
         transform="translate(4, 4)"
       />
-
-      {/* Main Paper Sheet (Angled slightly) */}
       <Path
         d="M26 18 L74 18 C78 18 81 21 81 25 L81 79 C81 83 78 86 74 86 L26 86 C22 86 19 83 19 79 L19 25 C19 21 22 18 26 18 Z"
-        fill="url(#paperSheetGrad)"
+        fill={`url(#${uid}_sheet)`}
         stroke="#E2E8F0"
         strokeWidth="1.5"
       />
-
-      {/* Top Clipboard Clip */}
-      <Rect x="38" y="12" width="24" height="12" rx="3" fill="url(#paperClipGrad)" stroke="#CBD5E1" strokeWidth="1" />
+      <Rect x="38" y="12" width="24" height="12" rx="3" fill={`url(#${uid}_clip)`} stroke="#CBD5E1" strokeWidth="1" />
       <Circle cx="50" cy="18" r="2.5" fill="#E2E8F0" />
-
-      {/* Ruled Text Lines on Document */}
       <Path d="M30 34 L70 34" stroke="#94A3B8" strokeWidth="2" strokeLinecap="round" />
       <Path d="M30 42 L70 42" stroke="#CBD5E1" strokeWidth="2" strokeLinecap="round" />
       <Path d="M30 50 L64 50" stroke="#CBD5E1" strokeWidth="2" strokeLinecap="round" />
       <Path d="M30 58 L70 58" stroke="#CBD5E1" strokeWidth="2" strokeLinecap="round" />
       <Path d="M30 66 L56 66" stroke="#CBD5E1" strokeWidth="2" strokeLinecap="round" />
       <Path d="M30 74 L68 74" stroke="#CBD5E1" strokeWidth="2" strokeLinecap="round" />
-
-      {/* Folded Bottom-Right Corner Accent */}
       <Path d="M69 86 L81 74 L69 74 Z" fill="#94A3B8" opacity="0.6" />
     </Svg>
   );
 }
 
-// 3c. 3D Scissors with Red Handles
 export function ScissorsCardIllustration({ size = 72 }: { size?: number }) {
+  const uid = useSvgUid('scissorsCard');
   return (
     <Svg width={size} height={size} viewBox="0 0 100 100" fill="none">
       <Defs>
-        <LinearGradient id="bladeSteel" x1="0" y1="0" x2="1" y2="1">
+        <LinearGradient id={`${uid}_blade`} x1="0" y1="0" x2="1" y2="1">
           <Stop offset="0%" stopColor="#FFFFFF" />
           <Stop offset="40%" stopColor="#E2E8F0" />
           <Stop offset="80%" stopColor="#94A3B8" />
           <Stop offset="100%" stopColor="#475569" />
         </LinearGradient>
-        <LinearGradient id="scissorRedHandle" x1="0" y1="0" x2="1" y2="1">
+        <LinearGradient id={`${uid}_handle`} x1="0" y1="0" x2="1" y2="1">
           <Stop offset="0%" stopColor="#FF4D6D" />
           <Stop offset="50%" stopColor="#E11D48" />
           <Stop offset="100%" stopColor="#9F1239" />
         </LinearGradient>
       </Defs>
 
-      {/* Shadow */}
       <Circle cx="48" cy="52" r="32" fill="rgba(255, 39, 87, 0.2)" />
-
-      {/* Blade 1 (Upper Left to Center) */}
-      <Path
-        d="M20 25 L48 48 L46 54 L14 31 Z"
-        fill="url(#bladeSteel)"
-        stroke="#CBD5E1"
-        strokeWidth="1"
-      />
-      {/* Blade 1 Cutting Bevel Line */}
+      <Path d="M20 25 L48 48 L46 54 L14 31 Z" fill={`url(#${uid}_blade)`} stroke="#CBD5E1" strokeWidth="1" />
       <Path d="M15 30 L46 52" stroke="#FFFFFF" strokeWidth="1" />
-
-      {/* Blade 2 (Lower Left to Center) */}
-      <Path
-        d="M20 75 L48 52 L46 46 L14 69 Z"
-        fill="url(#bladeSteel)"
-        stroke="#CBD5E1"
-        strokeWidth="1"
-      />
-      {/* Blade 2 Cutting Bevel Line */}
+      <Path d="M20 75 L48 52 L46 46 L14 69 Z" fill={`url(#${uid}_blade)`} stroke="#CBD5E1" strokeWidth="1" />
       <Path d="M15 70 L46 48" stroke="#FFFFFF" strokeWidth="1" />
-
-      {/* Pivot Screw in Center */}
       <Circle cx="48" cy="50" r="5" fill="#475569" stroke="#E2E8F0" strokeWidth="1.5" />
       <Circle cx="48" cy="50" r="2" fill="#E2E8F0" />
-
-      {/* Scissor Shorter Arm 1 to Handle */}
-      <Path d="M49 48 L64 38 L68 42 L52 52 Z" fill="url(#bladeSteel)" />
-      {/* Scissor Shorter Arm 2 to Handle */}
-      <Path d="M49 52 L64 62 L68 58 L52 48 Z" fill="url(#bladeSteel)" />
-
-      {/* Red Finger Loop 1 (Top Right) */}
-      <Path
-        d="M62 38 C58 30 65 18 76 18 C87 18 92 28 88 38 C84 48 72 48 62 38 Z"
-        fill="url(#scissorRedHandle)"
-        stroke="#FF758F"
-        strokeWidth="1.5"
-      />
-      {/* Inner Hole 1 */}
-      <Path
-        d="M68 34 C66 28 71 24 76 24 C81 24 84 28 82 34 C80 40 72 40 68 34 Z"
-        fill="#0C1527"
-      />
-
-      {/* Red Finger Loop 2 (Bottom Right) */}
-      <Path
-        d="M62 62 C58 70 65 82 76 82 C87 82 92 72 88 62 C84 52 72 52 62 62 Z"
-        fill="url(#scissorRedHandle)"
-        stroke="#FF758F"
-        strokeWidth="1.5"
-      />
-      {/* Inner Hole 2 */}
-      <Path
-        d="M68 66 C66 72 71 76 76 76 C81 76 84 72 82 66 C80 60 72 60 68 66 Z"
-        fill="#0C1527"
-      />
+      <Path d="M49 48 L64 38 L68 42 L52 52 Z" fill={`url(#${uid}_blade)`} />
+      <Path d="M49 52 L64 62 L68 58 L52 48 Z" fill={`url(#${uid}_blade)`} />
+      <Path d="M62 38 C58 30 65 18 76 18 C87 18 92 28 88 38 C84 48 72 48 62 38 Z" fill={`url(#${uid}_handle)`} stroke="#FF758F" strokeWidth="1.5" />
+      <Path d="M68 34 C66 28 71 24 76 24 C81 24 84 28 82 34 C80 40 72 40 68 34 Z" fill="#0C1527" />
+      <Path d="M62 62 C58 70 65 82 76 82 C87 82 92 72 88 62 C84 52 72 52 62 62 Z" fill={`url(#${uid}_handle)`} stroke="#FF758F" strokeWidth="1.5" />
+      <Path d="M68 66 C66 72 71 76 76 76 C81 76 84 72 82 66 C80 60 72 60 68 66 Z" fill="#0C1527" />
     </Svg>
   );
 }

@@ -8,8 +8,8 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
 import SpinWheel from "../game/SpinWheel";
+import { useAuth } from "../../context/authContext";
 
 export interface MobileSpinRoomProps {
   round: any;
@@ -90,7 +90,8 @@ export const MobileSpinRoom: React.FC<MobileSpinRoomProps> = ({
   playCoinSound,
   onOpenMobilePlayersSheet,
 }) => {
-  const router = useRouter();
+  const { language } = useAuth();
+  const isAM = language === "am";
   const playersForWheel = displayPlayers.length > 0 ? displayPlayers : previewPlayers;
   const activePlayers = round?.players || previewPlayers;
   const myPlayer = activePlayers.find((p: any) =>
@@ -125,13 +126,15 @@ export const MobileSpinRoom: React.FC<MobileSpinRoomProps> = ({
       bounces={false}
     >
       {/* Top Header Row (Back < on Left, Balance + Language in Center, Voice Mic on Right) */}
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", width: "100%", marginBottom: 4 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", width: "100%", marginBottom: 4, gap: 6 }}>
         {/* Left: Back < Button */}
         <TouchableOpacity
           onPress={onLeaveRoom}
+          accessibilityRole="button"
+          accessibilityLabel={isAM ? "ከክፍሉ ውጣ" : "Leave room"}
           style={{
-            width: 38,
-            height: 38,
+            width: 44,
+            height: 44,
             borderRadius: 12,
             backgroundColor: "#111827",
             borderWidth: 1,
@@ -145,18 +148,20 @@ export const MobileSpinRoom: React.FC<MobileSpinRoomProps> = ({
         </TouchableOpacity>
 
         {/* Center: Side-by-Side Balance Capsule + Language Switcher */}
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 }}>
           {/* Wallet Balance Capsule */}
           <TouchableOpacity
             onPress={onDeposit}
+            accessibilityRole="button"
+            accessibilityLabel={isAM ? "ቀሪ ሂሳብ እና ተቀማጭ" : "Wallet balance and deposit"}
             style={{
               flexDirection: "row",
               alignItems: "center",
               gap: 6,
               backgroundColor: "#111827",
               borderRadius: 12,
-              paddingHorizontal: 12,
-              height: 38,
+              paddingHorizontal: 10,
+              height: 44,
               borderWidth: 1,
               borderColor: "#1E293B",
             }}
@@ -165,20 +170,22 @@ export const MobileSpinRoom: React.FC<MobileSpinRoomProps> = ({
             <Ionicons name="wallet-outline" size={16} color="#00BFFF" />
             <View style={{ alignItems: "flex-start" }}>
               <Text style={{ color: "#64748b", fontSize: 7.5, fontWeight: "800", letterSpacing: 0.5, textTransform: "uppercase" }}>
-                BALANCE
+                {isAM ? "ቀሪ ሂሳብ" : "BALANCE"}
               </Text>
-              <Text style={{ color: "#ffffff", fontSize: 12, fontWeight: "900", fontFamily: "Space Grotesk, Inter, sans-serif" }}>
+              <Text style={{ color: "#ffffff", fontSize: 12, fontWeight: "900", fontFamily: "Space Grotesk, Inter, sans-serif" }} numberOfLines={1}>
                 {balance.toLocaleString()} ETB
               </Text>
             </View>
           </TouchableOpacity>
 
-          {/* Language Switcher Circular Button */}
+          {/* Language Switcher Button */}
           <TouchableOpacity
             onPress={onSwitchLanguage}
+            accessibilityRole="button"
+            accessibilityLabel={isAM ? "ቋንቋ ወደ እንግሊዝኛ ቀይር" : "Switch language to Amharic"}
             style={{
-              width: 38,
-              height: 38,
+              width: 44,
+              height: 44,
               borderRadius: 12,
               backgroundColor: "#111827",
               borderWidth: 1,
@@ -188,17 +195,19 @@ export const MobileSpinRoom: React.FC<MobileSpinRoomProps> = ({
             }}
             activeOpacity={0.75}
           >
-            <Ionicons name="globe-outline" size={17} color="#cbd5e1" />
+            <Ionicons name="globe-outline" size={18} color="#cbd5e1" />
           </TouchableOpacity>
         </View>
 
-        {/* Right: Voice Chat Mic Button (Spin History button removed so players stay in room) */}
+        {/* Right: Voice Chat Mic Button */}
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
           <TouchableOpacity
             onPress={onToggleMic}
+            accessibilityRole="button"
+            accessibilityLabel={micMuted ? (isAM ? "ማይክ ክፈት" : "Unmute microphone") : (isAM ? "ማይክ ዝጋ" : "Mute microphone")}
             style={{
-              width: 38,
-              height: 38,
+              width: 44,
+              height: 44,
               borderRadius: 12,
               backgroundColor: "#111827",
               borderWidth: 1,
@@ -215,14 +224,18 @@ export const MobileSpinRoom: React.FC<MobileSpinRoomProps> = ({
 
       {/* Round Subtitle & Current Pot Board */}
       <View style={{ alignItems: "center", marginVertical: 1 }}>
-        <Text style={{ color: "#64748b", fontSize: 10, fontWeight: "600" }}>
-          Round {round?.roundId ? round.roundId.slice(-4) : "c665"} / Bets open
+        <Text style={{ color: "#64748b", fontSize: 10.5, fontWeight: "600" }}>
+          {round?.roundId
+            ? (isAM
+                ? `ዙር #${round.roundId.slice(-4)} · ${round.status === "spinning" ? "በመሽከርከር ላይ" : round.status === "locked" ? "ተዘግቷል" : "ውርርድ ክፍት ነው"}`
+                : `Round #${round.roundId.slice(-4)} · ${round.status === "spinning" ? "Spinning" : round.status === "locked" ? "Locked" : "Bets open"}`)
+            : (isAM ? "ቀጥታ ክፍል · ዝግጁ" : "Live room · Ready")}
         </Text>
         <Text style={{ color: "#94a3b8", fontSize: 9.5, fontWeight: "800", letterSpacing: 1.1, textTransform: "uppercase", marginTop: 1 }}>
-          CURRENT POT
+          {isAM ? "ጠቅላላ ገንዳ" : "CURRENT POT"}
         </Text>
         <Text style={{ color: "#ef4444", fontSize: 26, fontWeight: "900", fontFamily: "Space Grotesk, Inter, sans-serif", marginTop: 1 }}>
-          {previewPot} ETB
+          {Number(previewPot || 0).toLocaleString()} ETB
         </Text>
       </View>
 
@@ -279,13 +292,13 @@ export const MobileSpinRoom: React.FC<MobileSpinRoomProps> = ({
             }}>
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
                 <Text style={{ color: "#64748b", fontSize: 10, fontWeight: "800", letterSpacing: 0.5, textTransform: "uppercase" }}>
-                  Your stake
+                  {isAM ? "ውርርድዎ" : "Your stake"}
                 </Text>
                 <View style={{ backgroundColor: "rgba(239, 68, 68, 0.2)", paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
-                  <Text style={{ color: "#ef4444", fontSize: 9, fontWeight: "900" }}>YOU</Text>
+                  <Text style={{ color: "#ef4444", fontSize: 9, fontWeight: "900" }}>{isAM ? "እርስዎ" : "YOU"}</Text>
                 </View>
               </View>
-              <Text style={{ color: "#ef4444", fontSize: 20, fontWeight: "900", fontFamily: "Space Grotesk, Inter, sans-serif", marginTop: 3 }}>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={{ color: "#ef4444", fontSize: 20, fontWeight: "900", fontFamily: "Space Grotesk, Inter, sans-serif", marginTop: 3 }}>
                 {myStake} ETB
               </Text>
             </View>
@@ -301,13 +314,13 @@ export const MobileSpinRoom: React.FC<MobileSpinRoomProps> = ({
             }}>
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
                 <Text style={{ color: "#64748b", fontSize: 10, fontWeight: "800", letterSpacing: 0.5, textTransform: "uppercase" }}>
-                  Win chance
+                  {isAM ? "የማሸነፍ እድል" : "Win chance"}
                 </Text>
                 <Text style={{ color: "#22c55e", fontSize: 10, fontWeight: "800" }}>
                   → {myWinPercent}%
                 </Text>
               </View>
-              <Text style={{ color: "#ffffff", fontSize: 20, fontWeight: "900", fontFamily: "Space Grotesk, Inter, sans-serif", marginTop: 3 }}>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={{ color: "#ffffff", fontSize: 20, fontWeight: "900", fontFamily: "Space Grotesk, Inter, sans-serif", marginTop: 3 }}>
                 {myWinPercent}%
               </Text>
             </View>
@@ -322,6 +335,8 @@ export const MobileSpinRoom: React.FC<MobileSpinRoomProps> = ({
                 <TouchableOpacity
                   disabled={Boolean(joinLoading || isSpinning || (round && round.players.length >= 5))}
                   onPress={() => onJoinRoom("5_PLAYER", 100)}
+                  accessibilityRole="button"
+                  accessibilityLabel={isAM ? "የ5 ተጫዋቾች ክፍል ይቀላቀሉ (100 ETB)" : "Join 5-player room for 100 ETB"}
                   style={{
                     width: "100%",
                     backgroundColor: "#ef4444",
@@ -341,8 +356,8 @@ export const MobileSpinRoom: React.FC<MobileSpinRoomProps> = ({
                   {joinLoading ? (
                     <ActivityIndicator size="small" color="#ffffff" />
                   ) : (
-                    <Text style={{ color: "#ffffff", fontSize: 15, fontWeight: "900", letterSpacing: 0.5 }}>
-                      JOIN 5-PLAYER ROOM · 100 ETB
+                    <Text style={{ color: "#ffffff", fontSize: 14.5, fontWeight: "900", letterSpacing: 0.4 }}>
+                      {isAM ? "የ5 ተጫዋች ክፍል ይቀላቀሉ · 100 ETB" : "Join 5-player room · 100 ETB"}
                     </Text>
                   )}
                 </TouchableOpacity>
@@ -350,6 +365,8 @@ export const MobileSpinRoom: React.FC<MobileSpinRoomProps> = ({
                 /* Once Joined: EXACTLY ONE BUTTON for Players & Odds */
                 <TouchableOpacity
                   onPress={onOpenMobilePlayersSheet}
+                  accessibilityRole="button"
+                  accessibilityLabel={isAM ? "በክፍሉ ያሉ ተጫዋቾችን ይመልከቱ" : "View players in room"}
                   style={{
                     width: "100%",
                     flexDirection: "row",
@@ -367,11 +384,13 @@ export const MobileSpinRoom: React.FC<MobileSpinRoomProps> = ({
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 9 }}>
                     <Ionicons name="people-outline" size={18} color="#ef4444" />
                     <Text style={{ color: "#ffffff", fontSize: 13.5, fontWeight: "800" }}>
-                      Players in Room ({playersForWheel.length}/5)
+                      {isAM ? `ተጫዋቾች (${playersForWheel.length}/5)` : `Players in Room (${playersForWheel.length}/5)`}
                     </Text>
                   </View>
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-                    <Text style={{ color: "#64748b", fontSize: 12, fontWeight: "600" }}>View odds</Text>
+                    <Text style={{ color: "#64748b", fontSize: 12, fontWeight: "600" }}>
+                      {isAM ? "እድሎችን ይዩ" : "View odds"}
+                    </Text>
                     <Ionicons name="chevron-forward" size={15} color="#64748b" />
                   </View>
                 </TouchableOpacity>
@@ -388,62 +407,28 @@ export const MobileSpinRoom: React.FC<MobileSpinRoomProps> = ({
               gap: 10,
             }}>
               {/* Header: Stake amount & Available Balance */}
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                <Text style={{ color: "#cbd5e1", fontSize: 12, fontWeight: "700" }}>Stake amount</Text>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 4 }}>
+                <Text style={{ color: "#cbd5e1", fontSize: 12, fontWeight: "700" }}>
+                  {isAM ? "የውርርድ መጠን" : "Stake amount"}
+                </Text>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                  <Text style={{ color: "#64748b", fontSize: 11, fontWeight: "600" }}>Available:</Text>
+                  <Text style={{ color: "#64748b", fontSize: 11, fontWeight: "600" }}>
+                    {isAM ? "ቀሪ:" : "Available:"}
+                  </Text>
                   <Text style={{ color: "#22c55e", fontSize: 12.5, fontWeight: "800" }}>{Math.floor(balance).toLocaleString()} ETB</Text>
                 </View>
               </View>
 
-              {/* Stepper + Quick Chips Row */}
-              <View style={{ flexDirection: "row", gap: 5, alignItems: "center" }}>
-                {/* Stepper [- 100 ETB +] */}
-                <View style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  backgroundColor: "#111827",
-                  borderRadius: 10,
-                  borderWidth: 1,
-                  borderColor: "#1E293B",
-                  height: 40, paddingHorizontal: 6,
-                }}>
-                  <TouchableOpacity
-                    onPress={() => {
-                      playCoinSound();
-                      if (round) setAddAmount(prev => Math.max(10, prev - 10));
-                      else setBetAmount(prev => Math.max(10, prev - 10));
-                    }}
-                    style={{ width: 28, height: 28, borderRadius: 6, backgroundColor: "rgba(255, 255, 255, 0.06)", alignItems: "center", justifyContent: "center" }}
-                  >
-                    <Ionicons name="remove" size={14} color="#cbd5e1" />
-                  </TouchableOpacity>
-
-                  <View style={{ paddingHorizontal: 6, alignItems: "center" }}>
-                    <Text style={{ color: "#ffffff", fontSize: 12.5, fontWeight: "900", fontFamily: "Space Grotesk, Inter, sans-serif" }}>
-                      {round ? addAmount : betAmount} <Text style={{ color: "#f59e0b", fontSize: 9.5 }}>ETB</Text>
-                    </Text>
-                  </View>
-
-                  <TouchableOpacity
-                    onPress={() => {
-                      playCoinSound();
-                      if (round) setAddAmount(prev => Math.min(10000, prev + 10));
-                      else setBetAmount(prev => Math.min(10000, prev + 10));
-                    }}
-                    style={{ width: 28, height: 28, borderRadius: 6, backgroundColor: "rgba(255, 255, 255, 0.06)", alignItems: "center", justifyContent: "center" }}
-                  >
-                    <Ionicons name="add" size={14} color="#cbd5e1" />
-                  </TouchableOpacity>
-                </View>
-
-                {/* Quick Increment Chips: +10, +50, +100, +500 */}
+              {/* Quick Increment Chips Row: +10, +50, +100, +500 (never squeezes at 360px) */}
+              <View style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
                 {[10, 50, 100, 500].map((val) => {
                   const isLocking = round && (round.status !== "waiting" || countdown <= 5);
                   return (
                     <TouchableOpacity
                       key={val}
                       disabled={Boolean(isLocking)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Add ${val} ETB to stake input`}
                       onPress={() => {
                         playCoinSound();
                         if (round) {
@@ -454,7 +439,7 @@ export const MobileSpinRoom: React.FC<MobileSpinRoomProps> = ({
                       }}
                       style={{
                         flex: 1,
-                        height: 40,
+                        height: 44,
                         borderRadius: 10,
                         backgroundColor: "#111827",
                         borderWidth: 1,
@@ -465,7 +450,7 @@ export const MobileSpinRoom: React.FC<MobileSpinRoomProps> = ({
                       }}
                       activeOpacity={0.75}
                     >
-                      <Text style={{ color: "#cbd5e1", fontSize: 12, fontWeight: "800", fontFamily: "Space Grotesk, Inter, sans-serif" }}>
+                      <Text style={{ color: "#cbd5e1", fontSize: 12.5, fontWeight: "800", fontFamily: "Space Grotesk, Inter, sans-serif" }}>
                         +{val}
                       </Text>
                     </TouchableOpacity>
@@ -473,9 +458,55 @@ export const MobileSpinRoom: React.FC<MobileSpinRoomProps> = ({
                 })}
               </View>
 
+              {/* Full-width Stepper Row [- 100 ETB +] (>=44px buttons) */}
+              <View style={{
+                flexDirection: "row",
+                alignItems: "center",
+                backgroundColor: "#111827",
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: "#1E293B",
+                height: 48,
+                paddingHorizontal: 4,
+              }}>
+                <TouchableOpacity
+                  onPress={() => {
+                    playCoinSound();
+                    if (round) setAddAmount(prev => Math.max(10, prev - 10));
+                    else setBetAmount(prev => Math.max(10, prev - 10));
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={isAM ? "ውርርድ በ10 ቀንስ" : "Decrease stake by 10 ETB"}
+                  style={{ width: 42, height: 42, borderRadius: 9, backgroundColor: "rgba(255, 255, 255, 0.06)", alignItems: "center", justifyContent: "center" }}
+                >
+                  <Ionicons name="remove" size={16} color="#cbd5e1" />
+                </TouchableOpacity>
+
+                <View style={{ flex: 1, alignItems: "center" }}>
+                  <Text style={{ color: "#ffffff", fontSize: 14, fontWeight: "900", fontFamily: "Space Grotesk, Inter, sans-serif" }}>
+                    {round ? addAmount : betAmount} <Text style={{ color: "#f59e0b", fontSize: 10.5 }}>ETB</Text>
+                  </Text>
+                </View>
+
+                <TouchableOpacity
+                  onPress={() => {
+                    playCoinSound();
+                    if (round) setAddAmount(prev => Math.min(10000, prev + 10));
+                    else setBetAmount(prev => Math.min(10000, prev + 10));
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={isAM ? "ውርርድ በ10 ጨምር" : "Increase stake by 10 ETB"}
+                  style={{ width: 42, height: 42, borderRadius: 9, backgroundColor: "rgba(255, 255, 255, 0.06)", alignItems: "center", justifyContent: "center" }}
+                >
+                  <Ionicons name="add" size={16} color="#cbd5e1" />
+                </TouchableOpacity>
+              </View>
+
               {/* Full-Width "Add to stake" Action */}
               <TouchableOpacity
                 disabled={Boolean(addLoading || joinLoading || (round && (round.status !== "waiting" || countdown <= 5)))}
+                accessibilityRole="button"
+                accessibilityLabel={isAM ? "ውርርድ ጨምር" : "Add to stake"}
                 onPress={() => {
                   playCoinSound();
                   if (round) onAddStake(addAmount);
@@ -483,27 +514,24 @@ export const MobileSpinRoom: React.FC<MobileSpinRoomProps> = ({
                 }}
                 style={{
                   width: "100%",
-                  backgroundColor: "#ef4444",
+                  backgroundColor: "#E11D48",
                   borderRadius: 12,
-                  height: 46,
+                  height: 48,
                   alignItems: "center",
                   justifyContent: "center",
-                  shadowColor: "#ef4444",
-                  shadowOffset: { width: 0, height: 3 },
-                  shadowOpacity: 0.4,
-                  shadowRadius: 8,
-                  elevation: 4,
                   opacity: Boolean(addLoading || joinLoading || (round && (round.status !== "waiting" || countdown <= 5))) ? 0.6 : 1,
                 }}
                 activeOpacity={0.85}
               >
                 {addLoading || joinLoading ? (
-                  <ActivityIndicator size="small" color="#ffffff" />
+                  <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
-                  <Text style={{ color: "#ffffff", fontSize: 14, fontWeight: "900", letterSpacing: 0.5 }}>
+                  <Text style={{ color: "#FFFFFF", fontSize: 14, fontWeight: "900", letterSpacing: 0.5 }}>
                     {round
-                      ? (round.status !== "waiting" || countdown <= 5 ? "LOCKED" : `Add to stake  +${addAmount} ETB`)
-                      : `Add to stake  +${betAmount} ETB`}
+                      ? (round.status !== "waiting" || countdown <= 5
+                          ? (isAM ? "ተዘግቷል" : "Locked")
+                          : (isAM ? `ውርርድ ጨምር +${addAmount} ETB` : `Add to stake +${addAmount} ETB`))
+                      : (isAM ? `ውርርድ ጨምር +${betAmount} ETB` : `Add to stake +${betAmount} ETB`)}
                   </Text>
                 )}
               </TouchableOpacity>
@@ -511,13 +539,15 @@ export const MobileSpinRoom: React.FC<MobileSpinRoomProps> = ({
               {/* View Players Row */}
               <TouchableOpacity
                 onPress={onOpenMobilePlayersSheet}
+                accessibilityRole="button"
+                accessibilityLabel={isAM ? "ተጫዋቾችን እና ድምጽን ይመልከቱ" : "View players, mics and odds"}
                 style={{
                   width: "100%",
                   flexDirection: "row",
                   alignItems: "center",
                   justifyContent: "space-between",
                   paddingHorizontal: 12,
-                  height: 38,
+                  minHeight: 44,
                   borderRadius: 10,
                   backgroundColor: "#111827",
                   borderWidth: 1,
@@ -528,11 +558,13 @@ export const MobileSpinRoom: React.FC<MobileSpinRoomProps> = ({
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
                   <Ionicons name="people-outline" size={15} color="#ef4444" />
                   <Text style={{ color: "#e2e8f0", fontSize: 12, fontWeight: "800" }}>
-                    Players ({playersForWheel.length})
+                    {isAM ? `ተጫዋቾች (${playersForWheel.length})` : `Players (${playersForWheel.length})`}
                   </Text>
                 </View>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                  <Text style={{ color: "#64748b", fontSize: 11, fontWeight: "600" }}>View mics & odds</Text>
+                  <Text style={{ color: "#64748b", fontSize: 11, fontWeight: "600" }}>
+                    {isAM ? "ድምጽ እና እድል" : "View mics & odds"}
+                  </Text>
                   <Ionicons name="chevron-forward" size={14} color="#64748b" />
                 </View>
               </TouchableOpacity>

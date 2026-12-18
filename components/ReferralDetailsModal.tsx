@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Modal, TouchableOpacity, ScrollView, ActivityIndicator, Platform } from 'react-native';
+import { View, Text, StyleSheet, Modal, TouchableOpacity, ScrollView, ActivityIndicator, Platform, Pressable, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { API_URL } from '../config';
+import { colors } from '../theme/tokens';
 
 interface ReferralDetailsModalProps {
   visible: boolean;
@@ -15,6 +16,17 @@ export default function ReferralDetailsModal({ visible, onClose, token, userId }
   const [loading, setLoading] = useState(true);
   const [referrals, setReferrals] = useState<any[]>([]);
   const [metrics, setMetrics] = useState<any>(null);
+  const { width } = useWindowDimensions();
+  const isCompact = width < 520;
+
+  useEffect(() => {
+    if (!visible || Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [visible, onClose]);
 
   useEffect(() => {
     if (!visible || !token) return;
@@ -50,32 +62,43 @@ export default function ReferralDetailsModal({ visible, onClose, token, userId }
 
   return (
     <Modal visible={visible} animated transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.overlay}>
+      <View style={[styles.overlay, isCompact && { padding: 12 }]}>
         {Platform.OS === 'ios' ? (
           <BlurView intensity={20} tint="dark" style={StyleSheet.absoluteFill} />
         ) : (
           <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.85)' }]} />
         )}
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel="Close referral records"
+        />
 
         <View style={styles.modalContent}>
-          <View style={styles.header}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Ionicons name="people-outline" size={24} color="#10b981" />
-              <Text style={styles.headerTitle}>
+          <View style={[styles.header, isCompact && { padding: 16 }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
+              <Ionicons name="people-outline" size={24} color={colors.success} />
+              <Text style={styles.headerTitle} numberOfLines={1}>
                 {userId ? "User Referral Network" : "Global Referral Records"}
               </Text>
             </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <Ionicons name="close" size={24} color="#a8a7d4" />
+            <TouchableOpacity
+              onPress={onClose}
+              style={styles.closeBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Close referral records"
+            >
+              <Ionicons name="close" size={22} color={colors.textMuted} />
             </TouchableOpacity>
           </View>
 
           {loading ? (
             <View style={styles.centerBox}>
-              <ActivityIndicator color="#10b981" size="large" />
+              <ActivityIndicator color={colors.success} size="large" />
             </View>
           ) : (
-            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20 }}>
+            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: isCompact ? 14 : 20 }}>
               
               {/* Metrics Header */}
               {metrics && (
@@ -104,37 +127,39 @@ export default function ReferralDetailsModal({ visible, onClose, token, userId }
                 {referrals.length === 0 ? (
                   <Text style={styles.emptyText}>No referral data available.</Text>
                 ) : (
-                  <>
-                    <View style={styles.trHeading}>
-                      {!userId && <Text style={[styles.th, { flex: 1.5 }]}>Referrer</Text>}
-                      <Text style={[styles.th, { flex: 1.5 }]}>Referred User</Text>
-                      <Text style={[styles.th, { flex: 1, textAlign: 'center' }]}>Games Played</Text>
-                      <Text style={[styles.th, { flex: 1, textAlign: 'right' }]}>Bonus Paid</Text>
-                    </View>
-
-                    {referrals.map((r, i) => (
-                      <View key={i} style={styles.tr}>
-                        {!userId && (
-                          <Text style={[styles.td, { flex: 1.5, fontWeight: '700', color: '#e5e3ff' }]}>
-                            {r.referrer_name || r.referrer_id.substring(0,8)}
-                          </Text>
-                        )}
-                        <Text style={[styles.td, { flex: 1.5 }]}>
-                          {r.referred_name || r.referred_id.substring(0,8)}
-                          {"\n"}
-                          <Text style={{ fontSize: 10, color: 'rgba(255,255,255,0.4)' }}>
-                            {r.joined_at && !isNaN(new Date(r.joined_at).getTime()) ? new Date(r.joined_at).toLocaleDateString() : '—'}
-                          </Text>
-                        </Text>
-                        <Text style={[styles.td, { flex: 1, textAlign: 'center', color: r.games_played > 0 ? '#10b981' : '#a8a7d4' }]}>
-                          {r.games_played}
-                        </Text>
-                        <Text style={[styles.td, { flex: 1, textAlign: 'right', color: '#00daf3' }]}>
-                          ETB {Number(r.bonus_amount)}
-                        </Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={isCompact} contentContainerStyle={{ flexGrow: 1 }}>
+                    <View style={{ flex: 1, minWidth: isCompact ? 460 : '100%' }}>
+                      <View style={styles.trHeading}>
+                        {!userId && <Text style={[styles.th, { flex: 1.5 }]}>Referrer</Text>}
+                        <Text style={[styles.th, { flex: 1.5 }]}>Referred User</Text>
+                        <Text style={[styles.th, { flex: 1, textAlign: 'center' }]}>Games Played</Text>
+                        <Text style={[styles.th, { flex: 1, textAlign: 'right' }]}>Bonus Paid</Text>
                       </View>
-                    ))}
-                  </>
+
+                      {referrals.map((r, i) => (
+                        <View key={i} style={styles.tr}>
+                          {!userId && (
+                            <Text style={[styles.td, { flex: 1.5, fontWeight: '700', color: colors.text }]}>
+                              {r.referrer_name || r.referrer_id.substring(0,8)}
+                            </Text>
+                          )}
+                          <Text style={[styles.td, { flex: 1.5 }]}>
+                            {r.referred_name || r.referred_id.substring(0,8)}
+                            {"\n"}
+                            <Text style={{ fontSize: 10, color: colors.textMuted }}>
+                              {r.joined_at && !isNaN(new Date(r.joined_at).getTime()) ? new Date(r.joined_at).toLocaleDateString() : '—'}
+                            </Text>
+                          </Text>
+                          <Text style={[styles.td, { flex: 1, textAlign: 'center', color: r.games_played > 0 ? colors.success : colors.textMuted }]}>
+                            {r.games_played}
+                          </Text>
+                          <Text style={[styles.td, { flex: 1, textAlign: 'right', color: colors.primary }]}>
+                            ETB {Number(r.bonus_amount)}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                  </ScrollView>
                 )}
               </View>
 
@@ -151,10 +176,10 @@ const styles = StyleSheet.create({
   modalContent: {
     width: '100%',
     maxWidth: 700,
-    backgroundColor: '#111128', // Same as admin modal
+    backgroundColor: colors.card,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+    borderColor: colors.borderStrong,
     overflow: 'hidden',
     maxHeight: '90%'
   },
@@ -162,13 +187,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 12,
     padding: 20,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.05)',
-    backgroundColor: 'rgba(255,255,255,0.02)'
+    borderBottomColor: colors.divider,
+    backgroundColor: colors.cardRaised
   },
-  headerTitle: { color: '#fff', fontSize: 18, fontWeight: '800' },
-  closeBtn: { padding: 4 },
+  headerTitle: { color: colors.text, fontSize: 18, fontWeight: '800', flexShrink: 1 },
+  closeBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceHover },
   centerBox: { padding: 60, alignItems: 'center', justifyContent: 'center' },
   
   metricsRow: {

@@ -4,7 +4,6 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { memo, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
-  Dimensions,
   FlatList,
   Platform,
   StatusBar,
@@ -14,6 +13,7 @@ import {
   View,
   useWindowDimensions,
   ScrollView,
+  AccessibilityInfo,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../../../context/authContext";
@@ -112,6 +112,9 @@ const RoundTab = memo(function RoundTab({
       }}
       style={[styles.tab, active && styles.tabActive]}
       activeOpacity={0.8}
+      accessibilityRole="tab"
+      accessibilityState={{ selected: active }}
+      accessibilityLabel={`Round ${index + 1}`}
     >
       <Text style={[styles.tabText, active && styles.tabTextActive]}>
         ROUND {index + 1}
@@ -137,9 +140,9 @@ export default function GameViewer() {
   const isDesktop = width >= 768;
   const layoutWidth = isDesktop ? 600 : Math.min(width, 480);
 
-  // Dynamic board cell dimensioning
+  // Dynamic board cell dimensioning (fits 3*CELL + 20px gaps + 32px padding cleanly inside layoutWidth)
   const paddedWidth = layoutWidth - (isDesktop ? 100 : 48);
-  const CELL = Math.min(Math.floor(paddedWidth / 3) - 12, 108);
+  const CELL = Math.min(Math.floor((paddedWidth - 20) / 3), 104);
 
   const { user } = useAuth();
   const myId = user?.id ?? null;
@@ -175,6 +178,18 @@ export default function GameViewer() {
   const [speedMultiplier, setSpeedMultiplier] = useState<1 | 2>(1);
 
   const winAnim = useRef(new Animated.Value(0)).current;
+  const [reducedMotion, setReducedMotion] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((val) => { if (active) setReducedMotion(Boolean(val)); })
+      .catch(() => {});
+    const sub = AccessibilityInfo.addEventListener?.("reduceMotionChanged", (val) => {
+      setReducedMotion(Boolean(val));
+    });
+    return () => { active = false; sub?.remove?.(); };
+  }, []);
 
   const currentRoundMoves = rounds[round] ?? [];
   const len = currentRoundMoves.length;
@@ -238,10 +253,14 @@ export default function GameViewer() {
 
   useEffect(() => {
     if (iWon && step === len) {
+      if (reducedMotion) {
+        winAnim.setValue(1);
+        return;
+      }
       winAnim.setValue(0);
-      Animated.timing(winAnim, { toValue: 1, duration: 650, useNativeDriver: true }).start();
+      Animated.timing(winAnim, { toValue: 1, duration: 650, useNativeDriver: Platform.OS !== "web" }).start();
     }
-  }, [iWon, step, len, winAnim]);
+  }, [iWon, step, len, reducedMotion, winAnim]);
 
   const next = () => { setIsPlaying(false); setStep(s => Math.min(s + 1, len)); };
   const prev = () => { setIsPlaying(false); setStep(s => Math.max(s - 1, 0)); };
@@ -294,6 +313,8 @@ export default function GameViewer() {
             }} 
             style={styles.premiumBackBtn}
             activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel="Return to dashboard"
           >
             <LinearGradient
               colors={['#00daf3', '#00b4cc']}
@@ -330,6 +351,8 @@ export default function GameViewer() {
               }}
               style={styles.backCircle}
               activeOpacity={0.75}
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
             >
               <Ionicons name="chevron-back" size={20} color="#ffffff" />
             </TouchableOpacity>
@@ -424,7 +447,7 @@ export default function GameViewer() {
             )}
 
             {/* High-Tech 3D XO Stadium Grid */}
-            <View style={[styles.stadiumBoard, { width: CELL * 3 + 40, alignSelf: 'center' }]}>
+            <View style={[styles.stadiumBoard, { width: CELL * 3 + 52, alignSelf: 'center' }]}>
               <View style={styles.gridContainer}>
                 {[0, 1, 2].map((r) => (
                   <View key={r} style={styles.gridRow}>
@@ -546,6 +569,9 @@ export default function GameViewer() {
                   onPress={toggleSpeed}
                   style={styles.speedToggleBtn}
                   activeOpacity={0.8}
+                  hitSlop={6}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Playback speed ${speedMultiplier}x`}
                 >
                   <Text style={styles.speedToggleText}>{speedMultiplier}x</Text>
                 </TouchableOpacity>
@@ -563,6 +589,7 @@ export default function GameViewer() {
                   disabled={step <= 0}
                   style={[styles.stepBtn, step <= 0 && styles.btnDisabled]}
                   activeOpacity={0.7}
+                  accessibilityRole="button"
                   accessibilityLabel="First Move"
                 >
                   <Ionicons name="play-skip-back" size={18} color="#cbd5e1" />
@@ -578,6 +605,7 @@ export default function GameViewer() {
                   disabled={step <= 0}
                   style={[styles.stepBtn, step <= 0 && styles.btnDisabled]}
                   activeOpacity={0.7}
+                  accessibilityRole="button"
                   accessibilityLabel="Previous Move"
                 >
                   <Ionicons name="chevron-back" size={24} color="#ffffff" />
@@ -592,6 +620,7 @@ export default function GameViewer() {
                   }}
                   style={styles.mainPlayBtn}
                   activeOpacity={0.85}
+                  accessibilityRole="button"
                   accessibilityLabel="Play / Pause"
                 >
                   <Ionicons
@@ -612,6 +641,7 @@ export default function GameViewer() {
                   disabled={step >= len}
                   style={[styles.stepBtn, step >= len && styles.btnDisabled]}
                   activeOpacity={0.7}
+                  accessibilityRole="button"
                   accessibilityLabel="Next Move"
                 >
                   <Ionicons name="chevron-forward" size={24} color="#ffffff" />
@@ -627,6 +657,7 @@ export default function GameViewer() {
                   disabled={step >= len}
                   style={[styles.stepBtn, step >= len && styles.btnDisabled]}
                   activeOpacity={0.7}
+                  accessibilityRole="button"
                   accessibilityLabel="Last Move"
                 >
                   <Ionicons name="play-skip-forward" size={18} color="#cbd5e1" />
@@ -657,9 +688,9 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   backCircle: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: '#12182b',
     borderWidth: 1.5,
     borderColor: 'rgba(255, 255, 255, 0.12)',
@@ -722,7 +753,8 @@ const styles = StyleSheet.create({
   } as any,
   playerColumn: {
     alignItems: 'center',
-    width: 90,
+    flex: 1,
+    minWidth: 0,
     gap: 6,
   },
   avatarRing: {
@@ -822,6 +854,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    minHeight: 38,
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 20,
@@ -1031,9 +1064,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#16203a',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.12)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    minHeight: 34,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   speedToggleText: {
     color: '#00daf3',

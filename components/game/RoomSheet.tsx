@@ -26,6 +26,8 @@ import { useAuth } from "../../context/authContext";
 import Avatar from "../ui/Avatar";
 import { API_URL } from "../../config";
 import { isAccountBanned } from "../BannedAccountBanner";
+import { useReducedMotion } from "../../lib/motion/useReducedMotion";
+import { colors } from "../../theme/tokens";
 
 export type RoomSheetMode = "STAKES" | "FRIENDS";
 
@@ -83,12 +85,23 @@ const RoomSheet = memo(function RoomSheet({
   const isEN = language === "en";
   const { user, token } = useAuth();
   const { height: screenHeight } = useWindowDimensions();
+  const reducedMotion = useReducedMotion();
 
   // Modal screen flow: "STAKES" -> "FRIENDS"
   const [currentView, setCurrentView] = useState<RoomSheetMode>(initialView || "STAKES");
   const [selectedStake, setSelectedStake] = useState<number | null>(25); // Defaults to first stake (25 ETB)
   const [searchQuery, setSearchQuery] = useState("");
+  const [searchFocused, setSearchFocused] = useState(false);
   const [invitedUsers, setInvitedUsers] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    if (Platform.OS !== "web" || typeof window === "undefined" || !visible) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [visible, onClose]);
 
   // Real backend friends and suggestions
   const [friendsList, setFriendsList] = useState<FriendUserItem[]>([]);
@@ -107,6 +120,7 @@ const RoomSheet = memo(function RoomSheet({
   const onPressInPlayNow = () => {
     try { playClickSound(); } catch {}
     haptics.impact();
+    if (reducedMotion) return;
     Animated.spring(playNowPressAnim, {
       toValue: 4,
       useNativeDriver: true,
@@ -116,6 +130,10 @@ const RoomSheet = memo(function RoomSheet({
   };
 
   const onPressOutPlayNow = () => {
+    if (reducedMotion) {
+      playNowPressAnim.setValue(0);
+      return;
+    }
     Animated.spring(playNowPressAnim, {
       toValue: 0,
       useNativeDriver: true,
@@ -127,6 +145,7 @@ const RoomSheet = memo(function RoomSheet({
   const onPressInFriend = () => {
     try { playClickSound(); } catch {}
     haptics.impact();
+    if (reducedMotion) return;
     Animated.spring(friendBtnPressAnim, {
       toValue: 3,
       useNativeDriver: true,
@@ -136,6 +155,10 @@ const RoomSheet = memo(function RoomSheet({
   };
 
   const onPressOutFriend = () => {
+    if (reducedMotion) {
+      friendBtnPressAnim.setValue(0);
+      return;
+    }
     Animated.spring(friendBtnPressAnim, {
       toValue: 0,
       useNativeDriver: true,
@@ -149,6 +172,10 @@ const RoomSheet = memo(function RoomSheet({
     haptics.tap();
     const next = !isExpanded;
     setIsExpanded(next);
+    if (reducedMotion) {
+      expandAnim.setValue(next ? 1 : 0);
+      return;
+    }
     Animated.spring(expandAnim, {
       toValue: next ? 1 : 0,
       useNativeDriver: true,
@@ -236,7 +263,7 @@ const RoomSheet = memo(function RoomSheet({
           .finally(() => setIsLoadingFriends(false));
 
         // Also fetch general active suggestions
-        fetch(`${API_URL}/friends/search?q=`, {
+        fetch(`${API_URL}/friends/search?q=&includeOnline=1`, {
           headers: {
             Authorization: `Bearer ${token}`,
             "Content-Type": "application/json",
@@ -252,7 +279,7 @@ const RoomSheet = memo(function RoomSheet({
                     id: s.id,
                     username: s.username,
                     displayName: s.display_name || s.username,
-                    isOnline: false, // Privacy protection: strangers do not leak presence
+                    isOnline: Boolean(s.is_online),
                     isFriend: false,
                     avatar: s.avatar || null,
                   }))
@@ -272,7 +299,7 @@ const RoomSheet = memo(function RoomSheet({
 
     setIsSearching(true);
     const timer = setTimeout(() => {
-      fetch(`${API_URL}/friends/search?q=${encodeURIComponent(q)}`, {
+      fetch(`${API_URL}/friends/search?q=${encodeURIComponent(q)}&includeOnline=1`, {
         headers: {
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",
@@ -297,7 +324,7 @@ const RoomSheet = memo(function RoomSheet({
                 id: s.id,
                 username: s.username,
                 displayName: s.display_name || s.username,
-                isOnline: false,
+                isOnline: Boolean(s.is_online),
                 isFriend: false,
                 avatar: s.avatar || null,
               }));
@@ -446,10 +473,16 @@ const RoomSheet = memo(function RoomSheet({
               <>
                 {/* Header */}
                 <View style={styles.headerRow}>
-                  <View style={{ flex: 1 }}>
+                  <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
                     <Text style={styles.sheetTitle}>{isEN ? "Choose your stake" : "መጠን ይምረጡ"}</Text>
                   </View>
-                  <TouchableOpacity onPress={onClose} style={styles.iconCircleBtn} activeOpacity={0.8}>
+                  <TouchableOpacity
+                    onPress={onClose}
+                    style={styles.iconCircleBtn}
+                    activeOpacity={0.8}
+                    accessibilityRole="button"
+                    accessibilityLabel={isEN ? "Close stake selector" : "ዝጋ"}
+                  >
                     <Ionicons name="close" size={20} color="rgba(255,255,255,0.7)" />
                   </TouchableOpacity>
                 </View>
@@ -466,6 +499,9 @@ const RoomSheet = memo(function RoomSheet({
                           <TouchableOpacity
                             key={item.amount}
                             activeOpacity={0.85}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: isSelected }}
+                            accessibilityLabel={`${item.amount} ETB`}
                             onPress={() => {
                               try { playTickSound(); } catch {}
                               haptics.tap();
@@ -516,6 +552,9 @@ const RoomSheet = memo(function RoomSheet({
                         onPressIn={onPressInPlayNow}
                         onPressOut={onPressOutPlayNow}
                         onPress={handlePlayNow}
+                        accessibilityRole="button"
+                        accessibilityState={{ disabled: selectedStake === null || isAccountBanned(user) }}
+                        accessibilityLabel={isEN ? `Find opponent for ${selectedStake || 25} ETB` : `ተጋጣሚ ፈልግ ${selectedStake || 25} ብር`}
                         style={[
                           styles.primaryPlayBtn,
                           (selectedStake === null || isAccountBanned(user)) && styles.primaryPlayBtnDisabled,
@@ -538,6 +577,7 @@ const RoomSheet = memo(function RoomSheet({
                             style={{ marginRight: 8 }}
                           />
                           <Text
+                            numberOfLines={1}
                             style={[
                               styles.primaryPlayText,
                               selectedStake === null && styles.primaryPlayTextDisabled,
@@ -566,16 +606,24 @@ const RoomSheet = memo(function RoomSheet({
                     }}
                     style={styles.iconCircleBtn}
                     activeOpacity={0.8}
+                    accessibilityRole="button"
+                    accessibilityLabel={isEN ? "Back to stakes" : "ወደ መጠን ተመለስ"}
                   >
                     <Ionicons name="chevron-back" size={20} color="#00daf3" />
                   </TouchableOpacity>
-                  <View style={{ flex: 1, marginLeft: 12 }}>
-                    <Text style={styles.sheetTitle}>{isEN ? "Play with Friend" : "ከጓደኛ ጋር ይጫወቱ"}</Text>
-                    <Text style={styles.sheetSubTitleText}>
+                  <View style={{ flex: 1, minWidth: 0, marginHorizontal: 10 }}>
+                    <Text style={styles.sheetTitle} numberOfLines={1}>{isEN ? "Play with Friend" : "ከጓደኛ ጋር ይጫወቱ"}</Text>
+                    <Text style={styles.sheetSubTitleText} numberOfLines={1}>
                       {isEN ? `Stake: ${selectedStake} Birr • 20% Comm.` : `ውርርድ: ${selectedStake} ብር`}
                     </Text>
                   </View>
-                  <TouchableOpacity onPress={onClose} style={styles.iconCircleBtn} activeOpacity={0.8}>
+                  <TouchableOpacity
+                    onPress={onClose}
+                    style={styles.iconCircleBtn}
+                    activeOpacity={0.8}
+                    accessibilityRole="button"
+                    accessibilityLabel={isEN ? "Close" : "ዝጋ"}
+                  >
                     <Ionicons name="close" size={20} color="rgba(255,255,255,0.7)" />
                   </TouchableOpacity>
                 </View>
@@ -585,6 +633,8 @@ const RoomSheet = memo(function RoomSheet({
                   flexDirection: 'row',
                   justifyContent: 'space-between',
                   alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: 8,
                   backgroundColor: 'rgba(255, 255, 255, 0.03)',
                   borderRadius: 14,
                   paddingHorizontal: 14,
@@ -593,7 +643,7 @@ const RoomSheet = memo(function RoomSheet({
                   borderWidth: 1,
                   borderColor: 'rgba(255, 255, 255, 0.06)',
                 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
                     <Ionicons name="wallet-outline" size={16} color="#00daf3" />
                     <Text style={{ color: 'rgba(255, 255, 255, 0.7)', fontSize: 12, fontWeight: '600' }}>
                       {isEN ? 'Balance:' : 'ሂሳብ:'}
@@ -631,6 +681,9 @@ const RoomSheet = memo(function RoomSheet({
                           key={item.amount}
                           disabled={isInsufficient}
                           activeOpacity={0.8}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: isSelected, disabled: isInsufficient }}
+                          accessibilityLabel={`${item.amount} Birr`}
                           onPress={() => {
                             try { playTickSound(); } catch {}
                             haptics.tap();
@@ -638,6 +691,7 @@ const RoomSheet = memo(function RoomSheet({
                           }}
                           style={{
                             flex: 1,
+                            minHeight: 44,
                             paddingVertical: 10,
                             borderRadius: 12,
                             backgroundColor: isSelected
@@ -676,7 +730,7 @@ const RoomSheet = memo(function RoomSheet({
                 </View>
 
                 {/* Search Bar Input */}
-                <View style={styles.searchBarWrapper}>
+                <View style={[styles.searchBarWrapper, searchFocused && { borderColor: colors.primary }]}>
                   <Ionicons name="search-outline" size={17} color="#8893a7" style={{ marginRight: 8 }} />
                   <TextInput
                     value={searchQuery}
@@ -685,10 +739,19 @@ const RoomSheet = memo(function RoomSheet({
                     placeholderTextColor="rgba(255,255,255,0.25)"
                     style={styles.searchInput}
                     autoCapitalize="none"
+                    onFocus={() => setSearchFocused(true)}
+                    onBlur={() => setSearchFocused(false)}
+                    accessibilityLabel={isEN ? "Search player username" : "የተጠቃሚ ስም ይፈልጉ"}
                   />
                   {isSearching && <ActivityIndicator size="small" color="#00daf3" style={{ marginRight: 6 }} />}
                   {searchQuery.length > 0 && (
-                    <TouchableOpacity onPress={() => setSearchQuery("")} activeOpacity={0.7}>
+                    <TouchableOpacity
+                      onPress={() => setSearchQuery("")}
+                      activeOpacity={0.7}
+                      hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                      accessibilityRole="button"
+                      accessibilityLabel={isEN ? "Clear search" : "ፍለጋ አጽዳ"}
+                    >
                       <Ionicons name="close-circle" size={16} color="#8893a7" />
                     </TouchableOpacity>
                   )}
@@ -837,8 +900,10 @@ const RoomSheet = memo(function RoomSheet({
                               onPress={() => handleAddFriend(userItem)}
                               style={styles.addFriendPlusBtn}
                               activeOpacity={0.8}
+                              accessibilityRole="button"
+                              accessibilityLabel={isEN ? `Add ${userItem.username} as friend` : `${userItem.username}ን ጓደኛ አድርግ`}
                             >
-                              <Ionicons name="add" size={17} color="#00daf3" />
+                              <Ionicons name="add" size={18} color="#00daf3" />
                             </TouchableOpacity>
                           </View>
                         </View>
@@ -948,9 +1013,9 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   iconCircleBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: "rgba(255, 255, 255, 0.06)",
     alignItems: "center",
     justifyContent: "center",
@@ -985,8 +1050,7 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0, 191, 255, 0.12)",
     borderColor: "#00BFFF",
     borderWidth: 2,
-    boxShadow: "0 0 20px rgba(0, 191, 255, 0.3)",
-  } as any,
+  },
   stakeCardInsufficient: {
     opacity: 0.5,
   },
@@ -1030,8 +1094,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#00BFFF",
     alignItems: "center",
     justifyContent: "center",
-    boxShadow: "0 2px 8px rgba(0, 191, 255, 0.4)",
-  } as any,
+  },
 
   // Balance Row
   balanceRow: {
@@ -1131,6 +1194,7 @@ const styles = StyleSheet.create({
     color: "#ffffff",
     fontSize: 13,
     fontWeight: "600",
+    ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as any) : {}),
   },
   listSection: {
     marginBottom: 6,
@@ -1207,7 +1271,8 @@ const styles = StyleSheet.create({
   },
   playerInfo: {
     flex: 1,
-    marginHorizontal: 12,
+    minWidth: 0,
+    marginHorizontal: 10,
     justifyContent: "center",
   },
   nameRow: {
@@ -1233,8 +1298,9 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   inviteBtn: {
-    paddingVertical: 7,
-    paddingHorizontal: 16,
+    minHeight: 44,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
     borderRadius: 10,
     minWidth: 72,
     alignItems: "center",
@@ -1262,9 +1328,9 @@ const styles = StyleSheet.create({
     color: "rgba(255, 255, 255, 0.3)",
   },
   addFriendPlusBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
+    width: 44,
+    height: 44,
+    borderRadius: 12,
     borderWidth: 1.5,
     borderColor: "#00daf3",
     backgroundColor: "rgba(0, 218, 243, 0.12)",

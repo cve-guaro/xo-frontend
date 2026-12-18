@@ -6,15 +6,16 @@ import {
   StyleSheet,
   TouchableOpacity,
   Animated,
-  Dimensions,
   Platform,
+  Pressable,
+  ScrollView,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { playNotificationChime, playTickSound } from '../lib/pinTickAudio';
 import { haptics } from '../lib/haptics';
-
-const { width } = Dimensions.get('window');
+import { useReducedMotion } from '../lib/motion/useReducedMotion';
 
 interface WelcomeBonusModalProps {
   visible: boolean;
@@ -24,9 +25,26 @@ interface WelcomeBonusModalProps {
 export default function WelcomeBonusModal({ visible, onClose }: WelcomeBonusModalProps) {
   const scale = useRef(new Animated.Value(0.85)).current;
   const opacity = useRef(new Animated.Value(0)).current;
+  const { width } = useWindowDimensions();
+  const isCompact = width < 380;
+  const reduceMotion = useReducedMotion();
+
+  useEffect(() => {
+    if (!visible || Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [visible, onClose]);
 
   useEffect(() => {
     if (visible) {
+      if (reduceMotion) {
+        scale.setValue(1);
+        opacity.setValue(1);
+        return;
+      }
       Animated.parallel([
         Animated.spring(scale, {
           toValue: 1,
@@ -44,7 +62,7 @@ export default function WelcomeBonusModal({ visible, onClose }: WelcomeBonusModa
       scale.setValue(0.85);
       opacity.setValue(0);
     }
-  }, [visible]);
+  }, [visible, reduceMotion]);
 
   if (!visible) return null;
 
@@ -57,26 +75,49 @@ export default function WelcomeBonusModal({ visible, onClose }: WelcomeBonusModa
   };
 
   return (
-    <Modal transparent visible={visible} animationType="fade">
-      <View style={styles.overlay}>
+    <Modal transparent visible={visible} animationType="fade" onRequestClose={onClose}>
+      <View style={[styles.overlay, isCompact && { padding: 14 }]}>
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel="Close welcome bonus"
+        />
         {/* Ambient Gold Halo */}
-        <View style={styles.glow} />
+        <View
+          pointerEvents="none"
+          style={[
+            styles.glow,
+            {
+              width: Math.min(width * 1.2, 500),
+              height: Math.min(width * 1.2, 500),
+            },
+          ]}
+        />
 
         <Animated.View style={[styles.container, { transform: [{ scale }], opacity }]}>
           <LinearGradient
             colors={['#141a2e', '#0d1220']}
             start={{ x: 0, y: 0 }}
             end={{ x: 0, y: 1 }}
-            style={styles.card}
+            style={[styles.card, isCompact && { padding: 20 }]}
           >
             {/* Top Close Button */}
             <TouchableOpacity
               onPress={handleClaim}
               style={styles.closeBtn}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Close welcome bonus"
             >
               <Ionicons name="close" size={20} color="#8b93a7" />
             </TouchableOpacity>
+
+            <ScrollView
+              style={{ width: '100%' }}
+              contentContainerStyle={{ alignItems: 'center' }}
+              showsVerticalScrollIndicator={false}
+            >
 
             {/* Header Icon */}
             <View style={styles.header}>
@@ -135,6 +176,7 @@ export default function WelcomeBonusModal({ visible, onClose }: WelcomeBonusModa
             <Text style={styles.footerNote}>
               Verify your profile in account settings to join ranked multiplayer matchmaking.
             </Text>
+            </ScrollView>
           </LinearGradient>
         </Animated.View>
       </View>
@@ -152,8 +194,6 @@ const styles = StyleSheet.create({
   },
   glow: {
     position: 'absolute',
-    width: Math.min(width * 1.2, 500),
-    height: Math.min(width * 1.2, 500),
     borderRadius: 250,
     backgroundColor: 'rgba(245, 182, 66, 0.08)',
     ...Platform.select({ web: { filter: 'blur(80px)' } as any }),
@@ -161,6 +201,7 @@ const styles = StyleSheet.create({
   container: {
     width: '100%',
     maxWidth: 420,
+    maxHeight: '90%',
     borderRadius: 28,
     overflow: 'hidden',
     borderWidth: 1.5,
@@ -178,11 +219,11 @@ const styles = StyleSheet.create({
   },
   closeBtn: {
     position: 'absolute',
-    top: 18,
-    right: 18,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    top: 12,
+    right: 12,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: '#161c2e',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',

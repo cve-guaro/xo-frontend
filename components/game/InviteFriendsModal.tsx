@@ -95,7 +95,7 @@ export default function InviteFriendsModal({
       : `🎮 በ XOET ላይ ወደ ${mode === "5_PLAYER" ? "5-ተጫዋች" : "የባቡር"} ስፒን ጨዋታዬ ይግቡ! ለመጫወት ሊንኩን ይጫኑ:`;
     const tgUrl = `https://t.me/share/url?url=${encodeURIComponent(inviteLink)}&text=${encodeURIComponent(shareText)}`;
     if (Platform.OS === "web" && typeof window !== "undefined") {
-      window.open(tgUrl, "_blank");
+      window.open(tgUrl, "_blank", "noopener,noreferrer");
     } else {
       Linking.openURL(tgUrl);
     }
@@ -258,7 +258,13 @@ export default function InviteFriendsModal({
           {/* Header Row: Back Button < and Search Bar (Exact Image 3 Match) */}
           <View style={s.headerRow}>
             {/* Back Button < */}
-            <TouchableOpacity onPress={onClose} style={s.backBtn} activeOpacity={0.8}>
+            <TouchableOpacity
+              onPress={onClose}
+              style={s.backBtn}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel={isEN ? "Close invite sheet" : "ዝጋ"}
+            >
               <Ionicons name="chevron-back" size={22} color="#ffffff" />
             </TouchableOpacity>
 
@@ -281,9 +287,11 @@ export default function InviteFriendsModal({
                     setSearchQuery("");
                     fetchFriends();
                   }}
-                  style={{ padding: 6 }}
+                  accessibilityRole="button"
+                  accessibilityLabel={isEN ? "Clear search" : "ፍለጋ አጽዳ"}
+                  style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", marginRight: -6 }}
                 >
-                  <Ionicons name="close-circle" size={16} color="#94a3b8" />
+                  <Ionicons name="close-circle" size={17} color="#94a3b8" />
                 </TouchableOpacity>
               )}
             </View>
@@ -373,6 +381,8 @@ export default function InviteFriendsModal({
                         <TouchableOpacity
                           disabled={addingId === item.id}
                           onPress={() => handleAddFriend(item)}
+                          accessibilityRole="button"
+                          accessibilityLabel={isEN ? `Add ${item.username} as friend` : `${item.username} እንደ ጓደኛ አክል`}
                           style={s.addFriendBtn}
                           activeOpacity={0.8}
                         >
@@ -398,6 +408,8 @@ export default function InviteFriendsModal({
                         <TouchableOpacity
                           disabled={invitingId === item.id}
                           onPress={() => handleInviteFriend(item)}
+                          accessibilityRole="button"
+                          accessibilityLabel={isEN ? `Invite ${item.username}` : `${item.username} ጋብዝ`}
                           style={s.inviteBtn}
                           activeOpacity={0.85}
                         >
@@ -595,9 +607,9 @@ const s = StyleSheet.create({
     marginBottom: 12,
   },
   backBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: "rgba(15, 23, 42, 0.85)",
     borderWidth: 1.5,
     borderColor: "rgba(255, 255, 255, 0.12)",
@@ -607,8 +619,8 @@ const s = StyleSheet.create({
   },
   searchBarContainer: {
     flex: 1,
-    height: 42,
-    borderRadius: 21,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: "rgba(15, 23, 42, 0.9)",
     borderWidth: 1.5,
     borderColor: "rgba(56, 189, 248, 0.25)",
@@ -625,6 +637,8 @@ const s = StyleSheet.create({
   },
   sectionHeader: {
     flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
     alignItems: "center",
     justifyContent: "space-between",
     marginBottom: 10,
@@ -735,9 +749,11 @@ const s = StyleSheet.create({
   addFriendBtn: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
     gap: 6,
+    minHeight: 44,
     backgroundColor: "#7c3aed",
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 14,
     borderWidth: 1,
@@ -752,9 +768,11 @@ const s = StyleSheet.create({
   inviteBtn: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
     gap: 6,
+    minHeight: 44,
     backgroundColor: "#EF4444",
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     paddingVertical: 7,
     borderRadius: 14,
     borderWidth: 1,

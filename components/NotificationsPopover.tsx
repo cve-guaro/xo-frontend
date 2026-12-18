@@ -18,10 +18,12 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/authContext';
+import { useToast } from '../context/ToastContext';
 import { API_URL } from '../config';
 import { SkeletonRow } from './SkeletonLoading';
 import { haptics } from '../lib/haptcs';
 import { playNotificationChime, playTickSound } from '../lib/pinTickAudio';
+import { useReducedMotion } from '../lib/motion/useReducedMotion';
 
 type FilterTab = 'all' | 'read' | 'unread';
 
@@ -82,9 +84,11 @@ export default function NotificationsPopover({
   onUnreadCountChange?: (count: number) => void;
 }) {
   const { token, language } = useAuth();
+  const toast = useToast();
   const isEN = language === 'en';
   const { width, height } = useWindowDimensions();
   const isMobile = width < 768;
+  const reduceMotion = useReducedMotion();
 
   const desktopTop = height < 680 ? 58 : 68;
   const desktopRight = width < 1024 ? 16 : 24;
@@ -99,6 +103,39 @@ export default function NotificationsPopover({
   const [unreadCount, setUnreadCount] = useState(0);
   const [activeTab, setActiveTab] = useState<FilterTab>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [addedUserIds, setAddedUserIds] = useState<Record<string, boolean>>({});
+  const [addingId, setAddingId] = useState<string | null>(null);
+
+  const handleAddBackFromNotif = useCallback(async (fromUserId: string, notifId: string, fromName?: string) => {
+    if (!token || !fromUserId || addingId) return;
+    setAddingId(notifId);
+    haptics.tap();
+    try {
+      const res = await fetch(`${API_URL}/friends/add`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ friendId: fromUserId }),
+      });
+      if (!res.ok) throw new Error('Failed to add friend');
+      setAddedUserIds((prev) => ({ ...prev, [fromUserId]: true }));
+      toast.success(
+        isEN ? 'Friend added' : 'ጓደኛ ታክሏል',
+        fromName ? (isEN ? `Added ${fromName} back` : `${fromName} ታክሏል`) : undefined
+      );
+      await fetch(`${API_URL}/notifications/user/${notifId}/read`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${token}`, 'x-platform': 'web' },
+      }).catch(() => {});
+      setNotifications((prev) => prev.map((n) => (n.id === notifId ? { ...n, read: true } : n)));
+    } catch {
+      toast.error(isEN ? 'Could not add friend' : 'ጓደኛ መጨመር አልተቻለም');
+    } finally {
+      setAddingId(null);
+    }
+  }, [token, addingId, toast, isEN]);
 
   // Animate UI Spring Physics Entrance
   const fadeAnim = React.useRef(new Animated.Value(0)).current;
@@ -107,6 +144,12 @@ export default function NotificationsPopover({
 
   useEffect(() => {
     if (visible) {
+      if (reduceMotion) {
+        fadeAnim.setValue(1);
+        slideAnim.setValue(0);
+        scaleAnim.setValue(1);
+        return;
+      }
       Animated.parallel([
         Animated.timing(fadeAnim, {
           toValue: 1,
@@ -133,9 +176,13 @@ export default function NotificationsPopover({
       slideAnim.setValue(isMobile ? 320 : -16);
       scaleAnim.setValue(0.95);
     }
-  }, [visible, isMobile]);
+  }, [visible, isMobile, reduceMotion]);
 
   const handleClose = useCallback(() => {
+    if (reduceMotion) {
+      onClose();
+      return;
+    }
     Animated.parallel([
       Animated.timing(fadeAnim, {
         toValue: 0,
@@ -150,7 +197,16 @@ export default function NotificationsPopover({
     ]).start(() => {
       onClose();
     });
-  }, [isMobile, onClose]);
+  }, [isMobile, onClose, reduceMotion]);
+
+  useEffect(() => {
+    if (!visible || Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') handleClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [visible, handleClose]);
 
   const fetchNotifications = useCallback(async (showRefresh = false) => {
     if (!visible) return;
@@ -334,14 +390,23 @@ export default function NotificationsPopover({
                 }}
                 style={s.closeCircle}
                 activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel={isEN ? "Close notifications" : "ዝጋ"}
               >
                 <Ionicons name={isMobile ? "chevron-down" : "arrow-back"} size={18} color="#FFFFFF" />
               </TouchableOpacity>
-              <Text style={s.headerTitle}>{isEN ? "Notifications" : "ማሳወቂያዎች"}</Text>
+              <Text style={s.headerTitle} numberOfLines={1}>{isEN ? "Notifications" : "ማሳወቂያዎች"}</Text>
             </View>
 
             {unreadCount > 0 && (
-              <TouchableOpacity onPress={markAllRead} activeOpacity={0.7} style={s.markAllBtn}>
+              <TouchableOpacity
+                onPress={markAllRead}
+                activeOpacity={0.7}
+                style={s.markAllBtn}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel={isEN ? "Mark all read" : "ሁሉንም አንብብ"}
+              >
                 <Ionicons name="checkmark-done" size={13} color="#00daf3" style={{ marginRight: 4 }} />
                 <Text style={s.markAllText}>{isEN ? "Mark all read" : "ሁሉንም አንብብ"}</Text>
               </TouchableOpacity>
@@ -360,8 +425,13 @@ export default function NotificationsPopover({
                 style={s.searchInput}
               />
               {searchQuery ? (
-                <TouchableOpacity onPress={() => setSearchQuery('')}>
-                  <Ionicons name="close-circle" size={15} color="#94a3b8" />
+                <TouchableOpacity
+                  onPress={() => setSearchQuery('')}
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel={isEN ? "Clear search" : "ፍለጋ አጽዳ"}
+                >
+                  <Ionicons name="close-circle" size={16} color="#94a3b8" />
                 </TouchableOpacity>
               ) : null}
             </View>
@@ -421,6 +491,10 @@ export default function NotificationsPopover({
                           n={item}
                           isLast={idx === list.length - 1}
                           markRead={markRead}
+                          isEN={isEN}
+                          isAdded={Boolean(item.meta?.fromUserId && addedUserIds[item.meta.fromUserId])}
+                          isAdding={addingId === item.id}
+                          onAddBack={handleAddBackFromNotif}
                         />
                       ))}
                     </View>
@@ -445,10 +519,27 @@ export default function NotificationsPopover({
   );
 }
 
-function NotificationItem({ n, isLast, markRead }: { n: any; isLast: boolean; markRead: (id: string) => void }) {
+function NotificationItem({
+  n,
+  isLast,
+  markRead,
+  isEN,
+  isAdded,
+  isAdding,
+  onAddBack,
+}: {
+  n: any;
+  isLast: boolean;
+  markRead: (id: string) => void;
+  isEN: boolean;
+  isAdded?: boolean;
+  isAdding?: boolean;
+  onAddBack?: (fromUserId: string, notifId: string, fromName?: string) => void;
+}) {
   const isUnread = !n.read;
   const rawTitle = cleanNoEmoji(n.title || 'Notification');
   const rawMessage = cleanNoEmoji(n.message || '');
+  const canAddBack = n.meta?.action === 'add_back' && Boolean(n.meta?.fromUserId);
 
   const getIconInfo = (type: string, title = '') => {
     const t = (type || '').toLowerCase();
@@ -463,8 +554,8 @@ function NotificationItem({ n, isLast, markRead }: { n: any; isLast: boolean; ma
     if (t.includes('deposit') || t.includes('wallet') || ttl.includes('deposit') || ttl.includes('top-up')) {
       return { icon: 'wallet', bg: 'rgba(16, 185, 129, 0.16)', iconColor: '#10b981', badgeIcon: 'add', badgeBg: '#10b981' };
     }
-    if (t.includes('friend') || ttl.includes('friend') || t.includes('invite') || ttl.includes('invite')) {
-      return { icon: 'person-add', bg: 'rgba(168, 85, 247, 0.16)', iconColor: '#a855f7', badgeIcon: 'people', badgeBg: '#a855f7' };
+    if (t.includes('friend') || ttl.includes('friend') || ttl.includes('follower') || t.includes('invite') || ttl.includes('invite')) {
+      return { icon: 'person-add', bg: 'rgba(0, 218, 243, 0.16)', iconColor: '#00daf3', badgeIcon: 'people', badgeBg: '#00daf3' };
     }
     if (t.includes('xo') || ttl.includes('xo') || t.includes('game') || ttl.includes('match') || ttl.includes('battle')) {
       return { icon: 'grid', bg: 'rgba(0, 218, 243, 0.16)', iconColor: '#00daf3', badgeIcon: 'game-controller', badgeBg: '#00daf3' };
@@ -481,34 +572,54 @@ function NotificationItem({ n, isLast, markRead }: { n: any; isLast: boolean; ma
   const info = getIconInfo(n.type, rawTitle);
 
   return (
-    <TouchableOpacity
-      activeOpacity={0.7}
-      onPress={() => {
-        haptics.tap();
-        if (isUnread) markRead(n.id);
-      }}
-      style={[s.itemRow, !isLast && s.itemBorder]}
-    >
-      {/* Icon with status badge */}
-      <View style={[s.avatarCircle, { backgroundColor: info.bg }]}>
-        <Ionicons name={info.icon as any} size={19} color={info.iconColor} />
-        <View style={[s.badgeCircle, { backgroundColor: info.badgeBg }]}>
-          <Ionicons name={info.badgeIcon as any} size={7} color="#07090e" />
+    <View style={[s.itemRow, !isLast && s.itemBorder]}>
+      <TouchableOpacity
+        activeOpacity={0.75}
+        onPress={() => {
+          haptics.tap();
+          if (isUnread) markRead(n.id);
+        }}
+        style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, flex: 1, minWidth: 0 }}
+      >
+        {/* Icon with status badge */}
+        <View style={[s.avatarCircle, { backgroundColor: info.bg }]}>
+          <Ionicons name={info.icon as any} size={19} color={info.iconColor} />
+          <View style={[s.badgeCircle, { backgroundColor: info.badgeBg }]}>
+            <Ionicons name={info.badgeIcon as any} size={7} color="#07090e" />
+          </View>
         </View>
-      </View>
 
-      {/* Main Content */}
-      <View style={s.itemContent}>
-        <View style={s.titleTimeRow}>
-          <Text style={[s.itemTitle, isUnread && s.itemTitleUnread]} numberOfLines={1}>
-            {rawTitle}
-          </Text>
-          {isUnread && <View style={s.unreadDot} />}
+        {/* Main Content */}
+        <View style={s.itemContent}>
+          <View style={s.titleTimeRow}>
+            <Text style={[s.itemTitle, isUnread && s.itemTitleUnread]} numberOfLines={1}>
+              {rawTitle}
+            </Text>
+            {isUnread && <View style={s.unreadDot} />}
+          </View>
+          <Text style={s.itemMessage} numberOfLines={3}>{rawMessage}</Text>
+          <Text style={s.itemTime}>{formatNotificationTime(n.created_at)}</Text>
         </View>
-        <Text style={s.itemMessage} numberOfLines={2}>{rawMessage}</Text>
-        <Text style={s.itemTime}>{formatNotificationTime(n.created_at)}</Text>
-      </View>
-    </TouchableOpacity>
+      </TouchableOpacity>
+
+      {canAddBack && (
+        <TouchableOpacity
+          disabled={Boolean(isAdded || isAdding)}
+          onPress={() => onAddBack?.(String(n.meta.fromUserId), String(n.id), n.meta.fromDisplayName || n.meta.fromUsername)}
+          activeOpacity={0.8}
+          accessibilityRole="button"
+          style={[s.addBackBtn, isAdded && s.addBackBtnDone]}
+        >
+          <Text style={[s.addBackBtnText, isAdded && s.addBackBtnTextDone]}>
+            {isAdded
+              ? (isEN ? 'Added' : 'ታክሏል')
+              : isAdding
+                ? '...'
+                : (isEN ? 'Add back' : 'ጨምር')}
+          </Text>
+        </TouchableOpacity>
+      )}
+    </View>
   );
 }
 
@@ -559,39 +670,45 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 10,
     marginBottom: 14,
   },
   headerTitleWrap: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    flex: 1,
+    minWidth: 0,
   },
   closeCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: '#0F172A',
     borderWidth: 1,
     borderColor: '#1E293B',
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   headerTitle: {
     color: '#FFFFFF',
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: '800',
     letterSpacing: -0.3,
     fontFamily: 'Inter, sans-serif',
+    flexShrink: 1,
   },
   markAllBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 11,
-    paddingVertical: 5.5,
+    minHeight: 36,
     borderRadius: 14,
     backgroundColor: 'rgba(0, 218, 243, 0.10)',
     borderWidth: 1,
     borderColor: 'rgba(0, 218, 243, 0.35)',
+    flexShrink: 0,
   },
   markAllText: {
     color: '#00daf3',
@@ -601,17 +718,19 @@ const s = StyleSheet.create({
   searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
     gap: 8,
     marginBottom: 14,
   },
   searchWrap: {
     flex: 1,
+    minWidth: 140,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#0F172A',
     borderRadius: 14,
     paddingHorizontal: 12,
-    height: 38,
+    height: 40,
     borderWidth: 1,
     borderColor: '#1E293B',
   },
@@ -737,6 +856,30 @@ const s = StyleSheet.create({
     fontSize: 10,
     fontWeight: '600',
     marginTop: 4,
+  },
+  addBackBtn: {
+    minHeight: 40,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    backgroundColor: '#00daf3',
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'center',
+    marginLeft: 8,
+    flexShrink: 0,
+  },
+  addBackBtnDone: {
+    backgroundColor: 'rgba(16, 185, 129, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.35)',
+  },
+  addBackBtnText: {
+    color: '#07090e',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  addBackBtnTextDone: {
+    color: '#34d399',
   },
   emptyWrap: {
     alignItems: 'center',

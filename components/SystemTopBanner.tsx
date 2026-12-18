@@ -166,10 +166,10 @@ export default function SystemTopBanner({
         <View style={s.leftCluster}>
           <Ionicons name={iconName} size={22} color={palette.iconColor} style={s.leftIcon} />
           <View style={s.copyCol}>
-            <Text style={[s.title, { color: palette.titleColor }]} numberOfLines={2}>
+            <Text style={[s.title, { color: palette.titleColor }]} numberOfLines={3}>
               {title}
             </Text>
-            <Text style={[s.subtitle, { color: palette.subtitleColor }]} numberOfLines={3}>
+            <Text style={[s.subtitle, { color: palette.subtitleColor }]} numberOfLines={5}>
               {subtitle}
             </Text>
           </View>
@@ -192,7 +192,7 @@ export default function SystemTopBanner({
             <TouchableOpacity
               onPress={onDismiss}
               activeOpacity={0.75}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
               style={s.closeBtn}
               accessibilityRole="button"
               accessibilityLabel="Dismiss notification banner"
@@ -271,20 +271,22 @@ const s = StyleSheet.create({
   actionBtn: {
     borderRadius: 999,
     paddingHorizontal: 18,
-    paddingVertical: 8,
-    minHeight: 36,
+    paddingVertical: 10,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   actionBtnText: {
     fontSize: 12.5,
     fontWeight: '800',
   },
   closeBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
 });

@@ -1,5 +1,5 @@
 // app/(authed)/admin/user-detail.tsx — Redesigned Admin User Details (dark theme)
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -20,7 +20,7 @@ import { useAuth } from '../../../context/authContext';
 import { API_URL } from '../../../config';
 import User360View from '../../../components/User360View';
 import { useAdminTheme } from './_layout';
-import { alpha } from '../../../components/admin/ui';
+import { alpha, darkenHex } from '../../../components/admin/ui';
 
 const fmt = (n: number) => {
   const num = Number(n || 0);
@@ -36,6 +36,8 @@ const timeFmt = (d: string) => {
 
 export default function UserDetail() {
   const { theme: C, isDark } = useAdminTheme();
+  const cyanFg = isDark ? C.accentCyan : darkenHex(C.accentCyan, 0.42);
+  const goldFg = isDark ? C.accentGold : darkenHex(C.accentGold, 0.38);
   const { token, user: authUser, fixUrl } = useAuth();
   const router = useRouter();
   const params = useLocalSearchParams();
@@ -55,6 +57,16 @@ export default function UserDetail() {
   const [gameDetailModal, setGameDetailModal] = useState<any>(null);
   const [txDetailModal, setTxDetailModal] = useState<any>(null);
   const [boardStep, setBoardStep] = useState(0);
+  const replayIntervalRef = useRef<any>(null);
+
+  useEffect(() => {
+    return () => {
+      if (replayIntervalRef.current) {
+        clearInterval(replayIntervalRef.current);
+        replayIntervalRef.current = null;
+      }
+    };
+  }, []);
   const [confirmAction, setConfirmAction] = useState<'ban' | 'delete' | null>(null);
   const [banModalVisible, setBanModalVisible] = useState(false);
   const [banTypeChoice, setBanTypeChoice] = useState<'temporary' | 'permanent'>('temporary');
@@ -181,9 +193,12 @@ export default function UserDetail() {
         gap: 12,
         ...(Platform.OS === 'web' ? { boxShadow: isDark ? '0 1px 3px rgba(0,0,0,0.2)' : '0 1px 3px rgba(0,0,0,0.04)' } : {}),
       }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: isMobile ? undefined : 1, minWidth: 0, width: isMobile ? '100%' : undefined }}>
           <TouchableOpacity
             onPress={() => router.back()}
+            hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+            accessibilityRole="button"
+            accessibilityLabel="Back to players"
             style={{
               width: 36,
               height: 36,
@@ -193,14 +208,15 @@ export default function UserDetail() {
               borderColor: C.border,
               alignItems: 'center',
               justifyContent: 'center',
+              flexShrink: 0,
             }}
           >
             <Ionicons name="arrow-back" size={16} color={C.onSurface} />
           </TouchableOpacity>
 
-          <View>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Text style={{ fontSize: 16, fontWeight: '800', color: C.onSurface }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <Text style={{ fontSize: 16, fontWeight: '800', color: C.onSurface, flexShrink: 1 }} numberOfLines={1}>
                 {targetUser.display_name || targetUser.username || 'User Profile'}
               </Text>
               <View style={{
@@ -208,13 +224,14 @@ export default function UserDetail() {
                 paddingVertical: 2,
                 borderRadius: 6,
                 backgroundColor: alpha(C.primary, 0.12),
+                flexShrink: 0,
               }}>
                 <Text style={{ color: C.primary, fontSize: 10, fontWeight: '800' }}>
                   #{targetUser.id.slice(0, 8).toUpperCase()}
                 </Text>
               </View>
             </View>
-            <Text style={{ fontSize: 11, color: C.onSurfaceVariant, marginTop: 2 }}>
+            <Text style={{ fontSize: 11, color: C.onSurfaceVariant, marginTop: 2 }} numberOfLines={2}>
               @{targetUser.username || 'unknown'} · {targetUser.number || 'No phone'} · Joined {timeFmt(targetUser.created_at)}
             </Text>
           </View>
@@ -319,18 +336,18 @@ export default function UserDetail() {
         });
 
         return (
-          <Modal visible transparent animationType="fade">
+          <Modal visible transparent animationType="fade" onRequestClose={() => { setGameDetailModal(null); setBoardStep(0); }}>
             <ScrollView
               style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' }}
-              contentContainerStyle={{ justifyContent: 'center', alignItems: 'center', padding: 24, minHeight: '100%' }}
+              contentContainerStyle={{ justifyContent: 'center', alignItems: 'center', padding: 16, minHeight: '100%' }}
             >
               <View style={[s.modalContainer, { backgroundColor: C.surface, borderColor: C.border }]}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                  <Text style={s.modalTitle}>Game Replay</Text>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, gap: 8 }}>
+                  <Text style={[s.modalTitle, { color: C.onSurface }]}>Game Replay</Text>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                     {isAnomaly && (
                       <View style={[s.modalPill, { backgroundColor: C.errorContainer, borderColor: C.error }]}>
-                        <Text style={{ color: C.error, fontSize: 9, fontWeight: '800' }}>⚠ ANOMALY</Text>
+                        <Text style={{ color: C.error, fontSize: 9, fontWeight: '800' }}>ANOMALY</Text>
                       </View>
                     )}
                     <View style={[s.modalPill, { backgroundColor: won ? alpha(C.success, 0.08) : C.errorContainer, borderColor: won ? C.success : C.error }]}>
@@ -344,7 +361,7 @@ export default function UserDetail() {
                 {isAnomaly && (
                   <View style={[s.modalAlert, { backgroundColor: C.errorContainer, borderColor: C.error }]}>
                     <Text style={{ color: C.error, fontSize: 10, fontWeight: '800', marginBottom: 4 }}>
-                      ⚠ ANOMALY: Both Players Lost
+                      ANOMALY: Both Players Lost
                     </Text>
                     <Text style={{ color: C.onSurfaceVariant, fontSize: 9, lineHeight: 14 }}>
                       This game completed with no winner recorded. Both players were charged {fmt(Number(g.bet_amount || 0))} ETB.
@@ -354,36 +371,36 @@ export default function UserDetail() {
 
                 <View style={s.modalInfoGrid}>
                   <View style={s.infoRow}>
-                    <Text style={s.infoLabel}>Game ID</Text>
-                    <Text style={s.infoValue}>{g.id?.slice(0, 8)}</Text>
+                    <Text style={[s.infoLabel, { color: C.onSurfaceVariant }]}>Game ID</Text>
+                    <Text style={[s.infoValue, { color: C.onSurface }]}>{g.id?.slice(0, 8)}</Text>
                   </View>
                   <View style={s.infoRow}>
-                    <Text style={s.infoLabel}>Bet</Text>
-                    <Text style={[s.infoValue, { fontWeight: '800' }]}>ETB {fmt(Number(g.bet_amount || 0))}</Text>
+                    <Text style={[s.infoLabel, { color: C.onSurfaceVariant }]}>Bet</Text>
+                    <Text style={[s.infoValue, { color: C.onSurface, fontWeight: '800' }]}>ETB {fmt(Number(g.bet_amount || 0))}</Text>
                   </View>
                   <View style={s.infoRow}>
-                    <Text style={{ color: C.accentCyan, fontSize: 9, fontWeight: '700' }}>✕ {g.player_x_name || g.player_x?.slice(0, 6)}</Text>
-                    <Text style={s.infoValueSmall}>{g.player_x_number || ''}</Text>
+                    <Text style={{ color: cyanFg, fontSize: 10, fontWeight: '700' }}>X · {g.player_x_name || g.player_x?.slice(0, 6)}</Text>
+                    <Text style={[s.infoValueSmall, { color: C.onSurfaceVariant }]}>{g.player_x_number || ''}</Text>
                   </View>
                   <View style={s.infoRow}>
-                    <Text style={{ color: '#F43F5E', fontSize: 9, fontWeight: '700' }}>○ {g.player_o_name || g.player_o?.slice(0, 6)}</Text>
-                    <Text style={s.infoValueSmall}>{g.player_o_number || ''}</Text>
+                    <Text style={{ color: '#F43F5E', fontSize: 10, fontWeight: '700' }}>O · {g.player_o_name || g.player_o?.slice(0, 6)}</Text>
+                    <Text style={[s.infoValueSmall, { color: C.onSurfaceVariant }]}>{g.player_o_number || ''}</Text>
                   </View>
                   <View style={s.infoRow}>
-                    <Text style={s.infoLabel}>Duration</Text>
-                    <Text style={s.infoValue}>{duration > 0 ? `${Math.floor(duration / 60)}m ${duration % 60}s` : '—'}</Text>
+                    <Text style={[s.infoLabel, { color: C.onSurfaceVariant }]}>Duration</Text>
+                    <Text style={[s.infoValue, { color: C.onSurface }]}>{duration > 0 ? `${Math.floor(duration / 60)}m ${duration % 60}s` : '—'}</Text>
                   </View>
                   <View style={s.infoRow}>
-                    <Text style={s.infoLabel}>Status</Text>
-                    <Text style={{ color: C.accentGold, fontSize: 9, fontWeight: '800' }}>{g.status}</Text>
+                    <Text style={[s.infoLabel, { color: C.onSurfaceVariant }]}>Status</Text>
+                    <Text style={{ color: goldFg, fontSize: 10, fontWeight: '800' }}>{g.status}</Text>
                   </View>
                 </View>
 
                 {moves.length > 0 && (
                   <View style={s.replaySection}>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                      <Text style={s.sectionKicker}>BOARD REPLAY</Text>
-                      <Text style={s.sectionMeta}>Move {boardStep}/{moves.length}</Text>
+                      <Text style={[s.sectionKicker, { color: C.onSurfaceVariant }]}>BOARD REPLAY</Text>
+                      <Text style={[s.sectionMeta, { color: C.onSurfaceVariant }]}>Move {boardStep}/{moves.length}</Text>
                     </View>
 
                     <View style={[s.boardWrap, { backgroundColor: C.surfaceContainerLow, borderColor: C.border }]}>
@@ -407,7 +424,7 @@ export default function UserDetail() {
                                   borderRadius: row === 0 && col === 0 ? 8 : row === 0 && col === 2 ? 8 : row === 2 && col === 0 ? 8 : row === 2 && col === 2 ? 8 : 0,
                                 }}
                               >
-                                <Text style={{ fontSize: 20, fontWeight: '800', color: sym === 'X' ? C.accentCyan : sym === 'O' ? '#F43F5E' : 'transparent' }}>
+                                <Text style={{ fontSize: 20, fontWeight: '800', color: sym === 'X' ? cyanFg : sym === 'O' ? '#F43F5E' : 'transparent' }}>
                                   {sym || '·'}
                                 </Text>
                               </View>
@@ -418,30 +435,39 @@ export default function UserDetail() {
                     </View>
 
                     <View style={s.boardControls}>
-                      <TouchableOpacity onPress={() => setBoardStep(0)} style={s.navBtn} activeOpacity={0.6}>
+                      <TouchableOpacity onPress={() => setBoardStep(0)} style={s.navBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityLabel="First move" activeOpacity={0.6}>
                         <Ionicons name="play-skip-back" size={14} color={C.onSurfaceVariant} />
                       </TouchableOpacity>
-                      <TouchableOpacity onPress={() => setBoardStep(p => Math.max(0, p - 1))} style={s.navBtn} activeOpacity={0.6}>
+                      <TouchableOpacity onPress={() => setBoardStep(p => Math.max(0, p - 1))} style={s.navBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityLabel="Previous move" activeOpacity={0.6}>
                         <Ionicons name="caret-back" size={18} color={C.onSurfaceVariant} />
                       </TouchableOpacity>
                       <TouchableOpacity
                         onPress={() => {
+                          if (replayIntervalRef.current) {
+                            clearInterval(replayIntervalRef.current);
+                            replayIntervalRef.current = null;
+                          }
                           let step = 0;
-                          const iv = setInterval(() => {
+                          replayIntervalRef.current = setInterval(() => {
                             step++;
                             setBoardStep(step);
-                            if (step >= moves.length) clearInterval(iv);
+                            if (step >= moves.length && replayIntervalRef.current) {
+                              clearInterval(replayIntervalRef.current);
+                              replayIntervalRef.current = null;
+                            }
                           }, 400);
                         }}
+                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                        accessibilityLabel="Play replay"
                         style={[s.navBtn, { width: 32, height: 32, borderRadius: 16, backgroundColor: C.primaryContainer, alignItems: 'center', justifyContent: 'center' }]}
                         activeOpacity={0.6}
                       >
                         <Ionicons name="play" size={14} color={C.primary} />
                       </TouchableOpacity>
-                      <TouchableOpacity onPress={() => setBoardStep(p => Math.min(moves.length, p + 1))} style={s.navBtn} activeOpacity={0.6}>
+                      <TouchableOpacity onPress={() => setBoardStep(p => Math.min(moves.length, p + 1))} style={s.navBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityLabel="Next move" activeOpacity={0.6}>
                         <Ionicons name="caret-forward" size={18} color={C.onSurfaceVariant} />
                       </TouchableOpacity>
-                      <TouchableOpacity onPress={() => setBoardStep(moves.length)} style={s.navBtn} activeOpacity={0.6}>
+                      <TouchableOpacity onPress={() => setBoardStep(moves.length)} style={s.navBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityLabel="Last move" activeOpacity={0.6}>
                         <Ionicons name="play-skip-forward" size={14} color={C.onSurfaceVariant} />
                       </TouchableOpacity>
                     </View>
@@ -450,7 +476,7 @@ export default function UserDetail() {
 
                 {moves.length > 0 && (
                   <View style={s.timelineSection}>
-                    <Text style={s.sectionKicker}>MOVE TIMELINE</Text>
+                    <Text style={[s.sectionKicker, { color: C.onSurfaceVariant }]}>MOVE TIMELINE</Text>
                     <View style={s.timelineWrap}>
                       {moves.map((m: any, i: number) => {
                         const sym = m.symbol || m.player || (i % 2 === 0 ? 'X' : 'O');
@@ -465,7 +491,7 @@ export default function UserDetail() {
                             activeOpacity={0.6}
                           >
                             <Text style={{ color: C.onSurfaceVariant, fontSize: 9, fontWeight: '800', width: 20, textAlign: 'center' }}>{i + 1}</Text>
-                            <Text style={{ color: sym === 'X' ? C.accentCyan : '#F43F5E', fontSize: 12, fontWeight: '800', width: 16 }}>{sym}</Text>
+                            <Text style={{ color: sym === 'X' ? cyanFg : '#F43F5E', fontSize: 12, fontWeight: '800', width: 16 }}>{sym}</Text>
                             <Text style={{ color: C.onSurfaceVariant, fontSize: 9 }}>Cell {cell}</Text>
                             {ts && <Text style={{ color: C.onSurfaceVariant, fontSize: 8, marginLeft: 'auto' }}>{new Date(ts).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}</Text>}
                           </TouchableOpacity>
@@ -477,7 +503,7 @@ export default function UserDetail() {
 
                 {!isAnomaly && g.winner !== userId && (
                   <View style={[s.lossReason, { backgroundColor: C.errorContainer, borderColor: C.error }]}>
-                    <Text style={{ color: C.error, fontSize: 9, fontWeight: '800', marginBottom: 4 }}>⚠ LOSS REASON</Text>
+                    <Text style={{ color: C.error, fontSize: 9, fontWeight: '800', marginBottom: 4 }}>LOSS REASON</Text>
                     <Text style={{ color: C.onSurfaceVariant, fontSize: 9, lineHeight: 14 }}>
                       {g.end_reason === 'forfeit' || g.forfeit ? 'This user left the game or forfeited the match.' :
                        g.end_reason === 'timeout' ? 'This user ran out of time.' :
@@ -501,8 +527,8 @@ export default function UserDetail() {
 
       {/* Edit Data Modal */}
       {editModal && (
-        <Modal visible transparent animationType="fade">
-          <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', alignItems: 'center', padding: 24 }}>
+        <Modal visible transparent animationType="fade" onRequestClose={() => setEditModal(false)}>
+          <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', alignItems: 'center', padding: 16 }}>
             <View style={[s.modalContainer, { backgroundColor: C.surface, borderColor: C.border, width: '100%', maxWidth: 440 }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -510,17 +536,23 @@ export default function UserDetail() {
                     <Ionicons name="person-circle" size={20} color={C.primary} />
                   </View>
                   <View>
-                    <Text style={s.modalTitle}>Edit User</Text>
-                    <Text style={s.modalSub}>Update profile information</Text>
+                    <Text style={[s.modalTitle, { color: C.onSurface }]}>Edit User</Text>
+                    <Text style={[s.modalSub, { color: C.onSurfaceVariant }]}>Update profile information</Text>
                   </View>
                 </View>
-                <TouchableOpacity onPress={() => setEditModal(false)} style={s.modalCloseBtn}>
+                <TouchableOpacity
+                  onPress={() => setEditModal(false)}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Close edit user modal"
+                  style={[s.modalCloseBtn, { backgroundColor: C.surfaceContainerLow, borderColor: C.border }]}
+                >
                   <Ionicons name="close" size={18} color={C.onSurfaceVariant} />
                 </TouchableOpacity>
               </View>
 
               <View style={s.formField}>
-                <Text style={s.fieldLabel}>FULL NAME</Text>
+                <Text style={[s.fieldLabel, { color: C.primary }]}>FULL NAME</Text>
                 <View style={[s.fieldInput, { backgroundColor: C.surfaceContainerLowest, borderColor: C.border }]}>
                   <Ionicons name="person-outline" size={16} color={C.onSurfaceVariant} />
                   <TextInput
@@ -534,7 +566,7 @@ export default function UserDetail() {
               </View>
 
               <View style={s.formField}>
-                <Text style={s.fieldLabel}>USERNAME</Text>
+                <Text style={[s.fieldLabel, { color: C.primary }]}>USERNAME</Text>
                 <View style={[s.fieldInput, { backgroundColor: C.surfaceContainerLowest, borderColor: C.border }]}>
                   <Ionicons name="at" size={16} color={C.onSurfaceVariant} />
                   <TextInput
@@ -548,7 +580,7 @@ export default function UserDetail() {
               </View>
 
               <View style={s.formField}>
-                <Text style={s.fieldLabel}>PHONE NUMBER</Text>
+                <Text style={[s.fieldLabel, { color: C.primary }]}>PHONE NUMBER</Text>
                 <View style={[s.fieldInput, { backgroundColor: C.surfaceContainerLowest, borderColor: C.border }]}>
                   <Ionicons name="call-outline" size={16} color={C.onSurfaceVariant} />
                   <TextInput
@@ -563,7 +595,7 @@ export default function UserDetail() {
               </View>
 
               <View style={s.formField}>
-                <Text style={s.fieldLabel}>ROLE</Text>
+                <Text style={[s.fieldLabel, { color: C.primary }]}>ROLE</Text>
                 <TouchableOpacity
                   onPress={() => setShowRoleDropdown(!showRoleDropdown)}
                   style={[s.fieldInput, { borderColor: showRoleDropdown ? C.primary : C.border, backgroundColor: showRoleDropdown ? C.primaryContainer : C.surfaceContainerLowest }]}
@@ -675,54 +707,54 @@ export default function UserDetail() {
           )
         );
         return (
-          <Modal visible transparent animationType="fade">
+          <Modal visible transparent animationType="fade" onRequestClose={() => setTxDetailModal(null)}>
             <ScrollView
               style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' }}
-              contentContainerStyle={{ justifyContent: 'center', alignItems: 'center', padding: 24, minHeight: '100%' }}
+              contentContainerStyle={{ justifyContent: 'center', alignItems: 'center', padding: 16, minHeight: '100%' }}
             >
               <View style={[s.modalContainer, { backgroundColor: C.surface, borderColor: C.border }]}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                  <Text style={s.modalTitle}>Transaction Detail</Text>
+                  <Text style={[s.modalTitle, { color: C.onSurface }]}>Transaction Detail</Text>
                   <View style={[s.modalPill, { borderColor: statusColor(tx.status) + '26' }]}>
                     <Text style={{ color: statusColor(tx.status), fontSize: 9, fontWeight: '800' }}>{st}</Text>
                   </View>
                 </View>
                 <View style={s.modalInfoGrid}>
                   <View style={s.infoRow}>
-                    <Text style={s.infoLabel}>ID</Text>
-                    <Text style={s.infoValue}>#TRX-{String(tx.id).slice(0, 6).toUpperCase()}</Text>
+                    <Text style={[s.infoLabel, { color: C.onSurfaceVariant }]}>ID</Text>
+                    <Text style={[s.infoValue, { color: C.onSurface }]}>#TRX-{String(tx.id).slice(0, 6).toUpperCase()}</Text>
                   </View>
                   <View style={s.infoRow}>
-                    <Text style={s.infoLabel}>Type</Text>
+                    <Text style={[s.infoLabel, { color: C.onSurfaceVariant }]}>Type</Text>
                     <Text style={{ color: typeInfo.color, fontSize: 10, fontWeight: '800' }}>{typeInfo.label}</Text>
                   </View>
                   <View style={s.infoRow}>
-                    <Text style={s.infoLabel}>Amount</Text>
-                    <Text style={s.infoValue}>ETB {fmt(tx.amount)}</Text>
+                    <Text style={[s.infoLabel, { color: C.onSurfaceVariant }]}>Amount</Text>
+                    <Text style={[s.infoValue, { color: C.onSurface }]}>ETB {fmt(tx.amount)}</Text>
                   </View>
                   <View style={s.infoRow}>
-                    <Text style={s.infoLabel}>Date</Text>
-                    <Text style={s.infoValue}>{timeFmt(tx.createdAt || tx.created_at)}</Text>
+                    <Text style={[s.infoLabel, { color: C.onSurfaceVariant }]}>Date</Text>
+                    <Text style={[s.infoValue, { color: C.onSurface }]}>{timeFmt(tx.createdAt || tx.created_at)}</Text>
                   </View>
                   {tx.provider && (
                     <View style={s.infoRow}>
-                      <Text style={s.infoLabel}>Provider</Text>
-                      <Text style={s.infoValue}>{tx.provider}</Text>
+                      <Text style={[s.infoLabel, { color: C.onSurfaceVariant }]}>Provider</Text>
+                      <Text style={[s.infoValue, { color: C.onSurface }]}>{tx.provider}</Text>
                     </View>
                   )}
                   {tx.reference && (
                     <View style={s.infoRow}>
-                      <Text style={s.infoLabel}>Reference</Text>
-                      <Text style={s.infoValue}>{tx.reference}</Text>
+                      <Text style={[s.infoLabel, { color: C.onSurfaceVariant }]}>Reference</Text>
+                      <Text style={[s.infoValue, { color: C.onSurface }]}>{tx.reference}</Text>
                     </View>
                   )}
                 </View>
 
-                <View style={[s.reasonBox, { backgroundColor: isPending ? alpha(C.accentGold, 0.08) : isFailed ? C.errorContainer : alpha(C.success, 0.08), borderColor: isPending ? C.accentGold : isFailed ? C.error : C.success }]}>
-                  <Text style={{ color: isPending ? C.accentGold : isFailed ? C.error : C.success, fontSize: 9, fontWeight: '800', marginBottom: 4 }}>
-                    {isPending ? '⏳ PENDING REASON' : isFailed ? '❌ FAILURE REASON' : '✅ COMPLETION'}
+                <View style={[s.reasonBox, { backgroundColor: isPending ? alpha(C.accentGold, 0.08) : isFailed ? C.errorContainer : alpha(C.success, 0.08), borderColor: isPending ? goldFg : isFailed ? C.error : C.success }]}>
+                  <Text style={{ color: isPending ? goldFg : isFailed ? C.error : C.success, fontSize: 9, fontWeight: '800', marginBottom: 4 }}>
+                    {isPending ? 'PENDING REASON' : isFailed ? 'FAILURE REASON' : 'COMPLETION'}
                   </Text>
-                  <Text style={{ color: exactReason ? C.onSurface : C.onSurfaceVariant, fontSize: 9, lineHeight: 14, fontWeight: exactReason ? '700' : '400' }}>{reasonText}</Text>
+                  <Text style={{ color: exactReason ? C.onSurface : C.onSurfaceVariant, fontSize: 10, lineHeight: 15, fontWeight: exactReason ? '700' : '400' }}>{reasonText}</Text>
                   {exactReason && (
                     <View style={{ marginTop: 6, backgroundColor: C.surfaceContainerHighest, padding: 5, borderRadius: 6 }}>
                       <Text style={{ color: C.onSurfaceVariant, fontSize: 8, fontWeight: '800', letterSpacing: 0.5 }}>SOURCE: CHAPA PROVIDER RESPONSE</Text>
@@ -730,9 +762,9 @@ export default function UserDetail() {
                   )}
                 </View>
                 {isPending && (
-                  <View style={[s.hintBox, { backgroundColor: 'rgba(0, 191, 255, 0.06)' }]}>
-                    <Text style={{ color: C.accentCyan, fontSize: 9, fontWeight: '700' }}>
-                      💡 If this has been pending for over 24 hours and is a withdrawal, consider issuing a manual refund to the user's available balance.
+                  <View style={[s.hintBox, { backgroundColor: alpha(C.accentCyan, 0.08) }]}>
+                    <Text style={{ color: cyanFg, fontSize: 10, fontWeight: '700', lineHeight: 15 }}>
+                      If this has been pending for over 24 hours and is a withdrawal, consider issuing a manual refund to the user's available balance.
                     </Text>
                   </View>
                 )}
@@ -752,14 +784,20 @@ export default function UserDetail() {
         animationType="fade"
         onRequestClose={() => !actionLoading && setBanModalVisible(false)}
       >
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', alignItems: 'center', padding: 24 }}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', alignItems: 'center', padding: 16 }}>
           <View style={[s.modalContainer, { backgroundColor: C.surface, borderColor: C.border, width: '100%', maxWidth: 460 }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Ionicons name="ban-outline" size={20} color={C.error} />
                 <Text style={[s.modalTitle, { color: C.onSurface, marginBottom: 0 }]}>Ban Player</Text>
               </View>
-              <TouchableOpacity onPress={() => !actionLoading && setBanModalVisible(false)} style={s.modalCloseBtn}>
+              <TouchableOpacity
+                onPress={() => !actionLoading && setBanModalVisible(false)}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                accessibilityRole="button"
+                accessibilityLabel="Close ban modal"
+                style={[s.modalCloseBtn, { backgroundColor: C.surfaceContainerLow, borderColor: C.border }]}
+              >
                 <Ionicons name="close" size={20} color={C.onSurfaceVariant} />
               </TouchableOpacity>
             </View>
@@ -769,11 +807,12 @@ export default function UserDetail() {
             </Text>
 
             <Text style={[s.fieldLabel, { color: C.onSurfaceVariant }]}>BAN TYPE</Text>
-            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
               <TouchableOpacity
                 onPress={() => setBanTypeChoice('temporary')}
                 style={{
                   flex: 1,
+                  minWidth: 130,
                   paddingVertical: 10,
                   paddingHorizontal: 12,
                   borderRadius: 10,
@@ -783,7 +822,7 @@ export default function UserDetail() {
                   alignItems: 'center',
                 }}
               >
-                <Text style={{ color: banTypeChoice === 'temporary' ? '#FBBF24' : C.onSurface, fontSize: 12, fontWeight: '800' }}>
+                <Text style={{ color: banTypeChoice === 'temporary' ? (isDark ? '#FBBF24' : '#B45309') : C.onSurface, fontSize: 12, fontWeight: '800' }}>
                   Temporary Ban
                 </Text>
                 <Text style={{ color: C.onSurfaceVariant, fontSize: 10, marginTop: 2 }}>Yellow banner · Auto-expires</Text>
@@ -793,6 +832,7 @@ export default function UserDetail() {
                 onPress={() => setBanTypeChoice('permanent')}
                 style={{
                   flex: 1,
+                  minWidth: 130,
                   paddingVertical: 10,
                   paddingHorizontal: 12,
                   borderRadius: 10,
@@ -802,7 +842,7 @@ export default function UserDetail() {
                   alignItems: 'center',
                 }}
               >
-                <Text style={{ color: banTypeChoice === 'permanent' ? '#F87171' : C.onSurface, fontSize: 12, fontWeight: '800' }}>
+                <Text style={{ color: banTypeChoice === 'permanent' ? (isDark ? '#F87171' : '#DC2626') : C.onSurface, fontSize: 12, fontWeight: '800' }}>
                   Permanent Ban
                 </Text>
                 <Text style={{ color: C.onSurfaceVariant, fontSize: 10, marginTop: 2 }}>Red banner · Until unbanned</Text>
@@ -834,7 +874,7 @@ export default function UserDetail() {
                           backgroundColor: active ? 'rgba(245, 158, 11, 0.16)' : C.surfaceContainerLow,
                         }}
                       >
-                        <Text style={{ color: active ? '#FBBF24' : C.onSurfaceVariant, fontSize: 11, fontWeight: '700' }}>
+                        <Text style={{ color: active ? (isDark ? '#FBBF24' : '#B45309') : C.onSurfaceVariant, fontSize: 11, fontWeight: '700' }}>
                           {p.label}
                         </Text>
                       </TouchableOpacity>

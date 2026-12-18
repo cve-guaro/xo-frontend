@@ -24,18 +24,34 @@ export function alpha(hex: string, a: number): string {
   return `rgba(${r}, ${g}, ${b}, ${a})`;
 }
 
+// Darken a hex token by `factor` (0..1) so light-mode pill/badge text keeps WCAG AA contrast
+// while deriving exclusively from theme tokens.
+export function darkenHex(hex: string, factor = 0.35): string {
+  const h = hex.replace("#", "");
+  if (h.length !== 3 && h.length !== 6) return hex;
+  const n = h.length === 3 ? h.split("").map((c) => c + c).join("") : h;
+  const r = Math.max(0, Math.round(parseInt(n.slice(0, 2), 16) * (1 - factor)));
+  const g = Math.max(0, Math.round(parseInt(n.slice(2, 4), 16) * (1 - factor)));
+  const b = Math.max(0, Math.round(parseInt(n.slice(4, 6), 16) * (1 - factor)));
+  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return hex;
+  const toHex = (v: number) => v.toString(16).padStart(2, "0");
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}
+
 // Responsive metrics mirroring the reference's mobile/desktop pairs.
 function useAdminMetrics() {
   const { width } = useWindowDimensions();
   const wide = width >= 1024;
   const narrow = width < 768;
+  const compact = width < 420;
   return {
     wide,
     narrow,
+    compact,
     panelPad: wide ? 24 : narrow ? 16 : 20,
     panelTitleFs: wide ? 17 : 16,
     panelKickerFs: wide ? 12 : 11,
-    kpiValueFs: wide ? 28 : 25,
+    kpiValueFs: wide ? 28 : compact ? 20 : 24,
   };
 }
 
@@ -104,7 +120,7 @@ export function AdminPill({
   dot?: boolean;
   pulse?: boolean;
 }) {
-  const { theme } = useAdminTheme();
+  const { theme, isDark } = useAdminTheme();
   const pulseAnim = useRef(new Animated.Value(1)).current;
   useEffect(() => {
     if (dot && pulse) {
@@ -120,17 +136,22 @@ export function AdminPill({
     return undefined;
   }, [dot, pulse, pulseAnim]);
 
+  const goldFg = isDark ? theme.accentGold : darkenHex(theme.accentGold, 0.38);
+  const cyanFg = isDark ? theme.accentCyan : darkenHex(theme.accentCyan, 0.42);
+  const errFg = isDark ? theme.error : darkenHex(theme.error, 0.25);
+  const okFg = isDark ? theme.success : darkenHex(theme.success, 0.25);
+
   const tones: Record<string, { bg: string; fg: string }> = {
     brand:    { bg: theme.primaryContainer, fg: theme.primary },
-    gold:     { bg: alpha(theme.accentGold, 0.12), fg: theme.accentGold },
-    coral:    { bg: alpha(theme.error, 0.12), fg: theme.error },
-    azure:    { bg: alpha(theme.accentCyan, 0.12), fg: theme.accentCyan },
-    positive: { bg: alpha(theme.success, 0.12), fg: theme.success },
+    gold:     { bg: alpha(theme.accentGold, isDark ? 0.12 : 0.16), fg: goldFg },
+    coral:    { bg: alpha(theme.error, isDark ? 0.12 : 0.14), fg: errFg },
+    azure:    { bg: alpha(theme.accentCyan, isDark ? 0.12 : 0.14), fg: cyanFg },
+    positive: { bg: alpha(theme.success, isDark ? 0.12 : 0.14), fg: okFg },
     muted:    { bg: theme.surfaceContainerHighest, fg: theme.onSurfaceVariant },
     neutral:  { bg: theme.surfaceContainerHighest, fg: theme.onSurfaceVariant },
-    danger:   { bg: alpha(theme.error, 0.12), fg: theme.error },
-    success:  { bg: alpha(theme.success, 0.12), fg: theme.success },
-    warning:  { bg: alpha(theme.accentGold, 0.12), fg: theme.accentGold },
+    danger:   { bg: alpha(theme.error, isDark ? 0.12 : 0.14), fg: errFg },
+    success:  { bg: alpha(theme.success, isDark ? 0.12 : 0.14), fg: okFg },
+    warning:  { bg: alpha(theme.accentGold, isDark ? 0.12 : 0.16), fg: goldFg },
   };
   const t = tones[tone] || tones.muted;
   return (
@@ -138,7 +159,7 @@ export function AdminPill({
       {dot && (
         <Animated.View style={[s.pillDot, { backgroundColor: t.fg, opacity: pulse ? pulseAnim : 1 }]} />
       )}
-      <Text style={[s.pillText, { color: t.fg }]}>{children}</Text>
+      <Text style={[s.pillText, { color: t.fg }]} numberOfLines={1}>{children}</Text>
     </View>
   );
 }
@@ -153,13 +174,15 @@ export function AdminDelta({
 }) {
   const up = value >= 0;
   const good = invert ? !up : up;
-  const { theme } = useAdminTheme();
+  const { theme, isDark } = useAdminTheme();
   const bg = inverse
     ? "rgba(255,255,255,0.2)"
-    : good ? alpha(theme.success, 0.12) : alpha(theme.error, 0.12);
+    : good ? alpha(theme.success, isDark ? 0.12 : 0.14) : alpha(theme.error, isDark ? 0.12 : 0.14);
   const fg = inverse
     ? "#FFFFFF"
-    : good ? theme.success : theme.error;
+    : good
+    ? (isDark ? theme.success : darkenHex(theme.success, 0.25))
+    : (isDark ? theme.error : darkenHex(theme.error, 0.25));
   return (
     <View style={[s.delta, { backgroundColor: bg }]}>
       <Ionicons name={up ? "trending-up" : "trending-down"} size={12} color={fg} />
@@ -201,6 +224,7 @@ export function AdminButton({
   const { theme } = useAdminTheme();
   const scale = useRef(new Animated.Value(1)).current;
   const spinVal = useRef(new Animated.Value(0)).current;
+  const [hovered, setHovered] = useState(false);
 
   useEffect(() => {
     let anim: Animated.CompositeAnimation | null = null;
@@ -248,19 +272,33 @@ export function AdminButton({
       toValue: 1, duration: 200, easing: Easing.out(Easing.quad), useNativeDriver: true,
     }).start();
 
+  const isDisabled = Boolean(disabled || loading);
   return (
-    <Pressable onPress={onPress} disabled={disabled || loading} onPressIn={pressIn} onPressOut={pressOut}>
+    <Pressable
+      onPress={onPress}
+      disabled={isDisabled}
+      onPressIn={pressIn}
+      onPressOut={pressOut}
+      onHoverIn={() => setHovered(true)}
+      onHoverOut={() => setHovered(false)}
+      hitSlop={size === "md" ? { top: 4, bottom: 4, left: 2, right: 2 } : { top: 8, bottom: 8, left: 4, right: 4 }}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: isDisabled, busy: loading }}
+      accessibilityLabel={children || (icon ? String(icon) : "Button")}
+      style={Platform.OS === "web" ? ({ cursor: isDisabled ? "not-allowed" : "pointer" } as any) : undefined}
+    >
       <Animated.View
         style={[
           s.btn,
           {
-            backgroundColor: t.bg,
-            borderColor: t.border,
+            backgroundColor: hovered && !isDisabled && tone === "ghost" ? theme.surfaceContainerLow : t.bg,
+            borderColor: hovered && !isDisabled && tone === "ghost" ? theme.outlineVariant : t.border,
             minHeight: h,
             paddingHorizontal: px,
-            opacity: disabled ? 0.45 : 1,
+            opacity: disabled ? 0.45 : hovered && !isDisabled ? 0.9 : 1,
             transform: [{ scale }],
           },
+          Platform.OS === "web" && ({ transition: "opacity 150ms ease, background-color 150ms ease, border-color 150ms ease" } as any),
         ]}
       >
         {icon && (
@@ -272,7 +310,7 @@ export function AdminButton({
             <Ionicons name={icon} size={size === "xs" ? 13 : 15} color={t.fg} />
           )
         )}
-        {children ? <Text style={[s.btnText, { color: t.fg, fontSize: fs }]}>{children}</Text> : null}
+        {children ? <Text style={[s.btnText, { color: t.fg, fontSize: fs }]} numberOfLines={1}>{children}</Text> : null}
       </Animated.View>
     </Pressable>
   );
@@ -349,8 +387,9 @@ export function AdminToggle({
     <Pressable
       onPress={() => !disabled && onChange(!checked)}
       accessibilityRole="switch"
-      accessibilityState={{ checked }}
+      accessibilityState={{ checked, disabled: Boolean(disabled) }}
       accessibilityLabel={label}
+      hitSlop={{ top: 12, bottom: 12, left: 6, right: 6 }}
       style={[
         s.toggle,
         {
@@ -358,6 +397,7 @@ export function AdminToggle({
           borderColor: checked ? theme.primary : theme.border,
           opacity: disabled ? 0.45 : 1,
         },
+        Platform.OS === "web" && ({ cursor: disabled ? "not-allowed" : "pointer" } as any),
       ]}
     >
       <Animated.View
@@ -387,6 +427,7 @@ export function AdminKpiCard({
   return (
     <View style={[
       s.kpiCard,
+      m.narrow && { paddingHorizontal: 14, paddingVertical: 14, minHeight: 128 },
       featured
         ? { backgroundColor: theme.primary, borderColor: theme.primary }
         : { backgroundColor: theme.surface, borderColor: theme.border },
@@ -410,7 +451,12 @@ export function AdminKpiCard({
       </View>
 
       {/* Big value */}
-      <Text style={[s.kpiValue, { color: featured ? "#FFFFFF" : theme.onSurface, fontSize: m.kpiValueFs }]}>
+      <Text
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.75}
+        style={[s.kpiValue, { color: featured ? "#FFFFFF" : theme.onSurface, fontSize: m.kpiValueFs }]}
+      >
         {value}
       </Text>
 
@@ -418,7 +464,7 @@ export function AdminKpiCard({
       {delta !== undefined && (
         <View style={s.kpiDeltaRow}>
           <AdminDelta value={delta} inverse={featured} />
-          <Text style={[s.kpiDeltaNote, { color: featured ? "rgba(255,255,255,0.7)" : theme.onSurfaceVariant }]}>
+          <Text numberOfLines={1} style={[s.kpiDeltaNote, { color: featured ? "rgba(255,255,255,0.78)" : theme.onSurfaceVariant }]}>
             {note ?? "vs previous period"}
           </Text>
         </View>
@@ -481,6 +527,9 @@ export function AdminPager({
         <Pressable
           onPress={() => onPage(page - 1)}
           disabled={page === 0}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          accessibilityRole="button"
+          accessibilityLabel="Previous page"
           style={[s.pagerBtn, { borderColor: theme.border, opacity: page === 0 ? 0.35 : 1 }]}
         >
           <Ionicons name="chevron-back" size={13} color={theme.onSurfaceVariant} />
@@ -491,6 +540,9 @@ export function AdminPager({
         <Pressable
           onPress={() => onPage(page + 1)}
           disabled={page >= pages - 1}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          accessibilityRole="button"
+          accessibilityLabel="Next page"
           style={[s.pagerBtn, { borderColor: theme.border, opacity: page >= pages - 1 ? 0.35 : 1 }]}
         >
           <Ionicons name="chevron-forward" size={13} color={theme.onSurfaceVariant} />
@@ -598,15 +650,18 @@ const s = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
     alignSelf: "flex-start",
+    maxWidth: "100%",
   },
   pillDot: {
     width: 5,
     height: 5,
     borderRadius: 3,
+    flexShrink: 0,
   },
   pillText: {
     fontSize: 10.5,
     fontWeight: "600",
+    flexShrink: 1,
   },
 
   // Delta
@@ -709,6 +764,7 @@ const s = StyleSheet.create({
   kpiDeltaNote: {
     fontSize: 10,
     fontWeight: "500",
+    flexShrink: 1,
   },
 
   // Sort Header
@@ -727,8 +783,10 @@ const s = StyleSheet.create({
   // Pager
   pager: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 8,
     borderTopWidth: 1,
     paddingHorizontal: 16,
     paddingVertical: 10,

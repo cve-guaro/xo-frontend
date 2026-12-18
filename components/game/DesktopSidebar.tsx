@@ -20,6 +20,7 @@ import { haptics } from "../../lib/haptcs";
 import { playTickSound } from "../../lib/pinTickAudio";
 import { useAuth } from "../../context/authContext";
 import { useSidebarCollapse } from "../../hooks/useSidebarCollapse";
+import { colors } from "../../theme/tokens";
 
 const welcomeChestImg = require("../../assets/dashboard/welcome-bonus-chest.webp");
 
@@ -58,7 +59,8 @@ export default function DesktopSidebar({
   const { isCollapsed: globalCollapsed, toggleCollapsed: globalToggleCollapse } = useSidebarCollapse();
   const isCollapsed = isCollapsedProp !== undefined ? isCollapsedProp : globalCollapsed;
   const isRail = (winW >= 768 && winW < 1024) || isCollapsed;
-  const { logout } = useAuth();
+  const { logout, language } = useAuth();
+  const isEN = language !== "am";
 
   const toggleCollapse = () => {
     try {
@@ -100,17 +102,18 @@ export default function DesktopSidebar({
   };
 
   const navItems = [
-    { id: "home", label: "Home", activeIcon: "game-controller" as const, inactiveIcon: "game-controller-outline" as const },
-    { id: "history", label: "History", activeIcon: "time" as const, inactiveIcon: "time-outline" as const },
-    { id: "leaderboard", label: "Leaderboard", activeIcon: "trophy" as const, inactiveIcon: "trophy-outline" as const },
-    { id: "transactions", label: "Transactions", activeIcon: "wallet" as const, inactiveIcon: "wallet-outline" as const },
-    { id: "profile", label: "Profile", activeIcon: "person" as const, inactiveIcon: "person-outline" as const },
+    { id: "home", label: isEN ? "Home" : "መነሻ", activeIcon: "game-controller" as const, inactiveIcon: "game-controller-outline" as const },
+    { id: "history", label: isEN ? "History" : "ታሪክ", activeIcon: "time" as const, inactiveIcon: "time-outline" as const },
+    { id: "leaderboard", label: isEN ? "Leaderboard" : "ደረጃዎች", activeIcon: "trophy" as const, inactiveIcon: "trophy-outline" as const },
+    { id: "transactions", label: isEN ? "Transactions" : "ክፍያዎች", activeIcon: "wallet" as const, inactiveIcon: "wallet-outline" as const },
+    { id: "profile", label: isEN ? "Profile" : "መገለጫ", activeIcon: "person" as const, inactiveIcon: "person-outline" as const },
     ...(user?.role === "admin" ||
     user?.role === "superadmin" ||
     user?.role === "maintenance" ||
+    user?.role === "maintenance_admin" ||
     user?.is_superadmin ||
     (user as any)?.is_admin
-      ? [{ id: "admin", label: "Admin Center", activeIcon: "shield-checkmark" as const, inactiveIcon: "shield-checkmark-outline" as const }]
+      ? [{ id: "admin", label: isEN ? "Admin Center" : "አስተዳዳሪ", activeIcon: "shield-checkmark" as const, inactiveIcon: "shield-checkmark-outline" as const }]
       : []),
   ];
 
@@ -171,11 +174,12 @@ export default function DesktopSidebar({
               activeOpacity={0.85}
               accessibilityRole="button"
               accessibilityLabel={item.label}
+              accessibilityState={{ selected: isActive }}
             >
               <Ionicons
                 name={isActive ? item.activeIcon : item.inactiveIcon}
                 size={isRail ? 20 : 18}
-                color={isActive ? "#FFFFFF" : "#8893A7"}
+                color={isActive ? "#04131A" : "#8893A7"}
                 style={!isRail ? s.navIcon : undefined}
               />
               {!isRail && (
@@ -194,15 +198,16 @@ export default function DesktopSidebar({
         {!isRail ? (
           <View style={s.welcomeCard}>
             <Image
-              source={require("../../assets/images/welcome-banner-background-simple.webp")}
+              source={require("../../assets/promotions/promo-weekly-bg-v2.webp")}
               style={s.welcomeCardBg}
               resizeMode="cover"
             />
+            <View style={s.welcomeCardScrim} />
             <View style={s.welcomeTextCol}>
-              <Text style={s.welcomeTitle}>WELCOME BONUS</Text>
-              <Text style={s.welcomeSubtitle}>Claim your welcome reward</Text>
+              <Text style={s.welcomeTitle}>{isEN ? "WELCOME BONUS" : "የእንኳን ደህና መጡ ቦነስ"}</Text>
+              <Text style={s.welcomeSubtitle}>{isEN ? "Claim your welcome reward" : "የእንኳን ደህና መጡ ሽልማትዎን ይውሰዱ"}</Text>
               <View style={s.claimedPill}>
-                <Text style={s.claimedPillText}>CLAIMED</Text>
+                <Text style={s.claimedPillText}>{isEN ? "CLAIMED" : "ተወስዷል"}</Text>
               </View>
             </View>
             <View style={s.chestImageWrap}>
@@ -214,13 +219,15 @@ export default function DesktopSidebar({
             onPress={() => handleNavClick("home")}
             style={s.welcomeCardRail}
             activeOpacity={0.85}
-            accessibilityLabel="Welcome Bonus Claimed"
+            accessibilityRole="button"
+            accessibilityLabel={isEN ? "Welcome Bonus Claimed" : "የእንኳን ደህና መጡ ቦነስ"}
           >
             <Image
-              source={require("../../assets/images/welcome-banner-background-simple.webp")}
+              source={require("../../assets/promotions/promo-weekly-bg-v2.webp")}
               style={s.welcomeCardBg}
               resizeMode="cover"
             />
+            <View style={s.welcomeCardScrim} />
             <Image source={welcomeChestImg} style={{ width: 34, height: 34, zIndex: 2 }} resizeMode="contain" />
           </TouchableOpacity>
         )}
@@ -231,11 +238,11 @@ export default function DesktopSidebar({
           style={[s.logoutBtn, isRail && s.logoutBtnRail]}
           activeOpacity={0.8}
           accessibilityRole="button"
-          accessibilityLabel="Logout"
+          accessibilityLabel={isEN ? "Logout" : "ውጣ"}
         >
           <Ionicons name="log-out-outline" size={isRail ? 20 : 17} color="#FF3B57" />
           {!isRail && (
-            <Text style={s.logoutBtnText}>Logout</Text>
+            <Text style={s.logoutBtnText}>{isEN ? "Logout" : "ውጣ"}</Text>
           )}
         </TouchableOpacity>
       </View>
@@ -247,9 +254,9 @@ const s = StyleSheet.create({
   // Single Unified Box
   sidebar: {
     width: 260,
-    backgroundColor: "#0D1320",
+    backgroundColor: "#10141E",
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.08)",
+    borderColor: "#202738",
     borderRadius: 16,
     padding: 12,
     height: "100%",
@@ -287,15 +294,18 @@ const s = StyleSheet.create({
   },
   logoTouch: {
     flex: 1,
+    minHeight: 44,
     flexDirection: "row",
     alignItems: "center",
   },
   logoTouchRail: {
+    minWidth: 44,
+    minHeight: 44,
     alignItems: "center",
     justifyContent: "center",
   },
   brandLogoImg: {
-    width: 120,
+    width: 112,
     height: 34,
   },
   brandLogoImgRail: {
@@ -303,9 +313,9 @@ const s = StyleSheet.create({
     height: 32,
   },
   collapseToggleBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
+    width: 44,
+    height: 44,
+    borderRadius: 10,
     backgroundColor: "rgba(255, 255, 255, 0.05)",
     borderWidth: 1,
     borderColor: "rgba(255, 255, 255, 0.08)",
@@ -313,10 +323,10 @@ const s = StyleSheet.create({
     justifyContent: "center",
   },
   collapseToggleBtnRail: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    backgroundColor: "rgba(0, 218, 243, 0.1)",
+    width: 44,
+    height: 44,
+    borderRadius: 10,
+    backgroundColor: colors.tintPrimary,
     borderWidth: 1,
     borderColor: "rgba(0, 218, 243, 0.25)",
     alignItems: "center",
@@ -335,7 +345,8 @@ const s = StyleSheet.create({
   navItem: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 9,
+    minHeight: 44,
+    paddingVertical: 10,
     paddingHorizontal: 12,
     borderRadius: 10,
   },
@@ -344,10 +355,11 @@ const s = StyleSheet.create({
     paddingHorizontal: 0,
     paddingVertical: 10,
     width: 48,
+    minHeight: 44,
     alignSelf: "center",
   },
   navItemActive: {
-    backgroundColor: "#00A2E8",
+    backgroundColor: "#00D2FF",
   },
   navIcon: {
     marginRight: 10,
@@ -358,7 +370,7 @@ const s = StyleSheet.create({
     fontWeight: "600",
   },
   navTextActive: {
-    color: "#FFFFFF",
+    color: "#04131A",
     fontWeight: "800",
   },
 
@@ -370,10 +382,10 @@ const s = StyleSheet.create({
     borderTopColor: "rgba(255, 255, 255, 0.06)",
   },
   welcomeCard: {
-    backgroundColor: "#111C27",
+    backgroundColor: "#0D1320",
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "rgba(0, 162, 232, 0.3)",
+    borderColor: "rgba(0, 210, 255, 0.28)",
     padding: 10,
     flexDirection: "row",
     alignItems: "center",
@@ -389,15 +401,19 @@ const s = StyleSheet.create({
     bottom: 0,
     width: "100%",
     height: "100%",
-    opacity: 0.85,
+    opacity: 0.55,
+  },
+  welcomeCardScrim: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(10, 13, 20, 0.45)",
   },
   welcomeCardRail: {
     width: 48,
     height: 48,
     borderRadius: 12,
-    backgroundColor: "#111C27",
+    backgroundColor: "#0D1320",
     borderWidth: 1,
-    borderColor: "rgba(0, 162, 232, 0.25)",
+    borderColor: "rgba(0, 210, 255, 0.25)",
     alignItems: "center",
     justifyContent: "center",
     position: "relative",
@@ -452,6 +468,7 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    minHeight: 44,
     paddingVertical: 10,
     paddingHorizontal: 12,
     borderRadius: 10,
@@ -462,6 +479,7 @@ const s = StyleSheet.create({
   },
   logoutBtnRail: {
     width: 48,
+    minHeight: 44,
     justifyContent: "center",
     paddingHorizontal: 0,
     paddingVertical: 10,

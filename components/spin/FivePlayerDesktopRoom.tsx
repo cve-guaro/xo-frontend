@@ -115,10 +115,12 @@ export const FivePlayerDesktopRoom: React.FC<FivePlayerDesktopRoomProps> = ({
         <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
           <TouchableOpacity
             onPress={onLeaveRoom}
+            accessibilityRole="button"
+            accessibilityLabel={language === "am" ? "ከክፍሉ ውጣ" : "Leave room"}
             style={{
-              width: 42,
-              height: 42,
-              borderRadius: 21,
+              width: 44,
+              height: 44,
+              borderRadius: 22,
               backgroundColor: "rgba(15, 23, 42, 0.8)",
               borderWidth: 1,
               borderColor: "rgba(255, 255, 255, 0.12)",
@@ -131,10 +133,16 @@ export const FivePlayerDesktopRoom: React.FC<FivePlayerDesktopRoomProps> = ({
           </TouchableOpacity>
           <View>
             <Text style={{ color: "#ffffff", fontSize: 22, fontWeight: "900", fontFamily: "Inter, sans-serif" }}>
-              5-Player Spin
+              {language === "am" ? "የ5 ተጫዋቾች ስፒን" : "5-Player Spin"}
             </Text>
             <Text style={{ color: "#94a3b8", fontSize: 13, fontWeight: "500", marginTop: 2 }}>
-              {round ? `Waiting for players… ${round.players.length}/5` : "Join the room to enter the game"}
+              {round
+                ? isSpinning || screenState === "spinning" || round.status === "spinning"
+                  ? (language === "am" ? "መንኰራኵሩ እየተሽከረከረ ነው…" : "Spinning wheel • 5/5 players")
+                  : round.status === "locked" || round.players.length >= 5
+                  ? (language === "am" ? "ክፍሉ ሞልቷል (5/5) • እየተጀመረ ነው" : "Room full (5/5) • Starting spin")
+                  : (language === "am" ? `ተጫዋቾችን በመጠበቅ ላይ… ${round.players.length}/5` : `Waiting for players… ${round.players.length}/5`)
+                : (language === "am" ? "ለመጫወት ክፍሉን ይቀላቀሉ" : "Join the room to enter the game")}
             </Text>
           </View>
         </View>
@@ -144,25 +152,29 @@ export const FivePlayerDesktopRoom: React.FC<FivePlayerDesktopRoomProps> = ({
           <TouchableOpacity
             onPress={onToggleMic}
             disabled={!round}
+            accessibilityRole="button"
+            accessibilityLabel={micMuted ? (language === "am" ? "ማይክ ክፈት" : "Unmute microphone") : (language === "am" ? "ማይክ ዝጋ" : "Mute microphone")}
             style={[
               ds.voiceControlBtn,
-              { borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8 },
+              { borderRadius: 22, minHeight: 44, paddingHorizontal: 14, paddingVertical: 8 },
               micMuted && { backgroundColor: "rgba(239, 68, 68, 0.15)", borderColor: "#ef4444" },
               !round && { opacity: 0.4 },
             ]}
           >
             <Ionicons name={micMuted ? "mic-off" : "mic"} size={16} color={micMuted ? "#ef4444" : "#FF1744"} />
             <Text style={[ds.voiceControlBtnText, { color: micMuted ? "#ef4444" : "#ffffff" }]}>
-              {micMuted ? "Mic Off" : "Mic On"}
+              {micMuted ? (language === "am" ? "ማይክ ዝግ" : "Mic Off") : (language === "am" ? "ማይክ ክፍት" : "Mic On")}
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             onPress={onToggleSpeaker}
             disabled={!round}
+            accessibilityRole="button"
+            accessibilityLabel={masterSpeakerMuted ? (language === "am" ? "ድምጽ ክፈት" : "Unmute lobby audio") : (language === "am" ? "ድምጽ ዝጋ" : "Mute lobby audio")}
             style={[
               ds.voiceControlBtn,
-              { borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8 },
+              { borderRadius: 22, minHeight: 44, paddingHorizontal: 14, paddingVertical: 8 },
               masterSpeakerMuted && { backgroundColor: "rgba(239, 68, 68, 0.15)", borderColor: "#ef4444" },
               !round && { opacity: 0.4 },
             ]}
@@ -173,7 +185,7 @@ export const FivePlayerDesktopRoom: React.FC<FivePlayerDesktopRoomProps> = ({
               color={masterSpeakerMuted ? "#ef4444" : "#ffffff"}
             />
             <Text style={[ds.voiceControlBtnText, { color: masterSpeakerMuted ? "#ef4444" : "#ffffff" }]}>
-              {masterSpeakerMuted ? "Muted All" : "Hear Lobby"}
+              {masterSpeakerMuted ? (language === "am" ? "ድምጽ ዝግ" : "Muted All") : (language === "am" ? "ድምጽ ክፍት" : "Hear Lobby")}
             </Text>
           </TouchableOpacity>
         </View>
@@ -217,14 +229,16 @@ export const FivePlayerDesktopRoom: React.FC<FivePlayerDesktopRoomProps> = ({
               /* Once Joined: EXACTLY ONE BUTTON */
               <TouchableOpacity
                 onPress={onLeaveRoom}
+                accessibilityRole="button"
+                accessibilityLabel={language === "am" ? "ከክፍሉ ውጣ" : "Leave room"}
                 style={[
                   ds.leaveBtn,
-                  { borderRadius: 24, paddingHorizontal: 36, paddingVertical: 12, marginTop: 0 },
+                  { borderRadius: 24, minHeight: 44, paddingHorizontal: 36, paddingVertical: 12, marginTop: 0 },
                 ]}
                 activeOpacity={0.85}
               >
                 <Ionicons name="exit-outline" size={16} color="#ef4444" />
-                <Text style={ds.leaveBtnText}>{language === "am" ? "ከክፍሉ ውጣ" : "LEAVE ROOM"}</Text>
+                <Text style={ds.leaveBtnText}>{language === "am" ? "ከክፍሉ ውጣ" : "Leave room"}</Text>
               </TouchableOpacity>
             ) : (
               /* Before Joining: EXACTLY TWO BUTTONS */
@@ -232,12 +246,15 @@ export const FivePlayerDesktopRoom: React.FC<FivePlayerDesktopRoomProps> = ({
                 <TouchableOpacity
                   disabled={Boolean(joinLoading || isSpinning || (round && round.players.length >= 5))}
                   onPress={onJoinClick}
+                  accessibilityRole="button"
+                  accessibilityLabel={language === "am" ? "ጨዋታውን ይቀላቀሉ (100 ETB)" : "Join game (100 ETB)"}
                   style={{
                     flexDirection: "row",
                     alignItems: "center",
                     gap: 8,
                     backgroundColor: "#f43f5e",
                     borderRadius: 24,
+                    minHeight: 46,
                     paddingHorizontal: 28,
                     paddingVertical: 12,
                     opacity: Boolean(joinLoading || isSpinning || (round && round.players.length >= 5)) ? 0.6 : 1,
@@ -249,8 +266,10 @@ export const FivePlayerDesktopRoom: React.FC<FivePlayerDesktopRoomProps> = ({
                   ) : (
                     <>
                       <Ionicons name="people" size={18} color="#ffffff" />
-                      <Text style={{ color: "#ffffff", fontSize: 14, fontWeight: "900", letterSpacing: 0.5 }}>
-                        {round && round.players.length >= 5 ? "ROOM FULL" : "JOIN GAME (100 ETB)"}
+                      <Text style={{ color: "#ffffff", fontSize: 14, fontWeight: "900", letterSpacing: 0.4 }}>
+                        {round && round.players.length >= 5
+                          ? (language === "am" ? "ክፍሉ ሞልቷል" : "Room full")
+                          : (language === "am" ? "ጨዋታውን ይቀላቀሉ (100 ETB)" : "Join game (100 ETB)")}
                       </Text>
                     </>
                   )}
@@ -258,12 +277,15 @@ export const FivePlayerDesktopRoom: React.FC<FivePlayerDesktopRoomProps> = ({
 
                 <TouchableOpacity
                   onPress={onLeaveRoom}
+                  accessibilityRole="button"
+                  accessibilityLabel={language === "am" ? "ተመለስ" : "Back"}
                   style={{
                     flexDirection: "row",
                     alignItems: "center",
                     gap: 6,
                     backgroundColor: "rgba(15, 23, 42, 0.8)",
                     borderRadius: 24,
+                    minHeight: 46,
                     paddingHorizontal: 20,
                     paddingVertical: 12,
                     borderWidth: 1,
@@ -272,7 +294,9 @@ export const FivePlayerDesktopRoom: React.FC<FivePlayerDesktopRoomProps> = ({
                   activeOpacity={0.85}
                 >
                   <Ionicons name="arrow-back" size={15} color="#94a3b8" />
-                  <Text style={{ color: "#94a3b8", fontSize: 13, fontWeight: "800" }}>BACK</Text>
+                  <Text style={{ color: "#94a3b8", fontSize: 13, fontWeight: "800" }}>
+                    {language === "am" ? "ተመለስ" : "Back"}
+                  </Text>
                 </TouchableOpacity>
               </>
             )}
@@ -284,8 +308,10 @@ export const FivePlayerDesktopRoom: React.FC<FivePlayerDesktopRoomProps> = ({
           {/* Compact Bet Information Bar (Real Server Values) */}
           <View style={{
             flexDirection: "row",
+            flexWrap: "wrap",
             alignItems: "center",
             justifyContent: "space-between",
+            gap: 8,
             backgroundColor: "#0c1021",
             borderRadius: 14,
             borderWidth: 1,
@@ -295,13 +321,13 @@ export const FivePlayerDesktopRoom: React.FC<FivePlayerDesktopRoomProps> = ({
             width: "100%",
           }}>
             <Text style={{ color: "#94a3b8", fontSize: 12.5, fontWeight: "600" }}>
-              Bet · <Text style={{ color: "#ffffff", fontWeight: "900" }}>{myStake > 0 ? myStake : seatStake} ETB</Text>
+              {language === "am" ? "ውርርድ" : "Bet"} · <Text style={{ color: "#ffffff", fontWeight: "900" }}>{myStake > 0 ? myStake : seatStake} ETB</Text>
             </Text>
             <Text style={{ color: "#94a3b8", fontSize: 12.5, fontWeight: "600" }}>
-              Pot · <Text style={{ color: "#facc15", fontWeight: "900" }}>{currentPot}/{filledPot} ETB</Text>
+              {language === "am" ? "ገንዳ" : "Pot"} · <Text style={{ color: "#facc15", fontWeight: "900" }}>{currentPot}/{filledPot} ETB</Text>
             </Text>
             <Text style={{ color: "#94a3b8", fontSize: 12.5, fontWeight: "600" }}>
-              Prize · <Text style={{ color: "#22c55e", fontWeight: "900" }}>{estimatedPrize} ETB</Text>
+              {language === "am" ? "ሽልማት" : "Prize"} · <Text style={{ color: "#22c55e", fontWeight: "900" }}>{estimatedPrize} ETB</Text>
             </Text>
           </View>
 
@@ -318,51 +344,61 @@ export const FivePlayerDesktopRoom: React.FC<FivePlayerDesktopRoomProps> = ({
               width: "100%",
             }}
           >
-            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                 <Ionicons name="people" size={17} color="#ef4444" />
                 <Text style={{ color: "#ffffff", fontSize: 13.5, fontWeight: "900", letterSpacing: 0.4 }}>
-                  ROOM PLAYERS ({round?.players?.length || 0}/5)
+                  {language === "am" ? `ተጫዋቾች (${round?.players?.length || 0}/5)` : `ROOM PLAYERS (${round?.players?.length || 0}/5)`}
                 </Text>
               </View>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                <TouchableOpacity
-                  onPress={onOpenInviteModal}
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 5,
-                    backgroundColor: "rgba(239, 68, 68, 0.14)",
-                    paddingHorizontal: 10,
-                    paddingVertical: 6,
-                    borderRadius: 12,
-                    borderWidth: 1,
-                    borderColor: "rgba(239, 68, 68, 0.4)",
-                  }}
-                >
-                  <Ionicons name="person-add-outline" size={12} color="#f87171" />
-                  <Text style={{ color: "#f87171", fontSize: 11, fontWeight: "800" }}>
-                    {language === "am" ? "+ ጋብዝ" : "Invite"}
-                  </Text>
-                </TouchableOpacity>
+                {(!round || (round.status === "waiting" && round.players.length < 5)) && (
+                  <TouchableOpacity
+                    onPress={onOpenInviteModal}
+                    accessibilityRole="button"
+                    accessibilityLabel={language === "am" ? "ጓደኞችን ጋብዝ" : "Invite friends"}
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 5,
+                      backgroundColor: "rgba(239, 68, 68, 0.14)",
+                      minHeight: 36,
+                      paddingHorizontal: 10,
+                      paddingVertical: 6,
+                      borderRadius: 12,
+                      borderWidth: 1,
+                      borderColor: "rgba(239, 68, 68, 0.4)",
+                    }}
+                    hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+                  >
+                    <Ionicons name="person-add-outline" size={13} color="#f87171" />
+                    <Text style={{ color: "#f87171", fontSize: 11.5, fontWeight: "800" }}>
+                      {language === "am" ? "ጋብዝ" : "Invite"}
+                    </Text>
+                  </TouchableOpacity>
+                )}
 
                 <TouchableOpacity
                   onPress={onToggleMuteAllRemote}
+                  accessibilityRole="button"
+                  accessibilityLabel={allRemoteMuted ? (language === "am" ? "ሁሉንም ድምጽ ክፈት" : "Unmute all players") : (language === "am" ? "ሁሉንም ድምጽ ዝጋ" : "Mute all players")}
                   style={{
                     flexDirection: "row",
                     alignItems: "center",
                     gap: 6,
                     backgroundColor: "#12172b",
+                    minHeight: 36,
                     paddingHorizontal: 10,
                     paddingVertical: 6,
                     borderRadius: 12,
                     borderWidth: 1,
                     borderColor: "rgba(255, 255, 255, 0.08)",
                   }}
+                  hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
                 >
                   <Ionicons name={allRemoteMuted ? "volume-mute" : "volume-high"} size={13} color="#94a3b8" />
-                  <Text style={{ color: "#94a3b8", fontSize: 11, fontWeight: "700" }}>
-                    {allRemoteMuted ? "Muted All" : "Mute All"}
+                  <Text style={{ color: "#94a3b8", fontSize: 11.5, fontWeight: "700" }}>
+                    {allRemoteMuted ? (language === "am" ? "ዝግ" : "Muted All") : (language === "am" ? "ሁሉን ዝጋ" : "Mute All")}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -412,7 +448,7 @@ export const FivePlayerDesktopRoom: React.FC<FivePlayerDesktopRoomProps> = ({
                         </View>
                         <View style={{ flex: 1, minWidth: 0 }}>
                           <View style={{ flexDirection: "row", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
-                            <Text numberOfLines={1} style={{ color: "#ffffff", fontSize: 13, fontWeight: "700" }}>
+                            <Text numberOfLines={1} style={{ color: "#ffffff", fontSize: 13, fontWeight: "700", flexShrink: 1 }}>
                               {player.username || (isSelf ? (user?.username || "You") : `Player ${slotIdx + 1}`)}
                             </Text>
                             {isSelf && <Text style={{ color: "#f59e0b", fontSize: 11, fontWeight: "700" }}>(you)</Text>}

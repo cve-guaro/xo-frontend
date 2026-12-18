@@ -114,6 +114,26 @@ export default function HTML({ children }: { children: React.ReactNode }) {
                   return __xoetOrigSetAttr.apply(this, arguments);
                 };
               }
+              if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+                var __isFontTimeout = function(val) {
+                  if (!val) return false;
+                  var msg = String(val.message || val);
+                  var stack = String(val.stack || '');
+                  return msg.indexOf('timeout exceeded') !== -1 || msg.indexOf('fontfaceobserver') !== -1 || stack.indexOf('fontfaceobserver') !== -1;
+                };
+                window.addEventListener('unhandledrejection', function(e) {
+                  if (__isFontTimeout(e && e.reason)) {
+                    e.preventDefault();
+                    if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+                  }
+                }, true);
+                window.addEventListener('error', function(e) {
+                  if (__isFontTimeout(e && (e.error || e.message))) {
+                    e.preventDefault();
+                    if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+                  }
+                }, true);
+              }
             `,
           }}
         />

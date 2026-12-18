@@ -1,6 +1,41 @@
 // app/_layout.tsx
 import { Platform } from "react-native";
 
+// Prevent Chromium Edge ("Edg/") / slow FontFaceObserver 6000ms timeouts in expo-font from throwing
+// uncaught errors during async route loads or leaving @expo/vector-icons unmounted.
+if (Platform.OS === "web" && typeof window !== "undefined") {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const ExpoFontLoaderMod = require("expo-font/build/ExpoFontLoader");
+    const loader = ExpoFontLoaderMod?.default;
+    if (loader && typeof loader.loadAsync === "function" && !loader.__xoetPatched) {
+      const origLoadAsync = loader.loadAsync.bind(loader);
+      loader.__xoetPatched = true;
+      loader.loadAsync = (fontFamilyName: string, resource: any) => {
+        try {
+          const res = origLoadAsync(fontFamilyName, resource);
+          if (res && typeof res.catch === "function") {
+            return res.catch((err: any) => {
+              const msg = String(err?.message || err || "");
+              if (msg.includes("timeout exceeded") || msg.includes("fontfaceobserver")) {
+                return undefined;
+              }
+              throw err;
+            });
+          }
+          return res;
+        } catch (err: any) {
+          const msg = String(err?.message || err || "");
+          if (msg.includes("timeout exceeded") || msg.includes("fontfaceobserver")) {
+            return Promise.resolve();
+          }
+          throw err;
+        }
+      };
+    }
+  } catch {}
+}
+
 // ✅ @sentry/react is browser-only — deferred and code-split so it doesn't block initial render or inflate bundle sizes.
 if (Platform.OS === "web") {
   setTimeout(() => {
@@ -27,7 +62,8 @@ if (Platform.OS === "web") {
 import { Redirect, Slot, useRootNavigationState, useSegments } from "expo-router";
 import { DarkTheme, ThemeProvider } from "@react-navigation/native";
 import { StatusBar } from "expo-status-bar";
-import React, { PropsWithChildren, Suspense, memo, useEffect, useMemo, useRef } from "react";
+import React, { PropsWithChildren, Suspense, memo, useEffect, useMemo, useRef, useState } from "react";
+import { ErrorBoundary } from "../components/ErrorBoundary";
 import {
   Animated,
   Dimensions,
@@ -75,12 +111,13 @@ if (Platform.OS === 'web' && typeof console !== 'undefined') {
     'Failed to load because no supported source',
     'aria-hidden',
     'Blocked aria-hidden',
+    'collapsable',
     'WebSocket',
     'AgoraRTC',
   ];
   const isSuppressed = (...args: any[]) => { const joined = args.map((a) => String(a?.message ?? a ?? '')).join(' '); return SUPPRESSED.some((s) => joined.includes(s)); };
   console.warn = (...args: any[]) => { if (!isSuppressed(...args)) _warn(...args); };
-  console.error = (...args: any[]) => { if (!isSuppressed(...args)) _error(...args); }; LogBox?.ignoreLogs?.(['timeout exceeded', 'fontfaceobserver', 'Blocked aria-hidden', 'AgoraRTC']);
+  console.error = (...args: any[]) => { if (!isSuppressed(...args)) _error(...args); }; LogBox?.ignoreLogs?.(['timeout exceeded', 'fontfaceobserver', 'Blocked aria-hidden', 'collapsable', 'AgoraRTC']);
 }
 
 // ✅ Handle chunk loading / dynamic import errors gracefully (e.g. after new deployments)
@@ -209,6 +246,34 @@ const XoetDarkTheme = {
   },
 };
 
+const OfflineNoticeBar = memo(function OfflineNoticeBar() {
+  const [isOffline, setIsOffline] = useState(
+    Platform.OS === "web" && typeof navigator !== "undefined" ? !navigator.onLine : false
+  );
+
+  useEffect(() => {
+    if (Platform.OS !== "web" || typeof window === "undefined") return;
+    const goOffline = () => setIsOffline(true);
+    const goOnline = () => setIsOffline(false);
+    window.addEventListener("offline", goOffline);
+    window.addEventListener("online", goOnline);
+    return () => {
+      window.removeEventListener("offline", goOffline);
+      window.removeEventListener("online", goOnline);
+    };
+  }, []);
+
+  if (!isOffline) return null;
+
+  return (
+    <View style={styles.offlineBanner} accessibilityLiveRegion="polite">
+      <Text style={styles.offlineBannerText}>
+        Offline mode — Reconnect to play live games or sync wallet
+      </Text>
+    </View>
+  );
+});
+
 function RootLayout() {
   useEffect(() => {
     if (Platform.OS === 'web') {
@@ -251,6 +316,7 @@ function RootLayout() {
   }, []);
 
   return (
+    <ErrorBoundary>
     <AuthProvider>
       <FeatureProvider>
         <BackgroundMusicProvider>
@@ -260,6 +326,7 @@ function RootLayout() {
                 <StatusBar style="light" />
                 <ThemeProvider value={XoetDarkTheme}><AuthGate>
                   <FeatureGate>
+                    <OfflineNoticeBar />
                     <Suspense fallback={<RouteLoadingSkeleton />}>
                       <Slot />
                     </Suspense>
@@ -274,6 +341,7 @@ function RootLayout() {
         </BackgroundMusicProvider>
       </FeatureProvider>
     </AuthProvider>
+    </ErrorBoundary>
   );
 }
 
@@ -312,6 +380,20 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: "#04040a",
     gap: 16,
+  },
+  offlineBanner: {
+    backgroundColor: "#F59E0B",
+    paddingVertical: 6,
+    paddingHorizontal: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 9999,
+  },
+  offlineBannerText: {
+    color: "#0A0D14",
+    fontSize: 12,
+    fontWeight: "800",
+    textAlign: "center",
   },
   bootStatus: {
     color: "#94a3b8",

@@ -1,7 +1,8 @@
 // XO ET — Service Worker (PWA offline support + caching)
-// v10: Force cache bust for fresh chunk manifests and avoid pre-caching stale root HTML.
-const CACHE_NAME = "xoet-v10";
+// v11: Pre-cache root shell for offline launch + keep network-first freshness when online.
+const CACHE_NAME = "xoet-v11";
 const STATIC_ASSETS = [
+  "/",
   "/manifest.json",
   "/favicon.png",
   "/icon-192.png",
@@ -14,7 +15,7 @@ async function offlineSpaFallback() {
   const indexCached = await caches.match("/index.html");
   if (indexCached) return indexCached;
   return new Response(
-    '<!doctype html><html><body style="background:#0B0B16;color:#EDEEF4;font-family:sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0">Offline</body></html>',
+    '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>XOET Offline</title></head><body style="background:#0A0D14;color:#F8FAFC;font-family:sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:24px;text-align:center"><h2 style="margin:0 0 8px">You are offline</h2><p style="color:#94A3B8;font-size:14px;margin:0 0 18px">Reconnect to the internet to play live XOET matches.</p><button onclick="location.reload()" style="background:#00D2FF;color:#04131A;border:none;border-radius:10px;padding:10px 20px;font-weight:700;cursor:pointer">Retry</button></body></html>',
     {
       status: 503,
       statusText: "Service Unavailable",

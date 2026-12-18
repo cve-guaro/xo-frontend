@@ -54,6 +54,7 @@ export const PlayerHeroBadge: React.FC<PlayerHeroBadgeProps> = ({
   const { fixUrl, language } = useAuth();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 768;
+  const isCompact = width < 400;
   const isX = symbol === "X";
   const accent = isX ? "#ef4444" : "#00DAF3";
   const accentSoft = isX ? "rgba(239, 68, 68, 0.14)" : "rgba(0, 218, 243, 0.14)";
@@ -81,12 +82,12 @@ export const PlayerHeroBadge: React.FC<PlayerHeroBadgeProps> = ({
       {/* Row 1: Avatar + Name */}
       <View style={styles.playerRow}>
         {/* Avatar with Ring */}
-        <View style={[styles.avatarRing, { borderColor: ring }]}>
-          <View style={[styles.avatarRingInner, { borderColor: ring2 }]}>
+        <View style={[styles.avatarRing, isCompact && { width: 32, height: 32, borderRadius: 16 }, { borderColor: ring }]}>
+          <View style={[styles.avatarRingInner, isCompact && { width: 26, height: 26, borderRadius: 13 }, { borderColor: ring2 }]}>
             <Avatar
               uri={avatar}
               name={name}
-              size={36}
+              size={isCompact ? 24 : 28}
             />
 
             {/* Status dot */}
@@ -102,10 +103,10 @@ export const PlayerHeroBadge: React.FC<PlayerHeroBadgeProps> = ({
         {/* Text */}
         <View style={styles.playerTextCol}>
           <Text
-            style={[styles.playerName, isMe && { color: accent, fontWeight: "900" }]}
+            style={[styles.playerName, isCompact && { fontSize: 11.5 }, isMe && { color: accent, fontWeight: "900" }]}
             numberOfLines={1}
             adjustsFontSizeToFit
-            minimumFontScale={0.78}
+            minimumFontScale={0.75}
           >
             {isMe
               ? (name === "You" || name === "እርስዎ"
@@ -118,7 +119,7 @@ export const PlayerHeroBadge: React.FC<PlayerHeroBadgeProps> = ({
             {active ? (
               <>
                 <View style={[styles.turnDot, { backgroundColor: accent, shadowColor: accent }]} />
-                <Text style={[styles.playerSub, { color: accent, fontWeight: "900" }]} numberOfLines={1}>
+                <Text style={[styles.playerSub, isCompact && { fontSize: 10 }, { color: accent, fontWeight: "900" }]} numberOfLines={1}>
                   {isMe
                     ? (language === "en" ? "Your turn" : "ተራዎ")
                     : (language === "en" ? "Opponent turn" : "የተጋጣሚ ተራ")}
@@ -126,9 +127,11 @@ export const PlayerHeroBadge: React.FC<PlayerHeroBadgeProps> = ({
               </>
             ) : (
               <>
-                <Ionicons name="sparkles-outline" size={12} color="rgba(255,255,255,0.40)" />
-                <Text style={[styles.playerSub, { color: "rgba(255,255,255,0.45)" }]} numberOfLines={1}>
-                  {symbol === "X" ? "Red side" : "Cyan side"}
+                <Ionicons name="sparkles-outline" size={11} color="rgba(255,255,255,0.40)" />
+                <Text style={[styles.playerSub, isCompact && { fontSize: 10 }, { color: "rgba(255,255,255,0.45)" }]} numberOfLines={1}>
+                  {language === "am"
+                    ? (symbol === "X" ? "ቀይ ወገን" : "ሰማያዊ ወገን")
+                    : (symbol === "X" ? "Red side" : "Cyan side")}
                 </Text>
               </>
             )}
@@ -137,22 +140,26 @@ export const PlayerHeroBadge: React.FC<PlayerHeroBadgeProps> = ({
       </View>
 
       {/* Row 2: Timer + Symbol */}
-      <View style={styles.bottomRow}>
+      <View style={[styles.bottomRow, isCompact && { gap: 4, marginTop: 8 }]}>
         <View
           style={[
             styles.timerPill,
+            isCompact && { paddingHorizontal: 7, paddingVertical: 4, gap: 4, borderRadius: 10 },
             { borderColor: ring, backgroundColor: accentSoft },
           ]}
         >
-          <Ionicons name="time-outline" size={14} color={timerColor} />
-          <Text style={[styles.timerText, { color: timerColor }]}>
+          <Ionicons name="time-outline" size={isCompact ? 12 : 14} color={timerColor} />
+          <Text style={[styles.timerText, isCompact && { fontSize: 11 }, { color: timerColor, fontVariant: ["tabular-nums"] }]}>
             {Math.max(0, Number.isFinite(time) ? time : 0)}s
           </Text>
-          {active && (
+          {active && !isCompact && (
             <View style={[styles.turnDot, { backgroundColor: accent }]} />
           )}
         </View>
-        <SymbolPill symbol={symbol} active={active} />
+        <View style={[styles.symbolPill, isCompact && { paddingHorizontal: 7, paddingVertical: 4, gap: 3, borderRadius: 10 }, { backgroundColor: isX ? "rgba(239, 68, 68, 0.14)" : "rgba(0, 218, 243, 0.14)", borderColor: isX ? "rgba(239, 68, 68, 0.35)" : "rgba(0, 218, 243, 0.35)", opacity: active ? 1 : 0.75 }]}>
+          <Ionicons name={isX ? "close" : "radio-button-off"} size={isCompact ? 12 : 14} color={accent} />
+          <Text style={[styles.symbolText, isCompact && { fontSize: 11 }, { color: accent }]}>{symbol}</Text>
+        </View>
       </View>
     </View>
   );
@@ -235,6 +242,7 @@ const styles = StyleSheet.create({
   },
   playerTextCol: {
     flex: 1,
+    minWidth: 0,
   },
   playerName: {
     color: "#ffffff",
@@ -259,10 +267,12 @@ const styles = StyleSheet.create({
     color: "#94a3b8",
     fontSize: 11,
     fontWeight: "700",
+    flexShrink: 1,
   },
   bottomRow: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
     gap: 8,
     marginTop: 10,
   },

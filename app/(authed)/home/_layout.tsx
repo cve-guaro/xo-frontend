@@ -1,6 +1,6 @@
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import { Redirect, Tabs, useRouter, usePathname, useGlobalSearchParams } from "expo-router";
-import React, { useCallback, useEffect, useMemo, useRef } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, View, Platform, useWindowDimensions, Text, Image, TouchableOpacity, StyleSheet , LayoutAnimation } from 'react-native';
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../../../context/authContext";
@@ -10,19 +10,21 @@ import { WebPressable } from "../../../components/WebPressable";
 import { BlurView } from "expo-blur";
 import { BREAKPOINTS } from "../../../constants/breakpoints";
 import { RouteLoadingSkeleton } from "../../../components/SkeletonLoading";
+import { useReducedMotion } from "../../../lib/motion/useReducedMotion";
+import { colors as themeColors } from "../../../theme/tokens";
 
 const TAB_H = Platform.OS === "ios" ? 90 : 82;
 
 const colors = {
-  bg: "#0B0B16",
-  bar: "rgba(11,11,22,0.88)",
-  border: "rgba(255,255,255,0.08)",
-  active: "#00DAF3",
-  activeBlue: "#00DAF3",
-  activeRed: "#ff2a5f",
-  activePillBg: "rgba(0,218,243,0.12)",
-  activePillBorder: "rgba(0,218,243,0.3)",
-  inactive: "#8B8FA8",
+  bg: "#0A0D14",
+  bar: "#141926",
+  border: "#202738",
+  active: "#00E5FF",
+  activeBlue: "#00E5FF",
+  activeRed: "#E11D48",
+  activePillBg: "#00E5FF",
+  activePillBorder: "#00E5FF",
+  inactive: "#94A3B8",
 };
 
 function TabButton(props: any) {
@@ -87,20 +89,44 @@ export default function AuthedLayout() {
   const { width } = useWindowDimensions();
   const isDesktop = Platform.OS === "web" && width >= BREAKPOINTS.TABLET;
   const insets = useSafeAreaInsets();
+  const reducedMotion = useReducedMotion();
+  const isEN = language !== "am";
+
+  const [switchingTo, setSwitchingTo] = useState<string | null>(null);
+  const switchTimerRef = useRef<any>(null);
+
+  const navigateTab = useCallback(
+    (targetPath: "/(authed)/home/gameplay" | "/(authed)/home/history" | "/(authed)/home/leaderboard" | "/(authed)/home/transactions") => {
+      try { playTickSound(); } catch {}
+      if (!reducedMotion) {
+        try { LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut); } catch {}
+      }
+      haptics.tap();
+      const shortPath = targetPath.replace("/(authed)", "");
+      if (pathname === shortPath) return;
+      if (switchTimerRef.current) clearTimeout(switchTimerRef.current);
+      setSwitchingTo(shortPath);
+      router.replace(targetPath as any);
+      switchTimerRef.current = setTimeout(() => {
+        setSwitchingTo(null);
+      }, 1200);
+    },
+    [pathname, reducedMotion, router]
+  );
 
   useEffect(() => {
-    if (!user || pathname !== '/home/gameplay' || hasPrefetchedScreens.current) return;
+    if (!switchingTo) return;
+    if (pathname === switchingTo) {
+      const id = setTimeout(() => setSwitchingTo(null), 160);
+      return () => clearTimeout(id);
+    }
+  }, [pathname, switchingTo]);
 
-    const timeout = setTimeout(() => {
-      hasPrefetchedScreens.current = true;
-      router.prefetch('/(authed)/home/history');
-      router.prefetch('/(authed)/home/leaderboard');
-      router.prefetch('/(authed)/home/transactions');
-      router.prefetch('/(authed)/home/account');
-    }, 1200);
-
-    return () => clearTimeout(timeout);
-  }, [pathname, router, user]);
+  useEffect(() => {
+    return () => {
+      if (switchTimerRef.current) clearTimeout(switchTimerRef.current);
+    };
+  }, []);
 
   const getTabTitle = useCallback(
     (routeName: string) => {
@@ -127,7 +153,8 @@ export default function AuthedLayout() {
         tabBarInactiveTintColor: colors.inactive,
 
         tabBarShowLabel: false,
-        sceneStyle: { backgroundColor: "#07070E" },
+        sceneStyle: { backgroundColor: "#0A0D14" },
+        lazy: true,
 
         tabBarLabelStyle: {
           display: "none",
@@ -135,7 +162,7 @@ export default function AuthedLayout() {
 
         tabBarStyle: {
           display: isDesktop ? "none" : "flex",
-          backgroundColor: "#060614",
+          backgroundColor: "#0A0D14",
           borderTopColor: colors.border,
           borderTopWidth: 1,
           height: TAB_H,
@@ -177,7 +204,7 @@ export default function AuthedLayout() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <React.Suspense fallback={<RouteLoadingSkeleton />}>
+      <React.Suspense fallback={<RouteLoadingSkeleton route={switchingTo || pathname} />}>
         <Tabs
           initialRouteName="gameplay"
           screenOptions={({ route }) => ({
@@ -190,70 +217,90 @@ export default function AuthedLayout() {
           <Tabs.Screen name="leaderboard" options={{ title: language === 'am' ? 'ሊደርቦርድ' : 'Leaderboard' }} />
           <Tabs.Screen name="transactions" options={{ title: getTabTitle("transactions") }} />
           <Tabs.Screen name="account" options={{ title: getTabTitle("account") }} />
+          <Tabs.Screen name="bonuses" options={{ href: null, title: language === 'am' ? 'ቦነሶች' : 'Bonus Collector' }} />
         </Tabs>
       </React.Suspense>
 
-      {/* Global Custom Floating Bottom Nav — Hidden in Game Rooms & on Desktop */}
+      {switchingTo && !isDesktop && !isInGameRoom && (
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: "#0A0D14",
+            zIndex: 9000,
+          }}
+        >
+          <RouteLoadingSkeleton route={switchingTo} />
+        </View>
+      )}
+
+      {/* Floating Rounded Pill Bottom Nav — Matches History HTML Design Across All Tabs */}
       {!isDesktop && !isInGameRoom && (() => {
         const isWalletPage = pathname === '/home/transactions';
         const isHistoryPage = pathname === '/home/history';
         const isLeaderboardPage = pathname === '/home/leaderboard';
-        const isAccountPage = pathname === '/home/account';
         const isGameplayPage = pathname === '/home/gameplay' || pathname.includes('spin');
 
-        // All 5 tabs are permanently visible on mobile bottom navigation
-        const activeThemeColor = isSpinMode ? colors.activeRed : colors.activeBlue;
-        const activeThemePillBg = isSpinMode ? 'rgba(255, 42, 95, 0.20)' : 'rgba(0, 218, 243, 0.20)';
-        const activeThemePillBorder = isSpinMode ? 'rgba(255, 42, 95, 0.55)' : 'rgba(0, 218, 243, 0.55)';
+        const activeBg = isSpinMode ? colors.activeRed : "#00E5FF";
+        const activeFg = isSpinMode ? "#FFFFFF" : "#0A0D14";
 
         return (
-          <View style={{
-            position: 'absolute',
-            bottom: 0,
-            left: 0,
-            right: 0,
-            zIndex: 9999,
-            elevation: 9999,
-            backgroundColor: '#080F17', // Matching Brand Identity Deep Navy
-            borderTopWidth: 1,
-            borderTopColor: 'rgba(35, 48, 65, 0.7)',
-            paddingBottom: Platform.OS === 'web' ? 16 : Math.max(insets.bottom + 10, 16),
-            paddingTop: 10,
-            borderRadius: 0,
-          }}>
+          <View
+            pointerEvents="box-none"
+            style={{
+              position: 'absolute',
+              bottom: Platform.OS === 'web' ? 16 : Math.max(insets.bottom + 8, 16),
+              left: 0,
+              right: 0,
+              zIndex: 9999,
+              elevation: 9999,
+              paddingHorizontal: 16,
+              alignItems: 'center',
+            }}
+          >
             <View style={{
               width: '100%',
+              maxWidth: 384,
+              backgroundColor: '#141926',
+              borderWidth: 1,
+              borderColor: '#202738',
+              borderRadius: 9999,
+              paddingHorizontal: 14,
+              paddingVertical: 6,
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'space-around',
-              paddingHorizontal: 6,
-              borderRadius: 0,
+              ...(Platform.OS === 'web' ? ({ boxShadow: '0 8px 28px rgba(0, 0, 0, 0.45)' } as any) : {}),
             }}>
 
-              {/* 1. Home Tab (matches PC Home game icon) */}
+              {/* 1. Home / Games Tab */}
               <TouchableOpacity
                 onPress={() => {
-                  try { playTickSound(); } catch {}
-                  try { LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut); } catch {}
-                  haptics.tap();
-                  if (!isGameplayPage) router.replace('/(authed)/home/gameplay');
+                  if (!isGameplayPage) navigateTab('/(authed)/home/gameplay');
                 }}
-                style={isGameplayPage ? s.navItemActive : s.navItem}
-                activeOpacity={0.75}
-                accessibilityLabel="Home"
+                style={s.navItem}
+                activeOpacity={0.85}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: isGameplayPage }}
+                accessibilityLabel={isEN ? "Home" : "መነሻ"}
               >
                 <View style={[
                   s.navItemBox,
-                  isGameplayPage && { backgroundColor: activeThemePillBg, borderColor: activeThemePillBorder, paddingHorizontal: 14 },
+                  reducedMotion && Platform.OS === 'web' && ({ transition: 'none' } as any),
+                  isGameplayPage && { backgroundColor: activeBg, paddingHorizontal: 14 },
                 ]}>
-                  <Ionicons
-                    name={isGameplayPage ? "game-controller" : "game-controller-outline"}
-                    size={21}
-                    color={isGameplayPage ? activeThemeColor : colors.inactive}
+                  <MaterialIcons
+                    name="sports-esports"
+                    size={isGameplayPage ? 19 : 22}
+                    color={isGameplayPage ? activeFg : "#94A3B8"}
                   />
                   {isGameplayPage && (
-                    <Text style={[s.activeNavText, { color: activeThemeColor }]}>
-                      Home
+                    <Text numberOfLines={1} style={[s.activeNavText, { color: activeFg }]}>
+                      {isEN ? "Home" : "መነሻ"}
                     </Text>
                   )}
                 </View>
@@ -262,27 +309,27 @@ export default function AuthedLayout() {
               {/* 2. History Tab */}
               <TouchableOpacity
                 onPress={() => {
-                  try { playTickSound(); } catch {}
-                  try { LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut); } catch {}
-                  haptics.tap();
-                  if (!isHistoryPage) router.replace('/(authed)/home/history');
+                  if (!isHistoryPage) navigateTab('/(authed)/home/history');
                 }}
-                style={isHistoryPage ? s.navItemActive : s.navItem}
-                activeOpacity={0.75}
-                accessibilityLabel="History"
+                style={s.navItem}
+                activeOpacity={0.85}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: isHistoryPage }}
+                accessibilityLabel={isEN ? "History" : "ታሪክ"}
               >
                 <View style={[
                   s.navItemBox,
-                  isHistoryPage && { backgroundColor: activeThemePillBg, borderColor: activeThemePillBorder, paddingHorizontal: 14 },
+                  reducedMotion && Platform.OS === 'web' && ({ transition: 'none' } as any),
+                  isHistoryPage && { backgroundColor: activeBg, paddingHorizontal: 14 },
                 ]}>
-                  <Ionicons
-                    name={isHistoryPage ? "time" : "time-outline"}
-                    size={20}
-                    color={isHistoryPage ? activeThemeColor : colors.inactive}
+                  <MaterialIcons
+                    name="history"
+                    size={isHistoryPage ? 19 : 22}
+                    color={isHistoryPage ? activeFg : "#94A3B8"}
                   />
                   {isHistoryPage && (
-                    <Text style={[s.activeNavText, { color: activeThemeColor }]}>
-                      History
+                    <Text numberOfLines={1} style={[s.activeNavText, { color: activeFg }]}>
+                      {isEN ? "History" : "ታሪክ"}
                     </Text>
                   )}
                 </View>
@@ -291,27 +338,27 @@ export default function AuthedLayout() {
               {/* 3. Leaderboard Tab */}
               <TouchableOpacity
                 onPress={() => {
-                  try { playTickSound(); } catch {}
-                  try { LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut); } catch {}
-                  haptics.tap();
-                  if (!isLeaderboardPage) router.replace('/(authed)/home/leaderboard');
+                  if (!isLeaderboardPage) navigateTab('/(authed)/home/leaderboard');
                 }}
-                style={isLeaderboardPage ? s.navItemActive : s.navItem}
-                activeOpacity={0.75}
-                accessibilityLabel="Leaderboard"
+                style={s.navItem}
+                activeOpacity={0.85}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: isLeaderboardPage }}
+                accessibilityLabel={isEN ? "Leaderboard" : "ደረጃዎች"}
               >
                 <View style={[
                   s.navItemBox,
-                  isLeaderboardPage && { backgroundColor: activeThemePillBg, borderColor: activeThemePillBorder, paddingHorizontal: 14 },
+                  reducedMotion && Platform.OS === 'web' && ({ transition: 'none' } as any),
+                  isLeaderboardPage && { backgroundColor: activeBg, paddingHorizontal: 14 },
                 ]}>
-                  <Ionicons
-                    name={isLeaderboardPage ? "trophy" : "trophy-outline"}
-                    size={20}
-                    color={isLeaderboardPage ? activeThemeColor : colors.inactive}
+                  <MaterialIcons
+                    name="military-tech"
+                    size={isLeaderboardPage ? 19 : 22}
+                    color={isLeaderboardPage ? activeFg : "#94A3B8"}
                   />
                   {isLeaderboardPage && (
-                    <Text style={[s.activeNavText, { color: activeThemeColor }]}>
-                      Rank
+                    <Text numberOfLines={1} style={[s.activeNavText, { color: activeFg }]}>
+                      {isEN ? "Rank" : "ደረጃ"}
                     </Text>
                   )}
                 </View>
@@ -320,60 +367,27 @@ export default function AuthedLayout() {
               {/* 4. Wallet Tab */}
               <TouchableOpacity
                 onPress={() => {
-                  try { playTickSound(); } catch {}
-                  try { LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut); } catch {}
-                  haptics.tap();
-                  if (!isWalletPage) router.replace('/(authed)/home/transactions');
+                  if (!isWalletPage) navigateTab('/(authed)/home/transactions');
                 }}
-                style={isWalletPage ? s.navItemActive : s.navItem}
-                activeOpacity={0.75}
-                accessibilityLabel="Wallet"
+                style={s.navItem}
+                activeOpacity={0.85}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: isWalletPage }}
+                accessibilityLabel={isEN ? "Wallet" : "ክፍያዎች"}
               >
                 <View style={[
                   s.navItemBox,
-                  isWalletPage && { 
-                    backgroundColor: activeThemePillBg, 
-                    borderColor: activeThemePillBorder,
-                    paddingHorizontal: 14,
-                  },
+                  reducedMotion && Platform.OS === 'web' && ({ transition: 'none' } as any),
+                  isWalletPage && { backgroundColor: activeBg, paddingHorizontal: 14 },
                 ]}>
-                  <Ionicons
-                    name={isWalletPage ? "wallet" : "wallet-outline"}
-                    size={20}
-                    color={isWalletPage ? activeThemeColor : colors.inactive}
+                  <MaterialIcons
+                    name="wallet"
+                    size={isWalletPage ? 19 : 22}
+                    color={isWalletPage ? activeFg : "#94A3B8"}
                   />
                   {isWalletPage && (
-                    <Text style={[s.activeNavText, { color: activeThemeColor }]}>
-                      Wallet
-                    </Text>
-                  )}
-                </View>
-              </TouchableOpacity>
-
-              {/* 5. Profile Tab */}
-              <TouchableOpacity
-                onPress={() => {
-                  try { playTickSound(); } catch {}
-                  try { LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut); } catch {}
-                  haptics.tap();
-                  if (!isAccountPage) router.replace('/(authed)/home/account');
-                }}
-                style={isAccountPage ? s.navItemActive : s.navItem}
-                activeOpacity={0.75}
-                accessibilityLabel="Profile"
-              >
-                <View style={[
-                  s.navItemBox,
-                  isAccountPage && { backgroundColor: activeThemePillBg, borderColor: activeThemePillBorder, paddingHorizontal: 14 },
-                ]}>
-                  <Ionicons
-                    name={isAccountPage ? "person" : "person-outline"}
-                    size={20}
-                    color={isAccountPage ? activeThemeColor : colors.inactive}
-                  />
-                  {isAccountPage && (
-                    <Text style={[s.activeNavText, { color: activeThemeColor }]}>
-                      Profile
+                    <Text numberOfLines={1} style={[s.activeNavText, { color: activeFg }]}>
+                      {isEN ? "Wallet" : "ክፍያ"}
                     </Text>
                   )}
                 </View>
@@ -388,33 +402,36 @@ export default function AuthedLayout() {
 
 const s = StyleSheet.create({
   navItem: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 6,
-  },
-  navItemActive: {
+    minWidth: 44,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 4,
   },
+  navItemActive: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 2,
+  },
   navItemBox: {
     height: 38,
-    borderRadius: 19,
+    minWidth: 40,
+    borderRadius: 9999,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1.2,
-    borderColor: 'transparent',
-    paddingHorizontal: 6,
+    paddingHorizontal: 8,
     ...(Platform.OS === 'web' ? {
-      transition: 'all 200ms cubic-bezier(0.16, 1, 0.3, 1)',
+      transition: 'all 180ms ease-out',
     } as any : {}),
   },
   activeNavText: {
-    fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 0.3,
+    fontSize: 13,
+    fontWeight: '700',
     marginLeft: 6,
+    flexShrink: 1,
   },
 });
 

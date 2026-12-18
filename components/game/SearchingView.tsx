@@ -45,7 +45,8 @@ const SearchingView = memo(function SearchingView({
   const ringFillColor = isRps ? "rgba(245, 158, 11, 0.05)" : "rgba(0, 218, 243, 0.04)";
   const sweepSoftColor = isRps ? "rgba(245, 158, 11, 0.22)" : "rgba(0, 218, 243, 0.22)";
 
-  const { user } = useAuth();
+  const { user, language } = useAuth();
+  const isAM = language === "am";
   const [elapsed, setElapsed] = useState(0);
   const [reduceMotion, setReduceMotion] = useState(false);
 
@@ -57,6 +58,7 @@ const SearchingView = memo(function SearchingView({
 
   const { width } = useWindowDimensions();
   const isDesktop = width >= 768;
+  const isCompact = width < 380;
 
   useEffect(() => {
     let active = true;
@@ -240,17 +242,19 @@ const SearchingView = memo(function SearchingView({
                     { color: accentColor },
                   ]}
                 >
-                  {isMatched ? "Matched" : "Searching"}
+                  {isMatched
+                    ? (isAM ? "ተገኝቷል" : "Matched")
+                    : (isAM ? "በመፈለግ ላይ" : "Searching")}
                 </Text>
               </View>
             </View>
           </View>
 
-          <View style={styles.playerCardDivider} />
+          <View style={[styles.playerCardDivider, isCompact && { marginHorizontal: 10 }]} />
 
           <View style={styles.playerCardRight}>
-            <Text style={styles.stakeVal}>{stakeDisplay}</Text>
-            <Text style={styles.stakeLabel}>Wager stake</Text>
+            <Text style={styles.stakeVal} numberOfLines={1}>{stakeDisplay}</Text>
+            <Text style={styles.stakeLabel} numberOfLines={1}>{isAM ? "የውርርድ መጠን" : "Wager stake"}</Text>
           </View>
         </View>
       </View>
@@ -308,19 +312,23 @@ const SearchingView = memo(function SearchingView({
         </View>
 
         <Text style={styles.statusTitle}>
-          {isMatched ? "Match found" : "Finding opponent"}
+          {isMatched
+            ? (isAM ? "ተጋጣሚ ተገኝቷል" : "Match found")
+            : (isAM ? "ተጋጣሚ በመፈለግ ላይ" : "Finding opponent")}
         </Text>
         <Text style={styles.statusSub}>
           {isMatched
-            ? "Get ready — starting the match"
+            ? (isAM ? "ዝግጁ ይሁኑ — ጨዋታው እየተጀመረ ነው" : "Get ready — starting the match")
             : isRps
-            ? "Pairing you in Rock Paper Scissors (Best of 3)"
-            : "Pairing you with a nearby player of similar stake"}
+            ? (isAM ? "በድንጋይ ወረቀት መቀስ (ከ3) ተጋጣሚ እየተፈለገ ነው" : "Pairing you in Rock Paper Scissors (Best of 3)")
+            : (isAM ? "ተመሳሳይ ውርርድ ካለው ተጫዋች ጋር በማዛመድ ላይ" : "Pairing you with a nearby player of similar stake")}
         </Text>
 
         <View style={[styles.timerPill, isRps && { borderColor: "rgba(245, 158, 11, 0.3)" }]}>
           <Ionicons name="time-outline" size={13} color={accentColor} />
-          <Text style={[styles.timerText, { color: accentColor }]}>{timeStr} elapsed</Text>
+          <Text style={[styles.timerText, { color: accentColor, fontVariant: ["tabular-nums"] }]}>
+            {timeStr} {isAM ? "አልፏል" : "elapsed"}
+          </Text>
         </View>
       </View>
 
@@ -335,16 +343,16 @@ const SearchingView = memo(function SearchingView({
             isMatched && { opacity: 0.5 },
           ]}
           accessibilityRole="button"
-          accessibilityLabel="Cancel search"
+          accessibilityLabel={isAM ? "ፍለጋ ሰርዝ" : "Cancel search"}
         >
           <View style={styles.cancelTouch}>
             <Ionicons name="close-circle-outline" size={17} color="#ef4444" />
-            <Text style={styles.cancelBtnText}>Cancel search</Text>
+            <Text style={styles.cancelBtnText}>{isAM ? "ፍለጋ ሰርዝ" : "Cancel search"}</Text>
           </View>
         </WebPressable>
 
         <Text style={styles.reassureText}>
-          You will not be charged until a match is found
+          {isAM ? "ተጋጣሚ እስኪገኝ ድረስ ክፍያ አይቆረጥም" : "You will not be charged until a match is found"}
         </Text>
       </View>
       </View>
@@ -428,6 +436,7 @@ const styles = StyleSheet.create({
   },
   playerCardRight: {
     alignItems: "flex-end",
+    flexShrink: 0,
   },
   stakeVal: {
     color: "#ffffff",
@@ -517,6 +526,7 @@ const styles = StyleSheet.create({
   cancelBtnWrap: {
     width: "100%",
     maxWidth: 340,
+    minHeight: 48,
     borderRadius: 14,
     backgroundColor: "rgba(239, 68, 68, 0.08)",
     borderWidth: 1,

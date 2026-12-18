@@ -8,13 +8,14 @@ import {
   Text,
   TouchableOpacity,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { API_URL } from '../../config';
 import { useAuth } from '../../context/authContext';
 import { useAdminTheme } from '../../constants/adminTheme';
 import Avatar from '../ui/Avatar';
-import { AdminButton, AdminPill, alpha } from './ui';
+import { AdminButton, AdminPill, alpha, darkenHex } from './ui';
 
 export interface LiveMatchTarget {
   matchId: string;
@@ -39,7 +40,11 @@ export default function LiveGameInspectorModal({
   cancelingMatchId,
 }: LiveGameInspectorModalProps) {
   const { token } = useAuth();
-  const { theme: C } = useAdminTheme();
+  const { theme: C, isDark } = useAdminTheme();
+  const { width } = useWindowDimensions();
+  const isMobile = width < 768;
+  const cyanFg = isDark ? C.accentCyan : darkenHex(C.accentCyan, 0.42);
+  const goldFg = isDark ? C.accentGold : darkenHex(C.accentGold, 0.38);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [liveGame, setLiveGame] = useState<any>(null);
@@ -121,14 +126,18 @@ export default function LiveGameInspectorModal({
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <TouchableOpacity
                 onPress={() => fetchLiveDetails(false)}
+                hitSlop={{ top: 5, bottom: 5, left: 5, right: 5 }}
                 style={[s.iconBtn, { backgroundColor: C.surfaceContainerLow, borderColor: C.border }]}
+                accessibilityRole="button"
                 accessibilityLabel="Refresh live match"
               >
                 <Ionicons name="refresh" size={16} color={C.onSurface} />
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={onClose}
+                hitSlop={{ top: 5, bottom: 5, left: 5, right: 5 }}
                 style={[s.iconBtn, { backgroundColor: C.surfaceContainerLow, borderColor: C.border }]}
+                accessibilityRole="button"
                 accessibilityLabel="Close live match inspector"
               >
                 <Ionicons name="close" size={18} color={C.onSurfaceVariant} />
@@ -161,7 +170,7 @@ export default function LiveGameInspectorModal({
                 </View>
                 <View style={[s.metricBox, { backgroundColor: C.surfaceContainerLow, borderColor: C.border }]}>
                   <Text style={[s.metricLabel, { color: C.onSurfaceVariant }]}>TOTAL POT</Text>
-                  <Text style={[s.metricLabel, { color: C.accentCyan, fontSize: 15, fontWeight: '800', marginTop: 2 }]}>
+                  <Text style={[s.metricVal, { color: cyanFg }]}>
                     {fmtETB(liveGame?.pot)}
                   </Text>
                 </View>
@@ -171,14 +180,14 @@ export default function LiveGameInspectorModal({
                 </View>
                 <View style={[s.metricBox, { backgroundColor: C.surfaceContainerLow, borderColor: C.border }]}>
                   <Text style={[s.metricLabel, { color: C.onSurfaceVariant }]}>PLATFORM FEE</Text>
-                  <Text style={[s.metricVal, { color: C.accentGold }]}>{fmtETB(liveGame?.feeAmount)}</Text>
+                  <Text style={[s.metricVal, { color: goldFg }]}>{fmtETB(liveGame?.feeAmount)}</Text>
                 </View>
               </View>
 
               {/* Actual Live Game View + Player Roster side-by-side on wide screens */}
-              <View style={s.mainGrid}>
+              <View style={[s.mainGrid, isMobile && { flexDirection: 'column' }]}>
                 {/* Left: Actual Live Game Visualizer */}
-                <View style={[s.panelBox, { backgroundColor: C.surfaceContainerLow, borderColor: C.border, flex: 1.15 }]}>
+                <View style={[s.panelBox, { backgroundColor: C.surfaceContainerLow, borderColor: C.border, flex: isMobile ? undefined : 1.15 }, isMobile && { minWidth: 0 }]}>
                   <View style={s.panelHeader}>
                     <Text style={[s.panelTitle, { color: C.onSurface }]}>Actual Live Game</Text>
                     {gType === 'xo' && liveGame?.turn && (
@@ -213,13 +222,13 @@ export default function LiveGameInspectorModal({
                         })}
                       </View>
 
-                      <View style={{ flexDirection: 'row', gap: 12, width: '100%' }}>
-                        <View style={[s.timerPill, { borderColor: liveGame?.turn === 'X' ? C.accentCyan : C.border, backgroundColor: C.surfaceContainerLowest }]}>
-                          <Text style={{ color: C.accentCyan, fontSize: 11, fontWeight: '800' }}>Player X Timer</Text>
+                      <View style={{ flexDirection: 'row', gap: 10, width: '100%' }}>
+                        <View style={[s.timerPill, { borderColor: liveGame?.turn === 'X' ? cyanFg : C.border, backgroundColor: C.surfaceContainerLowest, minWidth: 0 }]}>
+                          <Text style={{ color: cyanFg, fontSize: 11, fontWeight: '800', flexShrink: 1 }} numberOfLines={1}>Player X</Text>
                           <Text style={{ color: C.onSurface, fontSize: 14, fontWeight: '900' }}>{liveGame?.timers?.X ?? 0}s</Text>
                         </View>
-                        <View style={[s.timerPill, { borderColor: liveGame?.turn === 'O' ? '#FF3B57' : C.border, backgroundColor: C.surfaceContainerLowest }]}>
-                          <Text style={{ color: '#FF3B57', fontSize: 11, fontWeight: '800' }}>Player O Timer</Text>
+                        <View style={[s.timerPill, { borderColor: liveGame?.turn === 'O' ? '#FF3B57' : C.border, backgroundColor: C.surfaceContainerLowest, minWidth: 0 }]}>
+                          <Text style={{ color: '#FF3B57', fontSize: 11, fontWeight: '800', flexShrink: 1 }} numberOfLines={1}>Player O</Text>
                           <Text style={{ color: C.onSurface, fontSize: 14, fontWeight: '900' }}>{liveGame?.timers?.O ?? 0}s</Text>
                         </View>
                       </View>
@@ -299,19 +308,19 @@ export default function LiveGameInspectorModal({
                       </Text>
                       {players.map((p, idx) => (
                         <View key={p.userId || idx} style={[s.spinSliceRow, { borderColor: C.border, backgroundColor: C.surfaceContainerLowest }]}>
-                          <View style={{ flex: 1 }}>
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                              <Text style={{ color: C.onSurface, fontSize: 12, fontWeight: '700' }}>
+                          <View style={{ flex: 1, minWidth: 0 }}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                              <Text style={{ color: C.onSurface, fontSize: 12, fontWeight: '700', flexShrink: 1 }} numberOfLines={1}>
                                 {p.display_name || p.username}
                               </Text>
                               {p.isBot && <AdminPill tone="gold">BOT</AdminPill>}
                             </View>
-                            <Text style={{ color: C.onSurfaceVariant, fontSize: 10.5, marginTop: 2 }}>
+                            <Text style={{ color: C.onSurfaceVariant, fontSize: 10.5, marginTop: 2 }} numberOfLines={1}>
                               Stake: {fmtETB(p.stake)} · Win chance: {p.sharePercent || 0}%
                             </Text>
                           </View>
-                          <View style={{ width: 90, height: 6, borderRadius: 3, backgroundColor: C.border, overflow: 'hidden' }}>
-                            <View style={{ width: `${Math.min(100, p.sharePercent || 0)}%`, height: '100%', backgroundColor: C.accentCyan }} />
+                          <View style={{ width: 72, height: 6, borderRadius: 3, backgroundColor: C.border, overflow: 'hidden', flexShrink: 0 }}>
+                            <View style={{ width: `${Math.min(100, p.sharePercent || 0)}%`, height: '100%', backgroundColor: cyanFg }} />
                           </View>
                         </View>
                       ))}
@@ -320,7 +329,7 @@ export default function LiveGameInspectorModal({
                 </View>
 
                 {/* Right: Full Player Details */}
-                <View style={[s.panelBox, { backgroundColor: C.surfaceContainerLow, borderColor: C.border, flex: 1 }]}>
+                <View style={[s.panelBox, { backgroundColor: C.surfaceContainerLow, borderColor: C.border, flex: isMobile ? undefined : 1 }, isMobile && { minWidth: 0 }]}>
                   <View style={s.panelHeader}>
                     <Text style={[s.panelTitle, { color: C.onSurface }]}>Players in Match ({players.length})</Text>
                   </View>
@@ -333,8 +342,8 @@ export default function LiveGameInspectorModal({
                           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                             <Avatar uri={p.avatar} name={p.display_name || p.username} size={40} showOnlineDot={!p.banned} />
                             <View style={{ flex: 1, minWidth: 0 }}>
-                              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                                <Text style={{ color: C.onSurface, fontSize: 13, fontWeight: '800' }} numberOfLines={1}>
+                              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                <Text style={{ color: C.onSurface, fontSize: 13, fontWeight: '800', flexShrink: 1 }} numberOfLines={1}>
                                   {p.display_name || p.username || `Player ${idx + 1}`}
                                 </Text>
                                 {p.slot && <AdminPill tone="brand">{p.slot}</AdminPill>}
@@ -348,17 +357,17 @@ export default function LiveGameInspectorModal({
 
                           {!p.isBot && (
                             <View style={s.playerStatsGrid}>
-                              <View style={s.playerStatItem}>
-                                <Text style={[s.subLabel, { color: C.onSurfaceVariant }]}>AVAILABLE</Text>
-                                <Text style={{ color: C.success, fontSize: 12, fontWeight: '800' }}>{fmtETB(p.available_balance)}</Text>
+                              <View style={[s.playerStatItem, { minWidth: 0 }]}>
+                                <Text style={[s.subLabel, { color: C.onSurfaceVariant }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>AVAILABLE</Text>
+                                <Text style={{ color: C.success, fontSize: 12, fontWeight: '800' }} numberOfLines={1}>{fmtETB(p.available_balance)}</Text>
                               </View>
-                              <View style={s.playerStatItem}>
-                                <Text style={[s.subLabel, { color: C.onSurfaceVariant }]}>WITHDRAWABLE</Text>
-                                <Text style={{ color: C.onSurface, fontSize: 12, fontWeight: '800' }}>{fmtETB(p.withdrawable_balance)}</Text>
+                              <View style={[s.playerStatItem, { minWidth: 0 }]}>
+                                <Text style={[s.subLabel, { color: C.onSurfaceVariant }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>WITHDRAWABLE</Text>
+                                <Text style={{ color: C.onSurface, fontSize: 12, fontWeight: '800' }} numberOfLines={1}>{fmtETB(p.withdrawable_balance)}</Text>
                               </View>
-                              <View style={s.playerStatItem}>
-                                <Text style={[s.subLabel, { color: C.onSurfaceVariant }]}>RECORD</Text>
-                                <Text style={{ color: C.accentGold, fontSize: 12, fontWeight: '800' }}>
+                              <View style={[s.playerStatItem, { minWidth: 0 }]}>
+                                <Text style={[s.subLabel, { color: C.onSurfaceVariant }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>RECORD</Text>
+                                <Text style={{ color: goldFg, fontSize: 12, fontWeight: '800' }} numberOfLines={1}>
                                   {p.total_wins ?? 0}W / {p.total_games ?? 0}G
                                 </Text>
                               </View>
@@ -455,7 +464,7 @@ const s = StyleSheet.create({
   },
   metricBox: {
     flex: 1,
-    minWidth: 140,
+    minWidth: 125,
     borderRadius: 12,
     borderWidth: 1,
     padding: 12,
@@ -582,6 +591,7 @@ const s = StyleSheet.create({
   },
   footer: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'flex-end',
     gap: 10,

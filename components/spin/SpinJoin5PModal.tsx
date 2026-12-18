@@ -1,6 +1,7 @@
 import React from "react";
-import { View, Text, Modal, TouchableOpacity, ActivityIndicator } from "react-native";
+import { View, Text, Modal, TouchableOpacity, Pressable, ActivityIndicator, Animated, StyleSheet, Platform } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useSmoothModalSheet } from "../ui/useSmoothModalSheet";
 
 interface SpinJoin5PModalProps {
   visible: boolean;
@@ -21,30 +22,67 @@ export const SpinJoin5PModal: React.FC<SpinJoin5PModalProps> = ({
   onDeposit,
   language,
 }) => {
+  const { rendered, isDesktop, backdropOpacity, sheetTranslateY, modalScale } =
+    useSmoothModalSheet(visible);
+
+  if (!rendered) return null;
+
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible={rendered} transparent animationType="none" onRequestClose={onClose}>
       <View
         style={{
           flex: 1,
-          backgroundColor: "rgba(5, 8, 20, 0.82)",
           alignItems: "center",
-          justifyContent: "center",
-          padding: 20,
+          justifyContent: isDesktop ? "center" : "flex-end",
+          padding: isDesktop ? 20 : 0,
+          zIndex: 999999,
         }}
+        pointerEvents={visible ? "auto" : "none"}
       >
-        <View
+        <Pressable style={StyleSheet.absoluteFill} onPress={() => { if (!loading) onClose(); }}>
+          <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(5, 8, 20, 0.82)", opacity: backdropOpacity }]} />
+        </Pressable>
+        <Animated.View
           style={{
             width: "100%",
-            maxWidth: 400,
-            backgroundColor: "#0f172a",
-            borderRadius: 22,
-            borderWidth: 1.5,
-            borderColor: "rgba(244, 63, 94, 0.35)",
+            maxWidth: isDesktop ? 400 : 520,
+            backgroundColor: "#111726",
+            borderRadius: isDesktop ? 24 : 0,
+            borderTopLeftRadius: 28,
+            borderTopRightRadius: 28,
+            borderWidth: 1,
+            borderColor: "rgba(225, 29, 72, 0.35)",
             padding: 24,
+            paddingBottom: isDesktop ? 24 : Platform.OS === "ios" ? 40 : 28,
             alignItems: "center",
-            boxShadow: "0 20px 45px rgba(0, 0, 0, 0.7)",
+            position: "relative",
+            opacity: isDesktop ? backdropOpacity : 1,
+            transform: isDesktop ? [{ scale: modalScale }] : [{ translateY: sheetTranslateY }],
           }}
         >
+          {!isDesktop && (
+            <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.16)", marginBottom: 14 }} />
+          )}
+          <TouchableOpacity
+            onPress={onClose}
+            disabled={loading}
+            accessibilityRole="button"
+            accessibilityLabel={language === "am" ? "ዝጋ" : "Close modal"}
+            style={{
+              position: "absolute",
+              top: 10,
+              right: 10,
+              width: 44,
+              height: 44,
+              borderRadius: 22,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: "rgba(255,255,255,0.06)",
+            }}
+            activeOpacity={0.75}
+          >
+            <Ionicons name="close" size={18} color="#94a3b8" />
+          </TouchableOpacity>
           {/* Header Icon */}
           <View
             style={{
@@ -140,26 +178,30 @@ export const SpinJoin5PModal: React.FC<SpinJoin5PModalProps> = ({
 
               <TouchableOpacity
                 onPress={onDeposit}
+                accessibilityRole="button"
+                accessibilityLabel={language === "am" ? "አሁን ተቀማጭ ያድርጉ" : "Deposit Now"}
                 style={{
                   width: "100%",
                   height: 48,
                   borderRadius: 14,
-                  backgroundColor: "#00DAF3",
+                  backgroundColor: "#E11D48",
                   alignItems: "center",
                   justifyContent: "center",
                 }}
                 activeOpacity={0.85}
               >
-                <Text style={{ color: "#080F17", fontSize: 15, fontWeight: "900" }}>
+                <Text style={{ color: "#FFFFFF", fontSize: 15, fontWeight: "900" }}>
                   {language === "am" ? "አሁን ተቀማጭ ያድርጉ" : "Deposit Now"}
                 </Text>
               </TouchableOpacity>
 
               <TouchableOpacity
                 onPress={onClose}
+                accessibilityRole="button"
+                accessibilityLabel={language === "am" ? "ይቅር" : "Cancel"}
                 style={{
                   width: "100%",
-                  height: 42,
+                  minHeight: 44,
                   borderRadius: 12,
                   backgroundColor: "rgba(255, 255, 255, 0.05)",
                   alignItems: "center",
@@ -177,21 +219,22 @@ export const SpinJoin5PModal: React.FC<SpinJoin5PModalProps> = ({
               <TouchableOpacity
                 disabled={loading}
                 onPress={onConfirm}
+                accessibilityRole="button"
+                accessibilityLabel={language === "am" ? "በ 100 ብር ይቀላቀሉ" : "Join with 100 Birr"}
                 style={{
                   width: "100%",
                   height: 50,
                   borderRadius: 14,
-                  backgroundColor: "#f43f5e",
+                  backgroundColor: "#E11D48",
                   alignItems: "center",
                   justifyContent: "center",
-                  boxShadow: "0 6px 20px rgba(244, 63, 94, 0.45)",
                 }}
                 activeOpacity={0.85}
               >
                 {loading ? (
-                  <ActivityIndicator size="small" color="#ffffff" />
+                  <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
-                  <Text style={{ color: "#ffffff", fontSize: 15, fontWeight: "900", letterSpacing: 0.5 }}>
+                  <Text style={{ color: "#FFFFFF", fontSize: 15, fontWeight: "900", letterSpacing: 0.5 }}>
                     {language === "am" ? "በ 100 ብር ይቀላቀሉ" : "Join with 100 Birr"}
                   </Text>
                 )}
@@ -199,9 +242,11 @@ export const SpinJoin5PModal: React.FC<SpinJoin5PModalProps> = ({
 
               <TouchableOpacity
                 onPress={onClose}
+                accessibilityRole="button"
+                accessibilityLabel={language === "am" ? "ይቅር" : "Cancel"}
                 style={{
                   width: "100%",
-                  height: 42,
+                  minHeight: 44,
                   borderRadius: 12,
                   backgroundColor: "rgba(255, 255, 255, 0.05)",
                   alignItems: "center",
@@ -215,7 +260,7 @@ export const SpinJoin5PModal: React.FC<SpinJoin5PModalProps> = ({
               </TouchableOpacity>
             </View>
           )}
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );

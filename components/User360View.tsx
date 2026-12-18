@@ -12,6 +12,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import Avatar from './ui/Avatar';
 import { useAdminTheme } from '../constants/adminTheme';
+import { darkenHex } from './admin/ui';
 
 const fmt = (n: number) => {
   const num = Number(n || 0);
@@ -73,13 +74,13 @@ export default function User360View({
     text: C.onSurface,
     textMuted: C.onSurfaceVariant,
     border: C.border,
-    accent: '#00DAF3',
-    accentSubtle: isDark ? 'rgba(0, 218, 243, 0.12)' : '#E0F7FA',
-    success: C.success,
+    accent: isDark ? '#00DAF3' : '#0284C7',
+    accentSubtle: isDark ? 'rgba(0, 218, 243, 0.12)' : '#E0F2FE',
+    success: isDark ? C.success : darkenHex(C.success, 0.25),
     successSubtle: isDark ? 'rgba(83, 205, 150, 0.15)' : '#ECFDF5',
-    warning: C.accentGold,
+    warning: isDark ? C.accentGold : darkenHex(C.accentGold, 0.38),
     warningSubtle: isDark ? 'rgba(239, 177, 108, 0.15)' : '#FFFBEB',
-    danger: C.error,
+    danger: isDark ? C.error : darkenHex(C.error, 0.25),
     dangerSubtle: isDark ? 'rgba(255, 120, 136, 0.15)' : '#FEF2F2',
   }), [C, isDark]);
 
@@ -179,9 +180,9 @@ export default function User360View({
           <Ionicons
             name="pie-chart-outline"
             size={15}
-            color={activeTab === 'overview' ? '#070A12' : P.textMuted}
+            color={activeTab === 'overview' ? (isDark ? '#070A12' : '#FFFFFF') : P.textMuted}
           />
-          <Text style={[s.tabText, { color: activeTab === 'overview' ? '#070A12' : P.textMuted }]}>
+          <Text style={[s.tabText, { color: activeTab === 'overview' ? (isDark ? '#070A12' : '#FFFFFF') : P.textMuted }]}>
             Overview & Stats
           </Text>
         </TouchableOpacity>
@@ -197,9 +198,9 @@ export default function User360View({
           <Ionicons
             name="game-controller-outline"
             size={15}
-            color={activeTab === 'games' ? '#070A12' : P.textMuted}
+            color={activeTab === 'games' ? (isDark ? '#070A12' : '#FFFFFF') : P.textMuted}
           />
-          <Text style={[s.tabText, { color: activeTab === 'games' ? '#070A12' : P.textMuted }]}>
+          <Text style={[s.tabText, { color: activeTab === 'games' ? (isDark ? '#070A12' : '#FFFFFF') : P.textMuted }]}>
             Game History ({games?.length || 0})
           </Text>
         </TouchableOpacity>
@@ -215,9 +216,9 @@ export default function User360View({
           <Ionicons
             name="wallet-outline"
             size={15}
-            color={activeTab === 'transactions' ? '#070A12' : P.textMuted}
+            color={activeTab === 'transactions' ? (isDark ? '#070A12' : '#FFFFFF') : P.textMuted}
           />
-          <Text style={[s.tabText, { color: activeTab === 'transactions' ? '#070A12' : P.textMuted }]}>
+          <Text style={[s.tabText, { color: activeTab === 'transactions' ? (isDark ? '#070A12' : '#FFFFFF') : P.textMuted }]}>
             Banking History ({transactions?.length || 0})
           </Text>
         </TouchableOpacity>
@@ -301,23 +302,23 @@ export default function User360View({
                 </View>
 
                 <View style={s.walletGrid}>
-                  <View style={[s.balanceTile, { backgroundColor: P.accentSubtle, borderColor: isDark ? 'rgba(0, 218, 243, 0.3)' : '#B2EBF2' }]}>
+                  <View style={[s.balanceTile, { backgroundColor: P.accentSubtle, borderColor: isDark ? 'rgba(0, 218, 243, 0.3)' : '#BAE6FD' }]}>
                     <Text style={[s.balanceTileLabel, { color: P.accent }]}>Available Balance</Text>
-                    <Text style={[s.balanceTileNum, { color: P.accent }]}>
+                    <Text style={[s.balanceTileNum, { color: P.accent }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
                       {fmt(wallet?.available)} <Text style={{ fontSize: 13, fontWeight: '600' }}>ETB</Text>
                     </Text>
                   </View>
 
                   <View style={[s.balanceTile, { backgroundColor: P.successSubtle, borderColor: isDark ? 'rgba(83,205,150,0.3)' : '#D1FAE5' }]}>
                     <Text style={[s.balanceTileLabel, { color: P.success }]}>Withdrawable Balance</Text>
-                    <Text style={[s.balanceTileNum, { color: P.success }]}>
+                    <Text style={[s.balanceTileNum, { color: P.success }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
                       {fmt(wallet?.withdrawable)} <Text style={{ fontSize: 13, fontWeight: '600' }}>ETB</Text>
                     </Text>
                   </View>
 
-                  <View style={[s.balanceTile, { backgroundColor: P.warningSubtle, borderColor: isDark ? 'rgba(239,177,108,0.3)' : '#FEF3C7' }]}>
+                  <View style={[s.balanceTile, { backgroundColor: P.warningSubtle, borderColor: isDark ? 'rgba(239,177,108,0.3)' : '#FDE68A' }]}>
                     <Text style={[s.balanceTileLabel, { color: P.warning }]}>Bonus Balance</Text>
-                    <Text style={[s.balanceTileNum, { color: P.warning }]}>
+                    <Text style={[s.balanceTileNum, { color: P.warning }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
                       {fmt(wallet?.bonus)} <Text style={{ fontSize: 13, fontWeight: '600' }}>ETB</Text>
                     </Text>
                   </View>
@@ -364,13 +365,13 @@ export default function User360View({
                 <View style={s.metricsRow}>
                   <View style={[s.metricBox, { backgroundColor: P.surfaceSubtle, borderColor: P.border }]}>
                     <Text style={[s.metricLabel, { color: P.textMuted }]}>Total Deposited</Text>
-                    <Text style={[s.metricValue, { color: P.success }]}>
+                    <Text style={[s.metricValue, { color: P.success }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
                       ETB {fmt(totals?.totalDeposited)}
                     </Text>
                   </View>
                   <View style={[s.metricBox, { backgroundColor: P.surfaceSubtle, borderColor: P.border }]}>
                     <Text style={[s.metricLabel, { color: P.textMuted }]}>Total Withdrawn</Text>
-                    <Text style={[s.metricValue, { color: P.danger }]}>
+                    <Text style={[s.metricValue, { color: P.danger }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
                       ETB {fmt(totals?.totalWithdrawn)}
                     </Text>
                   </View>
@@ -394,25 +395,25 @@ export default function User360View({
 
               <View style={[s.gameBreakdownGrid, isMobile && { flexDirection: 'column' }]}>
                 {gameCards.map(gc => (
-                  <View key={gc.id} style={[s.gameStatCard, { backgroundColor: P.surfaceSubtle, borderColor: P.border }]}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <View key={gc.id} style={[s.gameStatCard, isMobile && { flexBasis: undefined, minWidth: 0 }, { backgroundColor: P.surfaceSubtle, borderColor: P.border }]}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
                         <View style={[s.gameIconBox, { backgroundColor: `${gc.color}15` }]}>
                           <Ionicons name={gc.icon as any} size={16} color={gc.color} />
                         </View>
-                        <View>
-                          <Text style={[s.gameCardTitle, { color: P.text }]}>{gc.name}</Text>
-                          <Text style={[s.gameCardSubtitle, { color: P.textMuted }]}>{gc.subtitle}</Text>
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          <Text style={[s.gameCardTitle, { color: P.text }]} numberOfLines={1}>{gc.name}</Text>
+                          <Text style={[s.gameCardSubtitle, { color: P.textMuted }]} numberOfLines={1}>{gc.subtitle}</Text>
                         </View>
                       </View>
-                      <View style={[s.winRateBadge, { backgroundColor: gc.total > 0 ? `${gc.color}20` : P.border }]}>
+                      <View style={[s.winRateBadge, { backgroundColor: gc.total > 0 ? `${gc.color}20` : P.border, flexShrink: 0 }]}>
                         <Text style={[s.winRateBadgeText, { color: gc.total > 0 ? gc.color : P.textMuted }]}>
                           {gc.winRate}% WIN
                         </Text>
                       </View>
                     </View>
 
-                    <View style={s.gameMetricStrip}>
+                    <View style={[s.gameMetricStrip, { borderTopColor: P.border }]}>
                       <View style={s.gameMetricCol}>
                         <Text style={[s.gameMetricNum, { color: P.text }]}>{gc.total}</Text>
                         <Text style={[s.gameMetricLbl, { color: P.textMuted }]}>Played</Text>
@@ -511,13 +512,14 @@ export default function User360View({
                     : (g.player_x_name || g.player_x_number || 'Opponent');
 
                   return (
-                    <View key={g.id || idx} style={[s.historyRow, { backgroundColor: P.surfaceSubtle, borderColor: P.border }]}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+                    <View key={g.id || idx} style={[s.historyRow, { backgroundColor: P.surfaceSubtle, borderColor: P.border, gap: 10 }]}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }}>
                         <View
                           style={[
                             s.historyIconWrap,
                             {
                               backgroundColor: isDraw ? (isDark ? 'rgba(255,255,255,0.08)' : '#F3F4F6') : isWon ? P.successSubtle : P.dangerSubtle,
+                              flexShrink: 0,
                             },
                           ]}
                         >
@@ -527,13 +529,13 @@ export default function User360View({
                             color={isDraw ? P.textMuted : isWon ? P.success : P.danger}
                           />
                         </View>
-                        <View style={{ gap: 2 }}>
+                        <View style={{ gap: 2, flex: 1, minWidth: 0 }}>
                           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                             <View style={[s.roleChip, { backgroundColor: `${gColor}20` }]}>
                               <Ionicons name={gIcon as any} size={10} color={gColor} />
                               <Text style={[s.roleChipText, { color: gColor }]}>{gName}</Text>
                             </View>
-                            <Text style={[s.historyTitle, { color: P.text }]}>vs {opponentName}</Text>
+                            <Text style={[s.historyTitle, { color: P.text, flexShrink: 1 }]} numberOfLines={1}>vs {opponentName}</Text>
                             {g.score_p1 !== undefined && g.score_p2 !== undefined && (
                               <View style={[s.roleChip, { backgroundColor: P.surfaceHigh }]}>
                                 <Text style={[s.roleChipText, { color: P.textMuted }]}>
@@ -542,14 +544,14 @@ export default function User360View({
                               </View>
                             )}
                           </View>
-                          <Text style={[s.historySub, { color: P.textMuted }]}>
+                          <Text style={[s.historySub, { color: P.textMuted }]} numberOfLines={1}>
                             {timeSince(g.created_at)} · Stake: {g.bet_amount} ETB
                             {g.winning_slice ? ` · Slice: #${g.winning_slice}` : ''}
                           </Text>
                         </View>
                       </View>
 
-                      <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                      <View style={{ alignItems: 'flex-end', gap: 4, flexShrink: 0 }}>
                         <Text
                           style={[
                             s.historyAmount,
@@ -600,14 +602,14 @@ export default function User360View({
                   const tLabel = txTypeLabel(txType);
 
                   return (
-                    <View key={tx.id || idx} style={[s.historyRow, { backgroundColor: P.surfaceSubtle, borderColor: P.border }]}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
-                        <View style={[s.historyIconWrap, { backgroundColor: isDeposit ? P.successSubtle : P.dangerSubtle }]}>
+                    <View key={tx.id || idx} style={[s.historyRow, { backgroundColor: P.surfaceSubtle, borderColor: P.border, gap: 10 }]}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }}>
+                        <View style={[s.historyIconWrap, { backgroundColor: isDeposit ? P.successSubtle : P.dangerSubtle, flexShrink: 0 }]}>
                           <Ionicons name={tLabel.icon} size={16} color={tLabel.color} />
                         </View>
-                        <View style={{ gap: 2 }}>
-                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                            <Text style={[s.historyTitle, { color: P.text }]}>{tLabel.label}</Text>
+                        <View style={{ gap: 2, flex: 1, minWidth: 0 }}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                            <Text style={[s.historyTitle, { color: P.text }]} numberOfLines={1}>{tLabel.label}</Text>
                             <View
                               style={[
                                 s.statusBadge,
@@ -626,7 +628,7 @@ export default function User360View({
                               </Text>
                             </View>
                           </View>
-                          <Text style={[s.historySub, { color: P.textMuted }]}>
+                          <Text style={[s.historySub, { color: P.textMuted }]} numberOfLines={1}>
                             {timeSince(tx.created_at)} · Ref: {tx.id?.slice(0, 12)}
                           </Text>
                         </View>
@@ -635,7 +637,7 @@ export default function User360View({
                       <Text
                         style={[
                           s.historyAmount,
-                          { color: isDeposit ? P.success : P.danger },
+                          { color: isDeposit ? P.success : P.danger, flexShrink: 0 },
                         ]}
                       >
                         {isDeposit ? '+' : '-'} ETB {fmt(tx.amount)}
@@ -668,7 +670,8 @@ const s = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingVertical: 10,
+    minHeight: 40,
     borderRadius: 8,
     borderWidth: 1,
   },

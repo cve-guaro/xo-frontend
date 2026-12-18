@@ -1,6 +1,6 @@
 // context/AdminNotificationContext.tsx
 // Global real-time notification store and animated toast dispatcher for the Admin Center.
-import React, { createContext, useContext, useState, useCallback, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useCallback, useMemo, ReactNode } from 'react';
 import { View, Text, StyleSheet, Animated, Platform, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AdminNotification } from '../components/admin/NotificationList';
@@ -82,8 +82,13 @@ export function AdminNotificationProvider({ children }: { children: ReactNode })
     }, 4000);
   }, []);
 
+  const value = useMemo(
+    () => ({ notifications, notify, dismiss, clearAll }),
+    [notifications, notify, dismiss, clearAll]
+  );
+
   return (
-    <AdminNotificationContext.Provider value={{ notifications, notify, dismiss, clearAll }}>
+    <AdminNotificationContext.Provider value={value}>
       {children}
 
       {/* Floating Animated Toast Banner */}

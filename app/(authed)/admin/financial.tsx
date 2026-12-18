@@ -11,7 +11,7 @@ import { useAuth } from '../../../context/authContext';
 import { API_URL } from '../../../config';
 import { useAdminTheme } from '../../../constants/adminTheme';
 import {
-  AdminPanel, AdminPill, AdminButton, AdminToggle, AdminMeter, AdminPager,
+  AdminPanel, AdminPill, AdminButton, AdminToggle, AdminMeter, AdminPager, darkenHex,
 } from '../../../components/admin/ui';
 
 let PrimeChart: any = null;
@@ -59,6 +59,8 @@ const REJECTION_REASONS = [
 
 export default function FinancialDashboard() {
   const { theme: C, isDark } = useAdminTheme();
+  const cyanFg = isDark ? C.accentCyan : darkenHex(C.accentCyan, 0.42);
+  const goldFg = isDark ? C.accentGold : darkenHex(C.accentGold, 0.38);
   const { token, isSuperAdmin } = useAuth();
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
@@ -228,15 +230,15 @@ export default function FinancialDashboard() {
       showsVerticalScrollIndicator={false}
     >
       {/* Header */}
-      <View style={[st.header, isMobile && { flexDirection: 'column', gap: 12 }]}>
-        <View>
+      <View style={[st.header, isMobile && { flexDirection: 'column', alignItems: 'stretch', gap: 12 }]}>
+        <View style={{ flex: isMobile ? undefined : 1, minWidth: 0 }}>
           <Text style={[st.title, { color: C.onSurface }]}>Financial console</Text>
           <Text style={[st.subtitle, { color: C.onSurfaceVariant }]}>
             Withdrawals dispatch through Chapa; rejections restore the reserved withdrawal balance
           </Text>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <View style={[st.tfSelector, { backgroundColor: C.surfaceContainerLow, borderColor: C.border }]}>
+          <View style={[st.tfSelector, { backgroundColor: C.surfaceContainerLow, borderColor: C.border, flexWrap: 'wrap' }]}>
             {(['day', 'week', 'month', 'all'] as TimeRange[]).map(tf => (
               <TouchableOpacity key={tf} style={[st.tfOpt, range === tf && { backgroundColor: C.primary }]} onPress={() => setRange(tf)}>
                 <Text style={[st.tfText, { color: range === tf ? '#fff' : C.onSurfaceVariant }]}>
@@ -245,7 +247,7 @@ export default function FinancialDashboard() {
               </TouchableOpacity>
             ))}
           </View>
-          <AdminButton icon="refresh" tone="brand" onPress={() => fetchData(true)}>
+          <AdminButton icon="refresh" tone="brand" loading={refreshing} onPress={() => fetchData(true)}>
             {refreshing ? 'Updating...' : 'Update data'}
           </AdminButton>
         </View>
@@ -255,7 +257,7 @@ export default function FinancialDashboard() {
       <View style={[{ gap: 16 }, !isMobile && { flexDirection: 'row', flexWrap: 'wrap' }]}>
         {[
           { label: 'Total platform balance', value: fmtETB(d.totalPlatformAmount || 0), icon: 'wallet-outline' as keyof typeof Ionicons.glyphMap, color: C.primary },
-          { label: 'Chapa settlement', value: fmtETB(d.chapaBalance || 0), icon: 'card-outline' as keyof typeof Ionicons.glyphMap, color: C.accentCyan },
+          { label: 'Chapa settlement', value: fmtETB(d.chapaBalance || 0), icon: 'card-outline' as keyof typeof Ionicons.glyphMap, color: cyanFg },
           { label: 'Gross gaming revenue', value: fmtETB(d.purePlatformProfit || 0), icon: 'trending-up-outline' as keyof typeof Ionicons.glyphMap, color: C.success },
           { label: 'Net gaming profit', value: fmtETB(d.netPlatformProfit || 0), icon: 'analytics-outline' as keyof typeof Ionicons.glyphMap, color: (d.netPlatformProfit || 0) >= 0 ? C.success : C.error },
         ].map((kpi, i) => (
@@ -264,7 +266,7 @@ export default function FinancialDashboard() {
               <Ionicons name={kpi.icon} size={18} color={kpi.color} />
             </View>
             <Text style={{ fontSize: 11, color: C.onSurfaceVariant, marginTop: 8 }}>{kpi.label}</Text>
-            <Text style={{ fontSize: 20, fontWeight: '700', color: kpi.color, marginTop: 4 }}>{kpi.value}</Text>
+            <Text style={{ fontSize: 20, fontWeight: '700', color: kpi.color, marginTop: 4 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{kpi.value}</Text>
           </View>
         ))}
       </View>
@@ -458,7 +460,7 @@ export default function FinancialDashboard() {
               {/* Threshold inputs */}
               <View style={{ gap: 12 }}>
                 <View>
-                  <Text style={st.inputLabel}>Auto-payout threshold</Text>
+                  <Text style={[st.inputLabel, { color: C.onSurfaceVariant }]}>Auto-payout threshold</Text>
                   <View style={[st.inputWrap, { borderColor: C.border, backgroundColor: C.surface }]}>
                     <TextInput
                       value={autoThreshold}
@@ -471,7 +473,7 @@ export default function FinancialDashboard() {
                   </View>
                 </View>
                 <View>
-                  <Text style={st.inputLabel}>Max daily withdrawal</Text>
+                  <Text style={[st.inputLabel, { color: C.onSurfaceVariant }]}>Max daily withdrawal</Text>
                   <View style={[st.inputWrap, { borderColor: C.border, backgroundColor: C.surface }]}>
                     <TextInput
                       value={maxDaily}
@@ -513,20 +515,31 @@ export default function FinancialDashboard() {
           </View>
           <View style={{ gap: 12 }}>
             <View>
-              <Text style={st.inputLabel}>Auto-payout threshold</Text>
+              <Text style={[st.inputLabel, { color: C.onSurfaceVariant }]}>Auto-payout threshold</Text>
               <View style={[st.inputWrap, { borderColor: C.border, backgroundColor: C.surface }]}>
                 <TextInput value={autoThreshold} onChangeText={setAutoThreshold} keyboardType="numeric" style={[st.input, { color: C.onSurface }]} {...(Platform.OS === 'web' ? { outlineStyle: 'none' } as any : {})} />
                 <Text style={{ fontSize: 10, fontWeight: '600', color: C.onSurfaceVariant }}>ETB</Text>
               </View>
             </View>
             <View>
-              <Text style={st.inputLabel}>Max daily withdrawal</Text>
+              <Text style={[st.inputLabel, { color: C.onSurfaceVariant }]}>Max daily withdrawal</Text>
               <View style={[st.inputWrap, { borderColor: C.border, backgroundColor: C.surface }]}>
                 <TextInput value={maxDaily} onChangeText={setMaxDaily} keyboardType="numeric" style={[st.input, { color: C.onSurface }]} {...(Platform.OS === 'web' ? { outlineStyle: 'none' } as any : {})} />
                 <Text style={{ fontSize: 10, fontWeight: '600', color: C.onSurfaceVariant }}>ETB</Text>
               </View>
             </View>
           </View>
+          <View style={[st.amlInfo, { borderColor: C.border }]}>
+            <Text style={{ fontSize: 11, color: C.onSurfaceVariant, lineHeight: 17 }}>
+              <Text style={{ fontWeight: '700', color: C.onSurface }}>{autoEligible}</Text> KYC-verified requests are below the auto-payout threshold in the current view.{' '}
+              {forceManual ? 'Manual approval is currently forced.' : 'They remain eligible for automated dispatch after server-side checks.'}
+            </Text>
+          </View>
+          {!isSuperAdmin && (
+            <Text style={{ fontSize: 10.5, color: C.onSurfaceVariant, marginTop: 8 }}>
+              Admin role can review and process requests; only superadmin can change AML rules.
+            </Text>
+          )}
         </AdminPanel>
       )}
 
@@ -599,16 +612,16 @@ export default function FinancialDashboard() {
 
       {/* ═══ Profit Impact Breakdown ═══ */}
       <AdminPanel title="Profit impact breakdown" kicker="Items that reduce your pure platform profit">
-        <View style={[{ gap: 12 }, !isMobile && { flexDirection: 'row' }]}>
+        <View style={[{ gap: 12 }, !isMobile && { flexDirection: 'row', flexWrap: 'wrap' }]}>
           {[
-            { label: 'Welcome and referral bonuses', value: d.bonusesGiven, count: d.bonusCount, color: C.accentGold },
-            { label: 'Leaderboard giveaways', value: d.giveawaysGiven, count: d.giveawayCount, color: '#A78BFA' },
-            { label: 'System refunds', value: d.systemRefunds, count: d.systemRefundCount, color: '#FB923C' },
-            { label: 'Admin manual refunds', value: d.adminRefunds, count: d.adminRefundCount, color: C.error },
+            { label: 'Welcome and referral bonuses', value: d.bonusesGiven, count: d.bonusCount, color: goldFg, meterTone: 'gold' as const },
+            { label: 'Leaderboard giveaways', value: d.giveawaysGiven, count: d.giveawayCount, color: isDark ? '#A78BFA' : '#6D28D9', meterTone: 'brand' as const },
+            { label: 'System refunds', value: d.systemRefunds, count: d.systemRefundCount, color: isDark ? '#FB923C' : '#C2410C', meterTone: 'gold' as const },
+            { label: 'Admin manual refunds', value: d.adminRefunds, count: d.adminRefundCount, color: isDark ? C.error : darkenHex(C.error, 0.25), meterTone: 'coral' as const },
           ].map((item, i) => {
             const pct = (d.purePlatformProfit || 0) > 0 ? ((item.value || 0) / d.purePlatformProfit * 100) : 0;
             return (
-              <View key={i} style={[st.impactCard, { flex: 1, borderColor: item.color + '40', backgroundColor: C.surface }]}>
+              <View key={i} style={[st.impactCard, !isMobile && { flex: 1, minWidth: 200 }, { borderColor: item.color + '40', backgroundColor: C.surface }]}>
                 <Text style={{ fontSize: 11, fontWeight: '600', color: C.onSurfaceVariant }}>{item.label}</Text>
                 <Text style={{ fontSize: 18, fontWeight: '700', color: item.color, marginTop: 4 }}>-{fmtETB(item.value || 0)}</Text>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
@@ -616,7 +629,7 @@ export default function FinancialDashboard() {
                   <Text style={{ fontSize: 10, color: item.color }}>{pct.toFixed(1)}% of profit</Text>
                 </View>
                 <View style={{ marginTop: 6 }}>
-                  <AdminMeter value={Math.min(pct, 100)} tone={item.color === C.error ? 'coral' : item.color === C.accentGold ? 'gold' : 'brand'} />
+                  <AdminMeter value={Math.min(pct, 100)} tone={item.meterTone} />
                 </View>
               </View>
             );
@@ -626,24 +639,31 @@ export default function FinancialDashboard() {
 
       {/* ═══ Reject Dialog (Modal) ═══ */}
       {rejectId && (
-        <Modal transparent animationType="fade" visible={!!rejectId}>
+        <Modal transparent animationType="fade" visible={!!rejectId} onRequestClose={() => setRejectId(null)}>
           <View style={st.modalOverlay}>
             <View style={[st.modalCard, { backgroundColor: C.surface, borderColor: C.border }]}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <View style={{ flex: 1 }}>
+                <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={{ fontSize: 17, fontWeight: '700', color: C.onSurface }}>Reject and restore balance</Text>
                   <Text style={{ fontSize: 11, color: C.onSurfaceVariant, marginTop: 4, lineHeight: 17 }}>
                     The cash-out is marked rejected and the reserved funds are automatically restored to the player wallet.
                   </Text>
                 </View>
-                <TouchableOpacity onPress={() => setRejectId(null)} style={{ padding: 4 }}>
-                  <Ionicons name="close" size={16} color={C.onSurfaceVariant} />
+                <TouchableOpacity
+                  onPress={() => setRejectId(null)}
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                  style={{ padding: 4 }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Close reject dialog"
+                >
+                  <Ionicons name="close" size={18} color={C.onSurfaceVariant} />
                 </TouchableOpacity>
               </View>
               <View style={{ marginTop: 16 }}>
-                <Text style={st.inputLabel}>Rejection reason</Text>
+                <Text style={[st.inputLabel, { color: C.onSurfaceVariant }]}>Rejection reason</Text>
                 {Platform.OS === 'web' ? (
                   <select
+                    aria-label="Rejection reason"
                     value={rejectReason}
                     onChange={(e: any) => setRejectReason(e.target.value)}
                     style={{
@@ -653,12 +673,14 @@ export default function FinancialDashboard() {
                       outline: 'none',
                     } as any}
                   >
-                    {REJECTION_REASONS.map(r => <option key={r} value={r}>{r}</option>)}
+                    {REJECTION_REASONS.map(r => (
+                      <option key={r} value={r} style={{ backgroundColor: C.surface, color: C.onSurface }}>{r}</option>
+                    ))}
                   </select>
                 ) : (
                   <View>
                     {REJECTION_REASONS.map(r => (
-                      <TouchableOpacity key={r} onPress={() => setRejectReason(r)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 }}>
+                      <TouchableOpacity key={r} onPress={() => setRejectReason(r)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 }}>
                         <Ionicons name={rejectReason === r ? 'radio-button-on' : 'radio-button-off'} size={16} color={rejectReason === r ? C.primary : C.onSurfaceVariant} />
                         <Text style={{ fontSize: 12, color: C.onSurface }}>{r}</Text>
                       </TouchableOpacity>
@@ -666,7 +688,7 @@ export default function FinancialDashboard() {
                   </View>
                 )}
               </View>
-              <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
                 <AdminButton tone="ghost" onPress={() => setRejectId(null)}>Cancel</AdminButton>
                 <AdminButton tone="danger" icon="arrow-undo" onPress={() => { handleReject(rejectId, rejectReason); setRejectId(null); }}>Reject and refund</AdminButton>
               </View>
@@ -685,16 +707,16 @@ const st = StyleSheet.create({
   tfSelector: { flexDirection: 'row', gap: 2, padding: 3, borderRadius: 10, borderWidth: 1 },
   tfOpt: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 8 },
   tfText: { fontSize: 11, fontWeight: '700' },
-  tabBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, paddingHorizontal: 16, paddingVertical: 10 },
-  tabGroup: { flexDirection: 'row', borderRadius: 8, padding: 2 },
-  tabBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 },
+  tabBar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, borderBottomWidth: 1, paddingHorizontal: 16, paddingVertical: 10 },
+  tabGroup: { flexDirection: 'row', flexWrap: 'wrap', borderRadius: 8, padding: 2 },
+  tabBtn: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 6 },
   tabBtnText: { fontSize: 11, fontWeight: '600' },
   tableRow: { flexDirection: 'row', alignItems: 'center' },
   th: { paddingHorizontal: 12, paddingVertical: 10, fontSize: 11, fontWeight: '700' },
   amlRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   amlInfo: { borderWidth: 1, borderRadius: 12, padding: 12, marginTop: 12 },
   inputLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 0.5, textTransform: 'uppercase', marginBottom: 4, color: '#8292A6' },
-  inputWrap: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 8, height: 36, paddingHorizontal: 12 },
+  inputWrap: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 8, minHeight: 40, paddingHorizontal: 12 },
   input: { flex: 1, fontSize: 12, fontWeight: '600', fontFamily: Platform.OS === 'web' ? 'monospace' : undefined },
   dayCard: { minWidth: 104, borderWidth: 1, borderRadius: 12, padding: 12 },
   drillTable: { borderWidth: 1, borderRadius: 12, overflow: 'hidden' },

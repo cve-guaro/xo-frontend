@@ -185,17 +185,25 @@ class VoiceService {
     if (this.voiceDisabledOnServer) return false;
 
     const attemptId = ++this.joinAttemptId;
-    const channelName = channelId.startsWith("spin_room_") ? channelId : `spin_room_${channelId}`;
+    const ALLOWED_PREFIXES = ["spin_room_", "xo_room_", "xo_", "rps_room_"];
+    let channelName = ALLOWED_PREFIXES.some((prefix) => channelId.startsWith(prefix))
+      ? channelId
+      : `spin_room_${channelId}`;
+    let effectiveUid: number | string = uid;
     this.currentChannel = channelName;
-    this.currentUid = uid;
+    this.currentUid = effectiveUid;
 
     // Request Agora Token from backend
     let token = customToken;
     if (!token) {
-      const tokenRes = await this.fetchToken(channelId, uid, authToken);
+      const tokenRes = await this.fetchToken(channelName, uid, authToken);
       if (attemptId !== this.joinAttemptId) return false;
       if (tokenRes?.token) {
         token = tokenRes.token;
+        if (tokenRes.channel) channelName = tokenRes.channel;
+        if (tokenRes.uid !== undefined && tokenRes.uid !== null) effectiveUid = tokenRes.uid;
+        this.currentChannel = channelName;
+        this.currentUid = effectiveUid;
       }
     }
 
@@ -210,7 +218,7 @@ class VoiceService {
           return true;
         }
 
-        await this.rtcClient.join(this.appId, channelName, token || null, uid);
+        await this.rtcClient.join(this.appId, channelName, token || null, effectiveUid);
         if (attemptId !== this.joinAttemptId) {
           try { await this.rtcClient.leave(); } catch (_) {}
           this.isJoined = false;
@@ -218,7 +226,7 @@ class VoiceService {
         }
         this.isJoined = true;
         this.joinRetryCount = 0;
-        console.log(`[VoiceService] Web client joined channel "${channelName}" as UID ${uid}`);
+        console.log(`[VoiceService] Web client joined channel "${channelName}" as UID ${effectiveUid}`);
 
         // Only publish AFTER join succeeds — prevents "haven't joined yet" error
         try {

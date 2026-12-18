@@ -1,20 +1,76 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { View, Text, StyleSheet, ScrollView, Switch, TouchableOpacity, TextInput, ActivityIndicator, Platform } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Switch, TouchableOpacity, TextInput, ActivityIndicator, Platform, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useAdminTheme } from './_layout';
 import { useAuth } from '../../../context/authContext';
+import { useFeatures } from '../../../context/FeatureContext';
 import { useToast } from '../../../context/ToastContext';
 import { API_URL } from '../../../config';
 import ActionConfirmModal from '../../../components/ActionConfirmModal';
+import { SETTING_KEYS } from '../../../../shared/settingKeys';
+
+interface FeatureRowProps {
+  title: string;
+  desc: string;
+  featureKey: string;
+  warning?: boolean;
+  settings: Record<string, any>;
+  isUpdating: boolean;
+  requestToggle: (
+    key: string,
+    currentVal: any,
+    title: string,
+    message: string,
+    icon: React.ComponentProps<typeof Ionicons>['name'],
+    color: 'red' | 'yellow' | 'blue'
+  ) => void;
+  styles: any;
+  theme: any;
+  isDark: boolean;
+}
+
+function FeatureRow({ title, desc, featureKey, warning, settings, isUpdating, requestToggle, styles: st, theme: C, isDark }: FeatureRowProps) {
+  const isActive = settings[featureKey] === true || settings[featureKey] === 'true';
+  return (
+    <View style={st.featureRow}>
+      <View style={{ flex: 1, minWidth: 0, paddingRight: 16 }}>
+        <Text style={st.featureTitle}>{title}</Text>
+        <Text style={st.featureDesc}>{desc}</Text>
+      </View>
+      <Switch
+        value={isActive}
+        accessibilityLabel={title}
+        onValueChange={() => requestToggle(
+          featureKey,
+          isActive,
+          isActive ? `Disable ${title}?` : `Enable ${title}?`,
+          `Are you sure you want to ${isActive ? 'disable' : 'enable'} this feature system-wide?`,
+          warning ? 'warning' : 'settings',
+          warning ? 'red' : 'blue'
+        )}
+        trackColor={{ false: isDark ? 'rgba(255,255,255,0.15)' : '#CBD5E1', true: warning ? C.error : C.primary }}
+        thumbColor={isActive ? '#ffffff' : (isDark ? '#cbd5e1' : '#ffffff')}
+        disabled={isUpdating}
+      />
+    </View>
+  );
+}
 
 export default function Maintenance() {
   const { theme: C, isDark } = useAdminTheme();
   const s = useMemo(() => getStyles(C, isDark), [C, isDark]);
+  const { width } = useWindowDimensions();
+  const isMobile = width < 768;
   const router = useRouter();
   const { token, user, isSuperAdmin } = useAuth();
+  const { refreshFeatures } = useFeatures();
   const toast = useToast();
+  const webHeaders = useMemo(
+    () => ({ 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, 'x-platform': 'web' }),
+    [token]
+  );
   
   const [settings, setSettings] = useState<Record<string, any>>({});
   const [loading, setLoading] = useState(true);
@@ -33,10 +89,11 @@ export default function Maintenance() {
   const fetchSettings = async () => {
     try {
       const res = await fetch(`${API_URL}/admin/maintenance/settings`, {
-        headers: { Authorization: `Bearer ${token}` }
+        headers: { Authorization: `Bearer ${token}`, 'x-platform': 'web' }
       });
+      if (!res.ok) throw new Error('Failed to load settings');
       const data = await res.json();
-      setSettings(data);
+      setSettings(data || {});
     } catch (e) {
       toast.error('Error', 'Failed to fetch settings');
     } finally {
@@ -74,15 +131,13 @@ export default function Maintenance() {
 
       const res = await fetch(`${API_URL}/admin/maintenance/settings`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
+        headers: webHeaders,
         body: JSON.stringify({ key, value: newValue })
       });
 
       if (!res.ok) throw new Error('Failed to update');
       toast.success('Updated', `Setting ${key} updated successfully.`);
+      void refreshFeatures();
     } catch (e) {
       // Revert optimistic update
       setSettings(prev => ({ ...prev, [key]: currentValue }));
@@ -98,10 +153,7 @@ export default function Maintenance() {
       setIsUpdating(true);
       const res = await fetch(`${API_URL}/admin/maintenance/whitelist`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
+        headers: webHeaders,
         body: JSON.stringify({ identifier: whitelistIdentifier.trim() })
       });
       
@@ -109,6 +161,7 @@ export default function Maintenance() {
         toast.success('Added', `User added to whitelist`);
         setWhitelistIdentifier('');
         fetchSettings(); // Refresh whitelist
+        void refreshFeatures();
       } else {
         toast.error('Error', 'Failed to add user');
       }
@@ -124,16 +177,14 @@ export default function Maintenance() {
       setIsUpdating(true);
       const res = await fetch(`${API_URL}/admin/maintenance/whitelist/remove`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
+        headers: webHeaders,
         body: JSON.stringify({ identifier })
       });
       
       if (res.ok) {
         toast.success('Removed', `User removed from whitelist`);
         fetchSettings();
+        void refreshFeatures();
       } else {
         toast.error('Error', 'Failed to remove user');
       }
@@ -155,38 +206,12 @@ export default function Maintenance() {
     );
   }
 
-  const FeatureRow = ({ title, desc, featureKey, warning }: { title: string, desc: string, featureKey: string, warning?: boolean }) => {
-    const isActive = settings[featureKey] === true || settings[featureKey] === 'true';
-    return (
-      <View style={s.featureRow}>
-        <View style={{ flex: 1, paddingRight: 16 }}>
-          <Text style={s.featureTitle}>{title}</Text>
-          <Text style={s.featureDesc}>{desc}</Text>
-        </View>
-        <Switch
-          value={isActive}
-          onValueChange={() => requestToggle(
-            featureKey, 
-            isActive, 
-            isActive ? `Disable ${title}?` : `Enable ${title}?`,
-            `Are you sure you want to ${isActive ? 'disable' : 'enable'} this feature system-wide?`,
-            warning ? 'warning' : 'settings',
-            warning ? 'red' : 'blue'
-          )}
-          trackColor={{ false: 'rgba(255,255,255,0.1)', true: warning ? C.error : C.primary }}
-          thumbColor={isActive ? '#fff' : '#aaa'}
-          disabled={isUpdating}
-        />
-      </View>
-    );
-  };
-
   return (
     <>
-    <ScrollView style={s.container} contentContainerStyle={s.content}>
+    <ScrollView style={s.container} contentContainerStyle={[s.content, { padding: isMobile ? 14 : 24 }]}>
       <View style={s.header}>
         <View>
-          <Text style={s.pageTitle}>System Maintenance</Text>
+          <Text style={[s.pageTitle, isMobile && { fontSize: 22 }]}>System Maintenance</Text>
           <Text style={s.pageSubtitle}>System operational toggles, maintenance mode, and emergency access</Text>
         </View>
       </View>
@@ -195,21 +220,28 @@ export default function Maintenance() {
       <TouchableOpacity
         activeOpacity={0.85}
         onPress={() => router.push('/admin/miniapps' as any)}
-        style={[s.card, { borderColor: 'rgba(124,58,237,0.4)', backgroundColor: 'rgba(19, 24, 44, 0.85)' }]}
+        style={[
+          s.card,
+          {
+            overflow: 'hidden',
+            borderColor: isDark ? 'rgba(124,58,237,0.4)' : C.outlineVariant,
+            backgroundColor: isDark ? 'rgba(19, 24, 44, 0.85)' : C.surface,
+          },
+        ]}
       >
         <LinearGradient
-          colors={['rgba(124,58,237,0.18)', 'rgba(34,211,238,0.08)']}
-          style={{ ...StyleSheet.absoluteFillObject, borderRadius: 24 }}
+          colors={isDark ? ['rgba(124,58,237,0.18)', 'rgba(34,211,238,0.08)'] : ['rgba(255,23,68,0.06)', 'rgba(124,58,237,0.04)']}
+          style={{ ...StyleSheet.absoluteFillObject, borderRadius: 12 }}
         />
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, flex: 1, paddingRight: 12 }}>
-            <View style={[s.iconBg, { backgroundColor: 'rgba(124,58,237,0.25)', width: 46, height: 46, borderRadius: 14 }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, flex: 1, minWidth: 0, paddingRight: 8 }}>
+            <View style={[s.iconBg, { backgroundColor: isDark ? 'rgba(124,58,237,0.25)' : C.primaryContainer, width: 46, height: 46, borderRadius: 14, flexShrink: 0 }]}>
               <Ionicons name="apps" size={24} color={C.primary} />
             </View>
-            <View style={{ flex: 1 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Text style={[s.cardTitle, { marginBottom: 2 }]}>API & Mini-App Controller</Text>
-                <View style={{ backgroundColor: 'rgba(34,211,238,0.15)', borderColor: 'rgba(34,211,238,0.3)', borderWidth: 1, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 2 }}>
+                <Text style={[s.cardTitle, { marginBottom: 0 }]}>API & Mini-App Controller</Text>
+                <View style={{ backgroundColor: isDark ? 'rgba(34,211,238,0.15)' : 'rgba(22,158,108,0.12)', borderColor: isDark ? 'rgba(34,211,238,0.3)' : 'rgba(22,158,108,0.3)', borderWidth: 1, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 }}>
                   <Text style={{ color: C.secondary, fontSize: 10, fontWeight: '800', letterSpacing: 0.5 }}>LOCKED GATE</Text>
                 </View>
               </View>
@@ -218,25 +250,26 @@ export default function Maintenance() {
               </Text>
             </View>
           </View>
-          <View style={{ backgroundColor: C.primary, width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ backgroundColor: C.primary, width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
             <Ionicons name="chevron-forward" size={20} color="#ffffff" />
           </View>
         </View>
       </TouchableOpacity>
 
       {/* Emergency Lockout Card */}
-      <View style={[s.card, isEmergencyLocked && { borderColor: C.error, backgroundColor: 'rgba(251,84,84,0.04)' }]}>
+      <View style={[s.card, isEmergencyLocked && { borderColor: C.error, backgroundColor: isDark ? 'rgba(251,84,84,0.04)' : C.errorContainer }]}>
         <View style={s.lockdownHeader}>
-          <View style={s.lockdownTitleWrap}>
-            <View style={[s.iconBg, { backgroundColor: isEmergencyLocked ? 'rgba(251,84,84,0.15)' : '#313D4A' }]}>
+          <View style={[s.lockdownTitleWrap, { flex: 1, minWidth: 0, paddingRight: 10 }]}>
+            <View style={[s.iconBg, { backgroundColor: isEmergencyLocked ? 'rgba(251,84,84,0.15)' : C.surfaceContainerHighest, flexShrink: 0 }]}>
               <Ionicons name="warning" size={20} color={isEmergencyLocked ? C.error : C.primary} />
             </View>
-            <Text style={[s.cardTitle, isEmergencyLocked && { color: C.error }]}>Emergency Maintenance Lockout</Text>
+            <Text style={[s.cardTitle, { marginBottom: 0, flexShrink: 1 }, isEmergencyLocked && { color: C.error }]}>Emergency Maintenance Lockout</Text>
           </View>
           <Switch
             value={isEmergencyLocked}
+            accessibilityLabel="Emergency Maintenance Lockout"
             onValueChange={() => requestToggle(
-              'system_emergency_lockout', 
+              SETTING_KEYS.SYSTEM_EMERGENCY_LOCKOUT, 
               isEmergencyLocked,
               isEmergencyLocked ? 'Disable Lockdown?' : 'Enable Emergency Lockdown?',
               isEmergencyLocked 
@@ -245,8 +278,8 @@ export default function Maintenance() {
               'warning',
               'red'
             )}
-            trackColor={{ false: 'rgba(255,255,255,0.1)', true: C.error }}
-            thumbColor={'#fff'}
+            trackColor={{ false: isDark ? 'rgba(255,255,255,0.15)' : '#CBD5E1', true: C.error }}
+            thumbColor={isEmergencyLocked ? '#ffffff' : (isDark ? '#cbd5e1' : '#ffffff')}
             disabled={isUpdating}
           />
         </View>
@@ -261,7 +294,7 @@ export default function Maintenance() {
               <TextInput
                 style={s.input}
                 placeholder="Enter phone number or username"
-                placeholderTextColor="rgba(255,255,255,0.3)"
+                placeholderTextColor={C.onSurfaceVariant}
                 value={whitelistIdentifier}
                 onChangeText={setWhitelistIdentifier}
               />
@@ -273,12 +306,17 @@ export default function Maintenance() {
               {whitelist.map((item, idx) => (
                 <View key={idx} style={s.whitelistChip}>
                   <Text style={s.whitelistText}>{item}</Text>
-                  <TouchableOpacity onPress={() => removeWhitelist(item)} style={{ padding: 4 }}>
-                    <Ionicons name="close-circle" size={16} color="rgba(255,255,255,0.5)" />
+                  <TouchableOpacity
+                    onPress={() => removeWhitelist(item)}
+                    style={{ minWidth: 32, minHeight: 32, alignItems: 'center', justifyContent: 'center' }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remove ${item} from whitelist`}
+                  >
+                    <Ionicons name="close-circle" size={16} color={C.onSurfaceVariant} />
                   </TouchableOpacity>
                 </View>
               ))}
-              {whitelist.length === 0 && <Text style={{ color: 'rgba(255,255,255,0.4)', fontSize: 12 }}>No whitelisted users.</Text>}
+              {whitelist.length === 0 && <Text style={{ color: C.onSurfaceVariant, fontSize: 12 }}>No whitelisted users.</Text>}
             </View>
           </View>
         )}
@@ -288,22 +326,22 @@ export default function Maintenance() {
       <View style={s.card}>
         <Text style={s.cardTitle}>Payment Features</Text>
         <Text style={s.cardDesc}>Enable or disable payment functionality system-wide.</Text>
-        <FeatureRow title="Deposits" desc="Allow users to add funds to their wallet." featureKey="feature_deposits" />
-        <FeatureRow title="Withdrawals" desc="Allow users to withdraw their available balance." featureKey="feature_withdrawals" />
+        <FeatureRow title="Deposits" desc="Allow users to add funds to their wallet." featureKey={SETTING_KEYS.FEATURE_DEPOSITS} settings={settings} isUpdating={isUpdating} requestToggle={requestToggle} styles={s} theme={C} isDark={isDark} />
+        <FeatureRow title="Withdrawals" desc="Allow users to withdraw their available balance." featureKey={SETTING_KEYS.FEATURE_WITHDRAWALS} settings={settings} isUpdating={isUpdating} requestToggle={requestToggle} styles={s} theme={C} isDark={isDark} />
       </View>
 
       <View style={s.card}>
         <Text style={s.cardTitle}>Gameplay Features</Text>
         <Text style={s.cardDesc}>Control access to different game modes.</Text>
-        <FeatureRow title="Matchmaking" desc="Allow users to search for random opponents." featureKey="feature_matchmaking" />
-        <FeatureRow title="Friend Matches" desc="Allow users to invite specific friends." featureKey="feature_friend_match" />
+        <FeatureRow title="Matchmaking" desc="Allow users to search for random opponents." featureKey={SETTING_KEYS.FEATURE_MATCHMAKING} settings={settings} isUpdating={isUpdating} requestToggle={requestToggle} styles={s} theme={C} isDark={isDark} />
+        <FeatureRow title="Friend Matches" desc="Allow users to invite specific friends." featureKey={SETTING_KEYS.FEATURE_FRIEND_MATCH} settings={settings} isUpdating={isUpdating} requestToggle={requestToggle} styles={s} theme={C} isDark={isDark} />
       </View>
 
       <View style={s.card}>
         <Text style={s.cardTitle}>Social & Competition Features</Text>
         <Text style={s.cardDesc}>Manage leaderboards, rewards, and social elements.</Text>
-        <FeatureRow title="Master Leaderboard Active" desc="Master switch. When OFF, leaderboard is disabled, UI shows maintenance state, and auto-payout cron is paused." featureKey="leaderboard_enabled" warning={true} />
-        <FeatureRow title="Leaderboard Feature" desc="Show the global leaderboard tab to users." featureKey="feature_leaderboard" />
+        <FeatureRow title="Master Leaderboard Active" desc="Master switch. When OFF, leaderboard is disabled, UI shows maintenance state, and auto-payout cron is paused." featureKey={SETTING_KEYS.LEADERBOARD_ENABLED} warning={true} settings={settings} isUpdating={isUpdating} requestToggle={requestToggle} styles={s} theme={C} isDark={isDark} />
+        <FeatureRow title="Leaderboard Feature" desc="Show the global leaderboard tab to users." featureKey={SETTING_KEYS.FEATURE_LEADERBOARD} settings={settings} isUpdating={isUpdating} requestToggle={requestToggle} styles={s} theme={C} isDark={isDark} />
       </View>
 
     </ScrollView>
@@ -377,9 +415,10 @@ const getStyles = (C: any, isDark: boolean) => {
       fontSize: 14,
     },
     addBtn: {
-      backgroundColor: '#FF2D55',
+      backgroundColor: C.primary,
       borderRadius: 8,
       paddingHorizontal: 18,
+      minHeight: 44,
       justifyContent: 'center',
       alignItems: 'center',
     },

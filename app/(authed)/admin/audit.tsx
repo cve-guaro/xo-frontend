@@ -5,15 +5,17 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, TextInput,
-  ActivityIndicator, Platform,
+  ActivityIndicator, Platform, useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../../context/authContext';
+import { useFeatures } from '../../../context/FeatureContext';
 import { API_URL } from '../../../config';
 import { useAdminTheme } from '../../../constants/adminTheme';
 import {
   AdminPanel, AdminPill, AdminButton, AdminToggle, AdminPager,
 } from '../../../components/admin/ui';
+import { SETTING_KEYS } from '../../../../shared/settingKeys';
 
 /* ── helpers ─────────────────────────────────────────── */
 const timeSince = (iso?: string) => {
@@ -60,8 +62,12 @@ interface AuditLog {
 
 /* ════════════════════════════════════════════════════════════════════ */
 export default function AdminAudit() {
+  const { width } = useWindowDimensions();
+  const isMobile = width < 768;
+  const isWide = width >= 1024;
   const { theme: C, isDark } = useAdminTheme();
   const { token, isSuperAdmin, showAlert } = useAuth();
+  const { refreshFeatures } = useFeatures();
   const headers = useMemo(
     () => ({ Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'x-platform': 'web' }),
     [token],
@@ -75,17 +81,19 @@ export default function AdminAudit() {
   const [incident, setIncident] = useState('');
   const [whitelistInput, setWhitelistInput] = useState('');
 
-  const isLocked = settings['system_emergency_lockout'] === true || settings['system_emergency_lockout'] === 'true';
-  const isMaintenance = settings['maintenance_mode'] === true || settings['maintenance_mode'] === 'true';
-  const whitelist: string[] = Array.isArray(settings['lockdown_whitelist']) ? settings['lockdown_whitelist'] : [];
+  const isLocked = settings[SETTING_KEYS.SYSTEM_EMERGENCY_LOCKOUT] === true || settings[SETTING_KEYS.SYSTEM_EMERGENCY_LOCKOUT] === 'true';
+  const isMaintenance = settings[SETTING_KEYS.MAINTENANCE_MODE] === true || settings[SETTING_KEYS.MAINTENANCE_MODE] === 'true';
+  const whitelist: string[] = Array.isArray(settings[SETTING_KEYS.LOCKDOWN_WHITELIST]) ? settings[SETTING_KEYS.LOCKDOWN_WHITELIST] : [];
 
   const fetchSettings = useCallback(async () => {
     try {
       const res = await fetch(`${API_URL}/admin/maintenance/settings`, {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${token}`, 'x-platform': 'web' },
       });
-      const data = await res.json();
-      setSettings(data);
+      if (res.ok) {
+        const data = await res.json();
+        setSettings(data || {});
+      }
     } catch (e) { console.error('[system/settings]', e); }
     finally { setSettingsLoading(false); }
   }, [token]);
@@ -95,10 +103,12 @@ export default function AdminAudit() {
   const toggleSetting = async (key: string, current: boolean) => {
     try {
       setSettings(prev => ({ ...prev, [key]: !current }));
-      await fetch(`${API_URL}/admin/maintenance/settings`, {
+      const res = await fetch(`${API_URL}/admin/maintenance/settings`, {
         method: 'POST', headers,
         body: JSON.stringify({ key, value: !current }),
       });
+      if (!res.ok) throw new Error('Update failed');
+      void refreshFeatures();
     } catch {
       setSettings(prev => ({ ...prev, [key]: current }));
       showAlert('Error', 'Failed to update setting');
@@ -108,27 +118,31 @@ export default function AdminAudit() {
   const engageLockdown = async () => {
     if (confirmText !== 'LOCKDOWN') return;
     try {
-      setSettings(prev => ({ ...prev, system_emergency_lockout: true }));
-      await fetch(`${API_URL}/admin/maintenance/settings`, {
+      setSettings(prev => ({ ...prev, [SETTING_KEYS.SYSTEM_EMERGENCY_LOCKOUT]: true }));
+      const res = await fetch(`${API_URL}/admin/maintenance/settings`, {
         method: 'POST', headers,
-        body: JSON.stringify({ key: 'system_emergency_lockout', value: true }),
+        body: JSON.stringify({ key: SETTING_KEYS.SYSTEM_EMERGENCY_LOCKOUT, value: true }),
       });
+      if (!res.ok) throw new Error('Lockdown failed');
       setArmed(false); setConfirmText(''); setIncident('');
+      void refreshFeatures();
     } catch {
-      setSettings(prev => ({ ...prev, system_emergency_lockout: false }));
+      setSettings(prev => ({ ...prev, [SETTING_KEYS.SYSTEM_EMERGENCY_LOCKOUT]: false }));
       showAlert('Error', 'Failed to engage lockdown');
     }
   };
 
   const releaseLockdown = async () => {
     try {
-      setSettings(prev => ({ ...prev, system_emergency_lockout: false }));
-      await fetch(`${API_URL}/admin/maintenance/settings`, {
+      setSettings(prev => ({ ...prev, [SETTING_KEYS.SYSTEM_EMERGENCY_LOCKOUT]: false }));
+      const res = await fetch(`${API_URL}/admin/maintenance/settings`, {
         method: 'POST', headers,
-        body: JSON.stringify({ key: 'system_emergency_lockout', value: false }),
+        body: JSON.stringify({ key: SETTING_KEYS.SYSTEM_EMERGENCY_LOCKOUT, value: false }),
       });
+      if (!res.ok) throw new Error('Release failed');
+      void refreshFeatures();
     } catch {
-      setSettings(prev => ({ ...prev, system_emergency_lockout: true }));
+      setSettings(prev => ({ ...prev, [SETTING_KEYS.SYSTEM_EMERGENCY_LOCKOUT]: true }));
       showAlert('Error', 'Failed to release lockdown');
     }
   };
@@ -140,17 +154,17 @@ export default function AdminAudit() {
         method: 'POST', headers,
         body: JSON.stringify({ identifier: whitelistInput.trim() }),
       });
-      if (res.ok) { setWhitelistInput(''); fetchSettings(); }
+      if (res.ok) { setWhitelistInput(''); fetchSettings(); void refreshFeatures(); }
     } catch { showAlert('Error', 'Failed to add'); }
   };
 
   const removeWhitelist = async (identifier: string) => {
     try {
-      await fetch(`${API_URL}/admin/maintenance/whitelist/remove`, {
+      const res = await fetch(`${API_URL}/admin/maintenance/whitelist/remove`, {
         method: 'POST', headers,
         body: JSON.stringify({ identifier }),
       });
-      fetchSettings();
+      if (res.ok) { fetchSettings(); void refreshFeatures(); }
     } catch { showAlert('Error', 'Failed to remove'); }
   };
 
@@ -167,7 +181,7 @@ export default function AdminAudit() {
     try {
       // Simple health check — just test if the server responds
       const res = await fetch(`${API_URL}/admin/health/${key}`, {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${token}`, 'x-platform': 'web' },
       });
       const latency = Date.now() - start;
       setHealth(prev => ({
@@ -237,9 +251,9 @@ export default function AdminAudit() {
   /* ═══════════════════════════════════════════════════════════════ */
   return (
     <View style={{ flex: 1, backgroundColor: C.background }}>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 24, gap: 16 }} showsVerticalScrollIndicator={false}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: isMobile ? 14 : 24, gap: 16 }} showsVerticalScrollIndicator={false}>
         {/* ── Top row: kill switch + maintenance ── */}
-        <View style={Platform.OS === 'web' ? { flexDirection: 'row', gap: 16 } : { gap: 16 }}>
+        <View style={isWide ? { flexDirection: 'row', gap: 16 } : { gap: 16 }}>
           {/* Kill switch */}
           <View style={{ flex: 1 }}>
             <AdminPanel
@@ -343,7 +357,7 @@ export default function AdminAudit() {
                 <AdminToggle
                   checked={isMaintenance}
                   label="Maintenance mode"
-                  onChange={() => toggleSetting('maintenance_mode', isMaintenance)}
+                  onChange={() => toggleSetting(SETTING_KEYS.MAINTENANCE_MODE, isMaintenance)}
                   disabled={!isSuperAdmin}
                 />
               }
@@ -384,7 +398,14 @@ export default function AdminAudit() {
                     <Text style={{ fontSize: 11, fontWeight: '700', color: C.onSurfaceVariant, fontFamily: Platform.OS === 'web' ? 'monospace' : 'Courier' }}>
                       {entry}
                     </Text>
-                    <TouchableOpacity onPress={() => removeWhitelist(entry)} disabled={!isSuperAdmin}>
+                    <TouchableOpacity
+                      onPress={() => removeWhitelist(entry)}
+                      disabled={!isSuperAdmin}
+                      hitSlop={6}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Remove ${entry} from whitelist`}
+                      style={{ minWidth: 32, minHeight: 32, alignItems: 'center', justifyContent: 'center' }}
+                    >
                       <Ionicons name="close" size={14} color={C.onSurfaceVariant} />
                     </TouchableOpacity>
                   </View>
@@ -417,8 +438,8 @@ export default function AdminAudit() {
                 <View key={s.key} style={{
                   borderRadius: 12, borderWidth: 1, borderColor: C.border,
                   backgroundColor: C.surface, padding: 16,
-                  width: Platform.OS === 'web' ? 'calc(25% - 9px)' as any : '100%' as any,
-                  minWidth: 180,
+                  width: isMobile ? '100%' : isWide ? ('calc(25% - 9px)' as any) : ('calc(50% - 6px)' as any),
+                  minWidth: isMobile ? 0 : 180,
                 }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                     <Text style={{ fontSize: 12, fontWeight: '800', color: C.onSurface }}>{s.label}</Text>
@@ -445,13 +466,13 @@ export default function AdminAudit() {
           kicker="Lockdowns, maintenance, balance changes, promos, and engine edits"
           noPadBody
           right={
-            <View style={{ width: 200 }}>
+            <View style={{ width: isMobile ? '100%' : 220 }}>
               <TextInput
                 value={query}
                 onChangeText={t => { setQuery(t); setPage(1); }}
                 placeholder="Search audit..."
                 placeholderTextColor={C.onSurfaceVariant}
-                style={[sInput, { height: 32, fontSize: 11 }]}
+                style={[sInput, { height: 34, fontSize: 11 }]}
               />
             </View>
           }
@@ -460,52 +481,57 @@ export default function AdminAudit() {
             <ActivityIndicator color={C.primary} style={{ marginVertical: 40 }} />
           ) : (
             <>
-              {/* Table header */}
-              <View style={{
-                flexDirection: 'row', paddingHorizontal: 16, paddingVertical: 10,
-                backgroundColor: C.surfaceContainerHighest,
-                borderBottomWidth: 1, borderBottomColor: C.border,
-              }}>
-                {['Admin', 'Action', 'Target', 'Context', 'Time'].map((h, i) => (
-                  <Text key={h} style={{
-                    flex: i === 3 ? 2 : 1,
-                    fontSize: 10, fontWeight: '700', color: C.onSurfaceVariant,
-                    textTransform: 'uppercase', letterSpacing: 1,
-                    textAlign: i === 4 ? 'right' : 'left',
-                  }}>
-                    {h}
-                  </Text>
-                ))}
-              </View>
-              {/* Rows */}
-              {paged.map(l => {
-                const tone = getActionTone(l.action);
-                return (
-                  <View key={l.id} style={{
-                    flexDirection: 'row', alignItems: 'center',
-                    paddingHorizontal: 16, paddingVertical: 12,
+              <ScrollView horizontal showsHorizontalScrollIndicator={Platform.OS === 'web'}>
+                <View style={{ minWidth: 640, width: '100%' }}>
+                  {/* Table header */}
+                  <View style={{
+                    flexDirection: 'row', paddingHorizontal: 16, paddingVertical: 10,
+                    backgroundColor: C.surfaceContainerHighest,
                     borderBottomWidth: 1, borderBottomColor: C.border,
                   }}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ fontSize: 12, fontWeight: '700', color: C.onSurface }}>{l.admin_name || 'System'}</Text>
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <AdminPill tone={tone}>
-                        {(l.action || 'system').toUpperCase().replace(/_/g, ' ')}
-                      </AdminPill>
-                    </View>
-                    <Text style={{ flex: 1, fontSize: 12, fontWeight: '600', color: C.onSurface }} numberOfLines={1}>
-                      {l.target_name || 'System'}
-                    </Text>
-                    <Text style={{ flex: 2, fontSize: 11, color: C.onSurfaceVariant }} numberOfLines={2}>
-                      {formatDetails(l.details)}
-                    </Text>
-                    <Text style={{ flex: 1, fontSize: 11, color: C.onSurfaceVariant, textAlign: 'right' }}>
-                      {timeSince(l.created_at)}
-                    </Text>
+                    {['Admin', 'Action', 'Target', 'Context', 'Time'].map((h, i) => (
+                      <Text key={h} style={{
+                        flex: i === 3 ? 2 : 1,
+                        fontSize: 10, fontWeight: '700', color: C.onSurfaceVariant,
+                        textTransform: 'uppercase', letterSpacing: 1,
+                        textAlign: i === 4 ? 'right' : 'left',
+                        paddingRight: i < 4 ? 8 : 0,
+                      }}>
+                        {h}
+                      </Text>
+                    ))}
                   </View>
-                );
-              })}
+                  {/* Rows */}
+                  {paged.map(l => {
+                    const tone = getActionTone(l.action);
+                    return (
+                      <View key={l.id} style={{
+                        flexDirection: 'row', alignItems: 'center',
+                        paddingHorizontal: 16, paddingVertical: 12,
+                        borderBottomWidth: 1, borderBottomColor: C.border,
+                      }}>
+                        <View style={{ flex: 1, paddingRight: 8 }}>
+                          <Text style={{ fontSize: 12, fontWeight: '700', color: C.onSurface }} numberOfLines={1}>{l.admin_name || 'System'}</Text>
+                        </View>
+                        <View style={{ flex: 1, paddingRight: 8 }}>
+                          <AdminPill tone={tone}>
+                            {(l.action || 'system').toUpperCase().replace(/_/g, ' ')}
+                          </AdminPill>
+                        </View>
+                        <Text style={{ flex: 1, fontSize: 12, fontWeight: '600', color: C.onSurface, paddingRight: 8 }} numberOfLines={1}>
+                          {l.target_name || 'System'}
+                        </Text>
+                        <Text style={{ flex: 2, fontSize: 11, color: C.onSurfaceVariant, paddingRight: 8 }} numberOfLines={2}>
+                          {formatDetails(l.details)}
+                        </Text>
+                        <Text style={{ flex: 1, fontSize: 11, color: C.onSurfaceVariant, textAlign: 'right' }}>
+                          {timeSince(l.created_at)}
+                        </Text>
+                      </View>
+                    );
+                  })}
+                </View>
+              </ScrollView>
               {paged.length === 0 && (
                 <Text style={{ textAlign: 'center', color: C.onSurfaceVariant, paddingVertical: 40, fontSize: 12 }}>
                   No audit logs found.

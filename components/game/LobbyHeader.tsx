@@ -1,11 +1,5 @@
 // components/game/LobbyHeader.tsx
-// ────────────────────────────────────────────────────────────────────────────
-// Lobby header: identity row + balance card.
-// Design notes (production pass):
-//  - One accent per zone: cyan = brand/identity, gold = money.
-//  - Balance card is a calm data surface — flat gradient, hairline border,
-//    structured typography (currency < amount < decimals), live delta badge.
-// ────────────────────────────────────────────────────────────────────────────
+// Mobile Home header: Left balance pill (+ deposit action); Right Bonus Collector, Notifications bell, and Profile avatar.
 import React, { memo } from "react";
 import {
   View,
@@ -13,20 +7,13 @@ import {
   TouchableOpacity,
   Animated,
   StyleSheet,
-  Platform,
-  Image,
-  Modal,
-  Pressable,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
+import { MaterialIcons } from "@expo/vector-icons";
 import { Notification01 } from "../animate-ui/icons/hugeicons/notification-01";
-import { SyncIcon } from "../SvgIcons";
-import { colors, type, radius, space, metrics, elevation } from "../../theme/tokens";
 import Avatar from "../ui/Avatar";
 import { haptics } from "../../lib/haptcs";
-import { playTickSound, playNotificationSound } from "../../lib/pinTickAudio";
-import { useBackgroundMusic } from "../../context/BackgroundMusicProvider";
+import { playTickSound } from "../../lib/pinTickAudio";
+import { useReducedMotion } from "../../lib/motion/useReducedMotion";
 
 interface LobbyHeaderProps {
   fadeAnim: Animated.Value;
@@ -37,13 +24,16 @@ interface LobbyHeaderProps {
   appPulseAnim?: Animated.Value;
   deferredPrompt?: any;
   handleAppDownload?: () => void;
-  handleLanguageToggle: () => void;
+  handleLanguageToggle?: () => void;
   setNotificationsVisible?: (visible: boolean) => void;
   unreadCount: number;
   balance: number;
-  handleRefreshProfile: () => void;
+  handleRefreshProfile?: () => void;
   goReplace: (path: string) => void;
   compactBalance?: boolean;
+  onOpenDeposit?: () => void;
+  onOpenBonus?: () => void;
+  isBonusClaimed?: boolean;
 }
 
 export const LobbyHeader = memo(function LobbyHeader({
@@ -51,41 +41,49 @@ export const LobbyHeader = memo(function LobbyHeader({
   slideAnim,
   user,
   isEN,
-  handleLanguageToggle,
   setNotificationsVisible,
   unreadCount,
   balance,
-  handleRefreshProfile,
   goReplace,
-  compactBalance = false,
+  onOpenDeposit,
+  onOpenBonus,
+  isBonusClaimed = false,
 }: LobbyHeaderProps) {
-  const wholeBalance = Math.floor(balance).toLocaleString();
-  const { isPlaying, toggleMusic } = useBackgroundMusic();
-  const spinValue = React.useRef(new Animated.Value(0)).current;
-  const [refreshToastVisible, setRefreshToastVisible] = React.useState(false);
-  const [langDropdownOpen, setLangDropdownOpen] = React.useState(false);
+  const wholeBalance = Math.floor(Number(balance) || 0).toLocaleString();
+  const reducedMotion = useReducedMotion();
+  const onlineNow = Boolean(user);
 
-  const handleRefreshClick = () => {
+  const handleOpenWallet = () => {
     haptics.tap();
-    spinValue.setValue(0);
-    Animated.timing(spinValue, {
-      toValue: 1,
-      duration: 650,
-      useNativeDriver: Platform.OS !== "web",
-    }).start(({ finished }) => {
-      if (finished) {
-        haptics.tap();
-        setRefreshToastVisible(true);
-        setTimeout(() => setRefreshToastVisible(false), 2400);
-      }
-    });
-    handleRefreshProfile();
+    playTickSound();
+    goReplace("/(authed)/home/transactions");
   };
 
-  const spinDeg = spinValue.interpolate({
-    inputRange: [0, 1],
-    outputRange: ["0deg", "360deg"],
-  });
+  const handleDepositPress = () => {
+    haptics.tap();
+    playTickSound();
+    if (onOpenDeposit) {
+      onOpenDeposit();
+    } else {
+      goReplace("/(authed)/home/transactions");
+    }
+  };
+
+  const handleBonusPress = () => {
+    haptics.tap();
+    playTickSound();
+    if (onOpenBonus) {
+      onOpenBonus();
+    } else {
+      goReplace("/(authed)/home/bonuses");
+    }
+  };
+
+  const handleProfilePress = () => {
+    haptics.tap();
+    playTickSound();
+    goReplace("/(authed)/home/account");
+  };
 
   return (
     <Animated.View
@@ -94,504 +92,175 @@ export const LobbyHeader = memo(function LobbyHeader({
         { opacity: fadeAnim, transform: [{ translateY: slideAnim }] },
       ]}
     >
-      {/* ── Language Dropdown Modal ────────────────────────────────────── */}
-      <Modal
-        visible={langDropdownOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setLangDropdownOpen(false)}
-      >
-        <Pressable
-          style={{
-            flex: 1,
-            backgroundColor: "rgba(0, 0, 0, 0.65)",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: 24,
-          }}
-          onPress={() => setLangDropdownOpen(false)}
-        >
-          <Pressable
-            style={{
-              width: "100%",
-              maxWidth: 320,
-              backgroundColor: "#111625",
-              borderRadius: 20,
-              borderWidth: 1.2,
-              borderColor: "rgba(255, 255, 255, 0.12)",
-              padding: 18,
-              gap: 12,
-            }}
-            onPress={(e) => e.stopPropagation()}
-          >
-            <Text style={{ color: "#ffffff", fontSize: 16, fontWeight: "900", marginBottom: 4 }}>
-              {isEN ? "Select Language" : "ቋንቋ ይምረጡ"}
-            </Text>
-
-            {/* Option: English */}
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={() => {
-                haptics.tap();
-                playTickSound();
-                if (!isEN) handleLanguageToggle();
-                setLangDropdownOpen(false);
-              }}
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-                paddingVertical: 14,
-                paddingHorizontal: 16,
-                borderRadius: 16,
-                backgroundColor: isEN ? "rgba(0, 218, 243, 0.16)" : "#161f36",
-                borderWidth: 1.5,
-                borderColor: isEN ? "#00daf3" : "rgba(255, 255, 255, 0.16)",
-              }}
-            >
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-                <View style={{
-                  paddingHorizontal: 7,
-                  paddingVertical: 3,
-                  borderRadius: 6,
-                  backgroundColor: isEN ? "#00daf3" : "rgba(255, 255, 255, 0.1)",
-                }}>
-                  <Text style={{ color: isEN ? "#080f17" : "#cbd5e1", fontSize: 11, fontWeight: "900" }}>US</Text>
-                </View>
-                <Text style={{ color: "#ffffff", fontSize: 15, fontWeight: "800" }}>English (EN)</Text>
-              </View>
-              {isEN && <Ionicons name="checkmark-circle" size={20} color="#00daf3" />}
-            </TouchableOpacity>
-
-            {/* Option: Amharic */}
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={() => {
-                haptics.tap();
-                playTickSound();
-                if (isEN) handleLanguageToggle();
-                setLangDropdownOpen(false);
-              }}
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-                paddingVertical: 14,
-                paddingHorizontal: 16,
-                borderRadius: 16,
-                backgroundColor: !isEN ? "rgba(0, 218, 243, 0.16)" : "#161f36",
-                borderWidth: 1.5,
-                borderColor: !isEN ? "#00daf3" : "rgba(255, 255, 255, 0.16)",
-              }}
-            >
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-                <View style={{
-                  paddingHorizontal: 7,
-                  paddingVertical: 3,
-                  borderRadius: 6,
-                  backgroundColor: !isEN ? "#00daf3" : "rgba(255, 255, 255, 0.1)",
-                }}>
-                  <Text style={{ color: !isEN ? "#080f17" : "#cbd5e1", fontSize: 11, fontWeight: "900" }}>ET</Text>
-                </View>
-                <Text style={{ color: "#ffffff", fontSize: 15, fontWeight: "800" }}>አማርኛ (AM)</Text>
-              </View>
-              {!isEN && <Ionicons name="checkmark-circle" size={20} color="#00daf3" />}
-            </TouchableOpacity>
-          </Pressable>
-        </Pressable>
-      </Modal>
-
-      {/* ── Identity row (Matching Image 1 & 2) ─────────────────────────────── */}
       <View style={styles.headerTop}>
-        <TouchableOpacity
-          onPress={() => { haptics.tap(); playTickSound(); goReplace("/(authed)/home/account"); }}
-          activeOpacity={0.8}
-          style={styles.avatarButton}
-        >
-          <Avatar
-            uri={(user as any)?.avatar}
-            name={(user as any)?.display_name || user?.username}
-            size="sm"
-          />
-          <View style={styles.userInfo}>
-            <Text style={{ color: "#FFFFFF", fontSize: 16, fontWeight: "900", letterSpacing: 0.3 }} numberOfLines={1}>
-              {(user as any)?.display_name || user?.username || "Player"}
-            </Text>
-            <Text style={{ color: "#8b93a7", fontSize: 11, fontWeight: "600", marginTop: 1 }} numberOfLines={1}>
-              @{user?.username || "player"}
-            </Text>
-          </View>
-        </TouchableOpacity>
-
-        {/* Top Right: Sound, Language & Notification Bell */}
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          {/* Sound Toggle */}
+        {/* Left: Balance Pill + Quick Deposit CTA */}
+        <View style={styles.balancePillWrap}>
           <TouchableOpacity
-            onPress={() => { haptics.tap(); playTickSound(); toggleMusic(); }}
-            activeOpacity={0.8}
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: 18,
-              backgroundColor: isPlaying ? "rgba(0, 218, 243, 0.12)" : "rgba(255, 255, 255, 0.05)",
-              borderWidth: 1,
-              borderColor: isPlaying ? "rgba(0, 218, 243, 0.35)" : "rgba(255, 255, 255, 0.12)",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-            accessibilityLabel={isPlaying ? "Mute background sound" : "Unmute background sound"}
+            onPress={handleOpenWallet}
+            activeOpacity={0.82}
+            hitSlop={{ top: 8, bottom: 8, left: 6, right: 4 }}
+            accessibilityRole="button"
+            accessibilityLabel={
+              isEN
+                ? `Balance ${wholeBalance} ETB, open wallet`
+                : `ቀሪ ሂሳብ ${wholeBalance} ብር፣ ቦርሳ ክፈት`
+            }
+            style={styles.balanceAmountBtn}
           >
-            <Ionicons
-              name={isPlaying ? "volume-high" : "volume-mute"}
-              size={16}
-              color={isPlaying ? "#00daf3" : "#94a3b8"}
-            />
+            <Text style={styles.balancePillText} numberOfLines={1}>
+              {wholeBalance} ETB
+            </Text>
           </TouchableOpacity>
 
-          {/* Language Toggle Pill with Dropdown */}
           <TouchableOpacity
-            onPress={() => { haptics.tap(); playTickSound(); setLangDropdownOpen(true); }}
-            activeOpacity={0.8}
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 5,
-              backgroundColor: "rgba(255, 255, 255, 0.05)",
-              paddingHorizontal: 10,
-              paddingVertical: 7,
-              borderRadius: 20,
-              borderWidth: 1,
-              borderColor: "rgba(255, 255, 255, 0.12)",
-            }}
+            onPress={handleDepositPress}
+            activeOpacity={0.85}
+            hitSlop={{ top: 8, bottom: 8, left: 4, right: 8 }}
+            accessibilityRole="button"
+            accessibilityLabel={isEN ? "Deposit ETB" : "ገንዘብ አስገባ"}
+            style={styles.depositPlusBtn}
           >
-            <Ionicons name="globe-outline" size={14} color="#94a3b8" />
-            <Text style={{ color: "#ffffff", fontSize: 11, fontWeight: "800", letterSpacing: 0.5 }}>
-              {isEN ? "EN" : "AM"}
-            </Text>
-            <Ionicons name="chevron-down" size={11} color="#94a3b8" />
+            <MaterialIcons name="add" size={17} color="#04131A" />
+          </TouchableOpacity>
+        </View>
+
+        {/* Right: Bonus Collector icon, Notifications bell, Profile avatar */}
+        <View style={styles.rightCluster}>
+          <TouchableOpacity
+            onPress={handleBonusPress}
+            activeOpacity={0.82}
+            hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+            accessibilityRole="button"
+            accessibilityLabel={
+              isBonusClaimed
+                ? isEN
+                  ? "Bonuses and rewards, welcome bonus claimed"
+                  : "ቦነስ እና ሽልማቶች፣ የመጀመሪያ ቦነስ ተወስዷል"
+                : isEN
+                ? "Open bonus collector"
+                : "የቦነስ ገጽ ክፈት"
+            }
+            style={styles.iconCircleBtn}
+          >
+            <MaterialIcons name="redeem" size={19} color="#E2E8F0" />
+            {!isBonusClaimed && <View style={styles.bonusDot} />}
           </TouchableOpacity>
 
-          {/* Notification Bell */}
           <View
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: 18,
-              backgroundColor: "rgba(255, 255, 255, 0.05)",
-              alignItems: "center",
-              justifyContent: "center",
-              borderWidth: 1,
-              borderColor: "rgba(255, 255, 255, 0.12)",
-            }}
+            style={styles.iconCircleBtn}
+            accessibilityLabel={isEN ? "Notifications" : "ማሳወቂያዎች"}
           >
             <Notification01
-              size={18}
-              color="#ffffff"
-              animateOnHover
+              size={19}
+              color="#E2E8F0"
+              animateOnHover={!reducedMotion}
               unreadCount={unreadCount}
+              style={{ width: 44, height: 44 }}
               onPress={() => {
                 if (setNotificationsVisible) setNotificationsVisible(true);
                 else goReplace("/(authed)/notifications");
               }}
             />
           </View>
+
+          <TouchableOpacity
+            onPress={handleProfilePress}
+            activeOpacity={0.82}
+            hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+            accessibilityRole="button"
+            accessibilityLabel={isEN ? "Open profile" : "መገለጫ ክፈት"}
+            style={styles.avatarCircleBtn}
+          >
+            <Avatar
+              uri={(user as any)?.avatar}
+              name={(user as any)?.display_name || user?.username}
+              size={36}
+              showOnlineDot={onlineNow}
+            />
+          </TouchableOpacity>
         </View>
       </View>
-
-      {/* ── Balance display: Clicking navigates to Wallet page ──────────────────── */}
-      <TouchableOpacity
-        activeOpacity={0.9}
-        onPress={() => {
-          haptics.tap();
-          playTickSound();
-          goReplace("/(authed)/home/transactions");
-        }}
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-          backgroundColor: "#111625",
-          borderRadius: 20,
-          borderWidth: 1.2,
-          borderColor: "rgba(0, 218, 243, 0.22)",
-          paddingHorizontal: 16,
-          paddingVertical: 14,
-          minHeight: 72,
-          marginTop: 4,
-          marginBottom: 8,
-          shadowColor: "#000",
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: 0.35,
-          shadowRadius: 12,
-          elevation: 6,
-        }}
-      >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <View
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: 22,
-              backgroundColor: "rgba(0, 218, 243, 0.12)",
-              borderWidth: 1,
-              borderColor: "rgba(0, 218, 243, 0.3)",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Ionicons name="wallet" size={21} color="#00daf3" />
-          </View>
-          <View>
-            <Text style={{ color: "#8b93a7", fontSize: 10.5, fontWeight: "800", letterSpacing: 0.8, textTransform: "uppercase" }}>
-              {isEN ? "TOTAL BALANCE" : "ጠቅላላ ሂሳብ"}
-            </Text>
-            <Text style={{ color: "#ffffff", fontSize: 20, fontWeight: "900", fontFamily: "Inter, sans-serif", marginTop: 2 }}>
-              ETB {wholeBalance}
-            </Text>
-          </View>
-        </View>
-
-        <TouchableOpacity
-          onPress={(e) => {
-            if (Platform.OS === 'web' && e && (e as any).stopPropagation) (e as any).stopPropagation();
-            handleRefreshClick();
-          }}
-          activeOpacity={0.7}
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 6,
-            backgroundColor: "rgba(0, 218, 243, 0.10)",
-            paddingHorizontal: 13,
-            paddingVertical: 8,
-            borderRadius: 14,
-            borderWidth: 1,
-            borderColor: "rgba(0, 218, 243, 0.35)",
-          }}
-        >
-          <Animated.View style={{ transform: [{ rotate: spinDeg }] }}>
-            <SyncIcon size={14} color="#00daf3" />
-          </Animated.View>
-          <Text style={{ color: "#00daf3", fontSize: 12, fontWeight: "800" }}>
-            {isEN ? "Refresh" : "አድስ"}
-          </Text>
-        </TouchableOpacity>
-      </TouchableOpacity>
     </Animated.View>
   );
 });
 
 const styles = StyleSheet.create({
   headerContainer: {
-    marginTop: Platform.OS === "ios" ? 2 : 4,
-    marginBottom: 4,
+    paddingTop: 6,
+    paddingBottom: 10,
+    backgroundColor: "#0A0D14",
   },
   headerTop: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 6,
-    marginBottom: 8,
+    gap: 8,
   },
-  avatarButton: {
+  balancePillWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#161C28",
+    borderWidth: 1,
+    borderColor: "#232C3F",
+    borderRadius: 9999,
+    paddingLeft: 14,
+    paddingRight: 4,
+    paddingVertical: 4,
+    minHeight: 38,
+    gap: 8,
+  },
+  balanceAmountBtn: {
+    justifyContent: "center",
+    minHeight: 28,
+  },
+  balancePillText: {
+    color: "#F1F5F9",
+    fontSize: 13,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+  },
+  depositPlusBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: "#00D2FF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  rightCluster: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    minWidth: 0,
-    flexShrink: 1,
+    flexShrink: 0,
   },
-  avatarWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.tintPrimary,
-    borderWidth: 1.5,
-    borderColor: "rgba(0,218,243,0.45)",
+  iconCircleBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: "#161C28",
+    borderWidth: 1,
+    borderColor: "#232C3F",
     alignItems: "center",
     justifyContent: "center",
+    position: "relative",
   },
-  userInfo: { justifyContent: "center" },
-  welcomeText: {
-    color: colors.textMuted,
-    fontSize: 9,
-    fontWeight: "700",
-    letterSpacing: 0.6,
-    textTransform: "uppercase",
-  },
-  usernameRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    marginTop: 1,
-  },
-  usernameText: {
-    color: colors.text,
-    fontSize: 13.5,
-    fontWeight: "800",
-    letterSpacing: 0.2,
-  },
-  vipBadge: {
-    backgroundColor: colors.tintGold,
-    paddingHorizontal: 4,
-    paddingVertical: 1.5,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: "rgba(245,182,66,0.4)",
-  },
-  headerBtns: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  downloadBtn: {
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    borderRadius: radius.sm,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    borderWidth: 1,
-  },
-  downloadBtnActive: {
-    borderColor: "rgba(139,92,246,0.55)",
-    backgroundColor: colors.tintViolet,
-  },
-  downloadBtnDefault: {
-    borderColor: colors.border,
-    backgroundColor: "rgba(255,255,255,0.03)",
-  },
-  downloadText: {
-    color: colors.violetSoft,
-    fontSize: 10.5,
-    fontWeight: "800",
-    letterSpacing: 0.8,
-  },
-  actionBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: radius.sm,
-    backgroundColor: "rgba(255,255,255,0.04)",
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  badgeDot: {
+  bonusDot: {
     position: "absolute",
     top: 7,
     right: 7,
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: colors.danger,
-    borderWidth: 1.5,
-    borderColor: colors.bgDeep,
+    backgroundColor: "#10B981",
   },
-
-  /* Balance card */
-  balanceCardContainer: {
-    borderRadius: radius.lg,
-    overflow: "hidden",
+  avatarCircleBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: "#1E2636",
     borderWidth: 1,
-    borderColor: colors.border,
-  },
-  balanceCardGradient: {
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  balanceHeaderRow: {
-    flexDirection: "row",
+    borderColor: "#232C3F",
     alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 8,
-  },
-  balanceLabelWrap: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-  },
-  balanceLabel: {
-    color: colors.textMuted,
-    fontSize: 9.5,
-    fontWeight: "700",
-    letterSpacing: 0.5,
-    textTransform: "uppercase",
-  },
-  refreshBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: "rgba(255,255,255,0.04)",
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  refreshText: {
-    color: colors.textMuted,
-    fontSize: 10,
-    fontWeight: "700",
-  },
-  balanceMainRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  balanceLeftCol: { flex: 1 },
-  amountDisplayRow: {
-    flexDirection: "row",
-    alignItems: "baseline",
-    gap: 3,
-  },
-  currencyPrefix: {
-    color: colors.textMuted,
-    fontSize: 13,
-    fontWeight: "800",
-    letterSpacing: 0.5,
-  },
-  wholeAmount: {
-    color: colors.text,
-    fontSize: 24,
-    fontWeight: "800",
-    letterSpacing: -0.5,
-  },
-  decimalAmount: {
-    color: colors.gold,
-    fontSize: 14,
-    fontWeight: "800",
-  },
-  changeBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 3,
-    backgroundColor: colors.tintSuccess,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: radius.sm,
-    alignSelf: "flex-start",
-    marginTop: 6,
-    borderWidth: 1,
-    borderColor: "rgba(16,185,129,0.3)",
-  },
-  changeBadgeText: {
-    color: colors.successSoft,
-    fontSize: 10,
-    fontWeight: "800",
-  },
-  changeBadgeSubText: {
-    color: colors.textMuted,
-    fontSize: 8.5,
-    fontWeight: "600",
-  },
-  walletArtWrap: {
     justifyContent: "center",
-    alignItems: "center",
-    paddingRight: 2,
-  },
-  walletArt: {
-    width: 80,
-    height: 66,
-    resizeMode: "contain",
   },
 });

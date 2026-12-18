@@ -48,6 +48,7 @@ export default function IncomingInviteModal({ invite, onAccept, onDecline }: Pro
             onPress={onDecline}
             style={s.closeBtn}
             activeOpacity={0.75}
+            accessibilityRole="button"
             accessibilityLabel={isEN ? 'Close challenge' : 'ዝጋ'}
           >
             <Ionicons name="close" size={16} color={colors.textMuted} />
@@ -68,7 +69,7 @@ export default function IncomingInviteModal({ invite, onAccept, onDecline }: Pro
           </View>
 
           {/* Centered Title & Concise 1-line Context */}
-          <Text style={s.title} numberOfLines={1}>
+          <Text style={s.title} numberOfLines={2}>
             {isEN ? `${challengerName} challenges you` : `${challengerName} ጋብዞዎታል`}
           </Text>
           <Text style={s.subtitle} numberOfLines={2}>
@@ -90,7 +91,7 @@ export default function IncomingInviteModal({ invite, onAccept, onDecline }: Pro
               accessibilityRole="button"
               accessibilityLabel={isEN ? 'Accept challenge' : 'ተቀበል'}
             >
-              <Text style={s.acceptPillText}>{isEN ? 'Accept' : 'ተቀበል'}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={s.acceptPillText}>{isEN ? 'Accept' : 'ተቀበል'}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -104,7 +105,7 @@ export default function IncomingInviteModal({ invite, onAccept, onDecline }: Pro
               accessibilityRole="button"
               accessibilityLabel={isEN ? 'Reject challenge' : 'አትቀበል'}
             >
-              <Text style={s.rejectPillText}>{isEN ? 'Reject' : 'አትቀበል'}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={s.rejectPillText}>{isEN ? 'Reject' : 'አትቀበል'}</Text>
             </TouchableOpacity>
           </View>
 
@@ -141,11 +142,11 @@ const s = StyleSheet.create({
   },
   closeBtn: {
     position: 'absolute',
-    top: 14,
-    right: 14,
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    top: 10,
+    right: 10,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: colors.cardRaised,
     alignItems: 'center',
     justifyContent: 'center',

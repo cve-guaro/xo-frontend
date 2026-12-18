@@ -3,9 +3,10 @@ import { Ionicons } from "@expo/vector-icons";
 import { SyncIcon } from "../../components/SvgIcons";
 import { Redirect, Slot, useRouter, usePathname } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { View, Platform, useWindowDimensions, Text, TouchableOpacity, Animated, Easing, StyleSheet, Image, Linking, Modal } from "react-native";
+import { View, Platform, useWindowDimensions, Text, TouchableOpacity, Animated, Easing, StyleSheet, Image, Linking, Modal, Pressable } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useAuth } from "../../context/authContext";
+import { useFeatures } from "../../context/FeatureContext";
 import { WebPressable } from "../../components/WebPressable";
 import { haptics } from "../../lib/haptcs";
 import { playTickSound } from "../../lib/pinTickAudio";
@@ -15,6 +16,9 @@ import { useToast } from "../../context/ToastContext";
 import { BREAKPOINTS } from "../../constants/breakpoints";
 import { RouteLoadingSkeleton } from "../../components/SkeletonLoading";
 import BannedAccountBanner, { isAccountBanned } from "../../components/BannedAccountBanner";
+import SystemTopBanner from "../../components/SystemTopBanner";
+import { useReducedMotion } from "../../lib/motion/useReducedMotion";
+import { colors as themeColors } from "../../theme/tokens";
 
 // Lazy load heavy components on web to optimize bundle size, evaluations, and TBT
 const WebDepositModal = Platform.OS === 'web'
@@ -59,10 +63,14 @@ const IncomingSpinInviteModal = Platform.OS === 'web'
     <WebPressable
       onPress={disabled ? undefined : onPress}
       disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: isActive, disabled: !!disabled }}
       style={({ hovered }: { pressed: boolean; hovered: boolean }) => [
         {
           flexDirection: 'row',
           alignItems: 'center',
+          minHeight: 44,
           paddingVertical: 10,
           paddingHorizontal: collapsed ? 0 : 14,
           marginHorizontal: collapsed ? 0 : 8,
@@ -75,8 +83,8 @@ const IncomingSpinInviteModal = Platform.OS === 'web'
               ? 'rgba(255, 255, 255, 0.03)'
               : 'transparent',
           borderLeftWidth: isActive ? 3 : 0,
-          borderLeftColor: isActive ? '#00daf3' : 'transparent',
-          shadowColor: isActive ? '#00daf3' : 'transparent',
+          borderLeftColor: isActive ? themeColors.primary : 'transparent',
+          shadowColor: isActive ? themeColors.primary : 'transparent',
           shadowOffset: { width: 0, height: 4 },
           shadowOpacity: isActive ? 0.15 : 0,
           shadowRadius: 8,
@@ -84,15 +92,19 @@ const IncomingSpinInviteModal = Platform.OS === 'web'
         }
       ]}
     >
-      <Ionicons name={icon} size={16} color={isActive ? '#00daf3' : 'rgba(229,227,255,0.5)'} style={{ marginRight: collapsed ? 0 : 10 }} />
+      <Ionicons name={icon} size={16} color={isActive ? themeColors.primary : 'rgba(229,227,255,0.5)'} style={{ marginRight: collapsed ? 0 : 10 }} />
       {!collapsed && (
-        <Text style={{
-          color: isActive ? '#fff' : 'rgba(229,227,255,0.5)',
-          fontSize: 12,
-          fontWeight: isActive ? '800' : '600',
-          letterSpacing: 0.3,
-          flex: 1,
-        }}>
+        <Text
+          numberOfLines={1}
+          style={{
+            color: isActive ? '#fff' : 'rgba(229,227,255,0.5)',
+            fontSize: 12,
+            fontWeight: isActive ? '800' : '600',
+            letterSpacing: 0.3,
+            flex: 1,
+            flexShrink: 1,
+          }}
+        >
           {label}
         </Text>
       )}
@@ -199,6 +211,8 @@ function GlobalNotiGate() {
         refreshProfile?.();
       } else if (type === "info") {
         info(payload?.title || "Notification", payload?.message || String(payload || ""));
+      } else if (type === "friend_followed") {
+        info(payload?.title || "New follower", payload?.message || "A player added you as a friend.");
       } else if (type === "balance_update") {
         refreshProfile?.();
       } else if (type === "account_ban_updated") {
@@ -363,12 +377,16 @@ function GlobalInvitesGate() {
 
   return (
     <>
-      <RematchTopPopup visible={!!rematchOffer?.visible} fromName={rematchOffer?.fromName} amount={rematchOffer?.amount} onAccept={handleRematchAccept} onDecline={handleRematchDecline} />
-      <IncomingInviteModal invite={incomingInvite} onAccept={handleFriendAccept} onDecline={handleFriendDecline} />
+      {!!rematchOffer?.visible && (
+        <RematchTopPopup visible fromName={rematchOffer?.fromName} amount={rematchOffer?.amount} onAccept={handleRematchAccept} onDecline={handleRematchDecline} />
+      )}
+      {!!incomingInvite && (
+        <IncomingInviteModal invite={incomingInvite} onAccept={handleFriendAccept} onDecline={handleFriendDecline} />
+      )}
       {/* Render incoming spin invite modal anywhere outside of spin routes */}
-      {!pathname.includes('spin') && (
+      {!pathname.includes('spin') && !!incomingSpinInvite && (
         <IncomingSpinInviteModal
-          visible={!!incomingSpinInvite}
+          visible
           invite={incomingSpinInvite}
           onAccept={handleSpinAccept}
           onDecline={handleSpinDecline}
@@ -382,6 +400,7 @@ export default function AuthedLayout() {
   const { user, token, logout, language, switchLanguage, t, refreshProfile, fixUrl } = useAuth();
   const toast = useToast();
   const { isPlaying, toggleMusic, unlockAudio } = useBackgroundMusic();
+  const reducedMotion = useReducedMotion();
   const isEN = language === "en";
   const router = useRouter();
   const pathname = usePathname();
@@ -479,7 +498,7 @@ export default function AuthedLayout() {
   const appPulseAnim = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
-    if (!deferredPrompt) {
+    if (!deferredPrompt || reducedMotion) {
       appPulseAnim.setValue(1);
       return;
     }
@@ -501,7 +520,16 @@ export default function AuthedLayout() {
     );
     animation.start();
     return () => animation.stop();
-  }, [deferredPrompt]);
+  }, [deferredPrompt, reducedMotion]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined' || !pwaModalVisible) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPwaModalVisible(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [pwaModalVisible]);
 
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
@@ -649,6 +677,7 @@ export default function AuthedLayout() {
   }, [playTabSound, router]);
 
   const isBanned = isAccountBanned(user);
+  const { isMaintenanceMode } = useFeatures();
 
   if (!user) return <Redirect href="/(auth)/login" />;
 
@@ -663,49 +692,70 @@ export default function AuthedLayout() {
       <GlobalNotiGate />
       <NotificationsPopover visible={notificationsVisible} onClose={() => setNotificationsVisible(false)} onUnreadCountChange={setUnreadCount} />
       <WelcomeBonusModal visible={welcomeBonusVisible} onClose={handleCloseWelcomeBonus} />
-      <View style={{ flex: 1, backgroundColor: '#060613', padding: showResponsiveLayout && !isAdminRoute && !isGameplayRoute && !isHistoryRoute && !isLeaderboardRoute && !isAccountRoute && !isSpinRoute && !isTransactionsRoute && !isGameRoute ? 12 : 0 }}>
+      <View style={{ flex: 1, backgroundColor: '#0A0D14', padding: showResponsiveLayout && !isAdminRoute && !isGameplayRoute && !isHistoryRoute && !isLeaderboardRoute && !isAccountRoute && !isSpinRoute && !isTransactionsRoute && !isGameRoute ? 12 : 0 }}>
         {!isAdminRoute && isBanned && <BannedAccountBanner />}
+        {!isAdminRoute && !isBanned && isMaintenanceMode && (
+          <SystemTopBanner
+            variant="dark"
+            iconName="construct-outline"
+            title={isEN ? "Scheduled maintenance active" : "የሲስተም ጥገና በመካሄድ ላይ ነው"}
+            subtitle={isEN ? "New matches are temporarily paused while maintenance is underway." : "ጥገና በመካሄድ ላይ ስለሆነ አዲስ ጨዋታዎች ለጊዜው ቆመዋል።"}
+            dismissible={false}
+          />
+        )}
         {isAdminRoute || isGameplayRoute || isHistoryRoute || isLeaderboardRoute || isAccountRoute || isSpinRoute || isTransactionsRoute || isGameRoute ? (
-          <React.Suspense fallback={<RouteLoadingSkeleton />}>
+          <React.Suspense fallback={<RouteLoadingSkeleton route={pathname} />}>
             <Slot />
           </React.Suspense>
         ) : showResponsiveLayout ? (
           <View style={{ flex: 1, gap: 16 }}>
             {/* Top Header Panel Card */}
             <View style={{
-              height: 60,
+              height: 64,
               flexDirection: 'row',
               justifyContent: 'space-between',
               alignItems: 'center',
               paddingHorizontal: 16,
-              backgroundColor: '#060613',
+              backgroundColor: '#0A0D14',
               borderRadius: 12,
               borderWidth: 1,
-              borderColor: 'rgba(255, 255, 255, 0.05)',
+              borderColor: '#202738',
             }}>
               {/* Left section: XO Logo and Brand text */}
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 6 }}>
-                <Image source={require("../../assets/images/icon.jpg")} style={{ width: 30, height: 30, borderRadius: 15, borderWidth: 1, borderColor: '#00daf3' }} />
-                <Text style={{ fontSize: 20, fontWeight: '900', letterSpacing: 0.8, color: '#00daf3' }}>
+                <Image source={require("../../assets/images/icon.jpg")} style={{ width: 30, height: 30, borderRadius: 15, borderWidth: 1, borderColor: themeColors.primary }} />
+                <Text style={{ fontSize: 20, fontWeight: '900', letterSpacing: 0.8, color: themeColors.primary }}>
                   XO ET
                 </Text>
               </View>
 
               {/* Right section: Balance, utilities, PWA download, and profile */}
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 {/* Balance + Refresh button */}
-                <View style={{ backgroundColor: '#18181b', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 14, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: '#27272a', marginRight: 6 }}>
+                <View style={{ backgroundColor: '#18181b', paddingHorizontal: 12, paddingVertical: 5, minHeight: 40, borderRadius: 14, flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: '#27272a', marginRight: 4 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                    <Ionicons name="wallet" size={12} color="#00daf3" />
+                    <Ionicons name="wallet" size={12} color={themeColors.primary} />
                     <Text style={{ fontWeight: '700', color: '#e5e3ff', fontSize: 13 }}>ETB {Number(user?.available_balance ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
                     {Number((user as any)?.bonus_balance ?? 0) > 0 && (
-                      <TouchableOpacity onPress={() => setBonusModalVisible(true)} style={{ marginLeft: 5, backgroundColor: 'rgba(0,218,243,0.15)', paddingHorizontal: 5, paddingVertical: 2, borderRadius: 5, borderWidth: 1, borderColor: 'rgba(0,218,243,0.3)', flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-                        <Ionicons name="gift" size={10} color="#00daf3" />
+                      <TouchableOpacity
+                        onPress={() => setBonusModalVisible(true)}
+                        accessibilityRole="button"
+                        accessibilityLabel={isEN ? "View bonus balance" : "የቦነስ ሂሳብ እይ"}
+                        hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+                        style={{ marginLeft: 5, backgroundColor: 'rgba(0,218,243,0.15)', paddingHorizontal: 6, paddingVertical: 3, borderRadius: 6, borderWidth: 1, borderColor: 'rgba(0,218,243,0.3)', flexDirection: 'row', alignItems: 'center', gap: 3 }}
+                      >
+                        <Ionicons name="gift" size={10} color={themeColors.primary} />
                       </TouchableOpacity>
                     )}
                   </View>
-                  <TouchableOpacity onPress={() => refreshProfile?.()} style={{ marginLeft: 3 }}>
-                    <SyncIcon size={11} color="#00daf3" />
+                  <TouchableOpacity
+                    onPress={() => refreshProfile?.()}
+                    accessibilityRole="button"
+                    accessibilityLabel={isEN ? "Refresh balance" : "ሂሳብ አድስ"}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    style={{ width: 28, height: 28, alignItems: 'center', justifyContent: 'center' }}
+                  >
+                    <SyncIcon size={12} color={themeColors.primary} />
                   </TouchableOpacity>
                 </View>
 
@@ -714,23 +764,26 @@ export default function AuthedLayout() {
                   <Animated.View style={{ transform: [{ scale: appPulseAnim }] }}>
                     <TouchableOpacity
                       onPress={handleAppDownload}
+                      accessibilityRole="button"
+                      accessibilityLabel={isEN ? "Install app" : "መተግበሪያ ጫን"}
+                      hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
                       style={{
                         flexDirection: 'row',
-                        height: 28,
-                        paddingHorizontal: 10,
+                        minHeight: 36,
+                        paddingHorizontal: 12,
                         borderRadius: 12,
-                        backgroundColor: '#00daf3',
+                        backgroundColor: themeColors.primary,
                         alignItems: 'center',
                         justifyContent: 'center',
                         gap: 5,
-                        marginRight: 6,
-                        shadowColor: deferredPrompt ? '#00daf3' : 'transparent',
+                        marginRight: 4,
+                        shadowColor: deferredPrompt ? themeColors.primary : 'transparent',
                         shadowOffset: { width: 0, height: 0 },
                         shadowOpacity: deferredPrompt ? 0.6 : 0,
                         shadowRadius: deferredPrompt ? 8 : 0,
                       }}
                     >
-                      <Ionicons name="cloud-download-outline" size={12} color="#0B0B0F" />
+                      <Ionicons name="cloud-download-outline" size={13} color="#0B0B0F" />
                       <Text style={{ color: "#0B0B0F", fontSize: 10, fontWeight: '900' }}>APP</Text>
                     </TouchableOpacity>
                   </Animated.View>
@@ -738,22 +791,42 @@ export default function AuthedLayout() {
 
                 {/* Utilities */}
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <TouchableOpacity onPress={handleToggleSound} style={{ width: 32, height: 32, borderRadius: 14, backgroundColor: '#18181b', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: isPlaying ? 'rgba(0, 218, 243, 0.4)' : '#27272a' }}>
-                    <Ionicons name={isPlaying ? "volume-high-outline" : "volume-mute-outline"} size={16} color={isPlaying ? '#00daf3' : '#a8a7d4'} />
+                  <TouchableOpacity
+                    onPress={handleToggleSound}
+                    accessibilityRole="button"
+                    accessibilityLabel={isPlaying ? "Mute background music" : "Unmute background music"}
+                    style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: '#18181b', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: isPlaying ? 'rgba(0, 218, 243, 0.4)' : '#27272a' }}
+                  >
+                    <Ionicons name={isPlaying ? "volume-high-outline" : "volume-mute-outline"} size={18} color={isPlaying ? themeColors.primary : '#a8a7d4'} />
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={handleLanguageToggle} style={{ width: 32, height: 32, borderRadius: 14, backgroundColor: '#18181b', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#27272a' }}>
-                    <Ionicons name="globe-outline" size={14} color={language === 'am' ? '#00daf3' : '#a8a7d4'} />
+                  <TouchableOpacity
+                    onPress={handleLanguageToggle}
+                    accessibilityRole="button"
+                    accessibilityLabel={isEN ? "Switch language to Amharic" : "Switch language to English"}
+                    style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: '#18181b', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#27272a' }}
+                  >
+                    <Ionicons name="globe-outline" size={16} color={language === 'am' ? themeColors.primary : '#a8a7d4'} />
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={() => setNotificationsVisible(true)} style={{ width: 32, height: 32, borderRadius: 14, backgroundColor: '#18181b', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#27272a' }}>
-                    <Ionicons name="notifications-outline" size={16} color="#a8a7d4" />
+                  <TouchableOpacity
+                    onPress={() => setNotificationsVisible(true)}
+                    accessibilityRole="button"
+                    accessibilityLabel={isEN ? "Notifications" : "ማሳወቂያዎች"}
+                    style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: '#18181b', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#27272a' }}
+                  >
+                    <Ionicons name="notifications-outline" size={18} color="#a8a7d4" />
                     {unreadCount > 0 && (
-                      <View style={{ position: 'absolute', top: 5, right: 5, width: 7, height: 7, borderRadius: 4, backgroundColor: '#ef4444' }} />
+                      <View style={{ position: 'absolute', top: 9, right: 9, width: 7, height: 7, borderRadius: 4, backgroundColor: themeColors.danger }} />
                     )}
                   </TouchableOpacity>
                 </View>
-                <View style={{ width: 1, height: 20, backgroundColor: 'rgba(68,68,107,0.2)', marginHorizontal: 6 }} />
+                <View style={{ width: 1, height: 20, backgroundColor: 'rgba(68,68,107,0.2)', marginHorizontal: 4 }} />
                 {/* Profile Link */}
-                <TouchableOpacity onPress={() => navigateTo('/(authed)/home/account')} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 6 }}>
+                <TouchableOpacity
+                  onPress={() => navigateTo('/(authed)/home/account')}
+                  accessibilityRole="button"
+                  accessibilityLabel={isEN ? "View profile" : "መገለጫ እይ"}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 6, minHeight: 44 }}
+                >
                   <View style={{ alignItems: 'flex-end' }}>
                     <Text style={{ fontWeight: '600', fontSize: 12, color: '#e5e3ff' }}>{user?.username || 'Profile'}</Text>
                     <Text style={{ fontWeight: '800', fontSize: 9, color: '#00daf3', letterSpacing: 0.5 }}>LEVEL 24</Text>
@@ -797,7 +870,7 @@ export default function AuthedLayout() {
                     <SidebarItem isDesktop={isDesktop} collapsed={!isDesktop} icon="wallet-outline" label={isEN ? "Deposit" : "ገንዘብ አስገባ"} isActive={depositVisible} disabled={isBanned} onPress={() => { if (!isBanned) setDepositVisible(true); }} />
                     <SidebarItem isDesktop={isDesktop} collapsed={!isDesktop} icon="cash-outline" label={isEN ? "Withdraw" : "ገንዘብ አውጣ"} isActive={withdrawVisible} disabled={isBanned} onPress={() => { if (!isBanned) setWithdrawVisible(true); }} />
 
-                    {(user?.role === 'admin' || user?.role === 'superadmin' || user?.role === 'maintenance') && (
+                    {(user?.role === 'admin' || user?.role === 'superadmin' || user?.role === 'maintenance' || user?.role === 'maintenance_admin') && (
                       <>
                         <View style={{ height: 12 }} />
                         <SidebarItem isDesktop={isDesktop} collapsed={!isDesktop} icon="shield-half-outline" label="Admin Center" isActive={isAdminRoute} onPress={() => navigateTo('/(authed)/admin')} />
@@ -844,18 +917,18 @@ export default function AuthedLayout() {
                   <SidebarItem isDesktop={isDesktop} collapsed={!isDesktop} icon="wallet-outline" label={isEN ? "Deposit" : "ገንዘብ አስገባ"} isActive={depositVisible} disabled={isBanned} onPress={() => { if (!isBanned) setDepositVisible(true); }} />
                   <SidebarItem isDesktop={isDesktop} collapsed={!isDesktop} icon="cash-outline" label={isEN ? "Withdraw" : "ገንዘብ አውጣ"} isActive={withdrawVisible} disabled={isBanned} onPress={() => { if (!isBanned) setWithdrawVisible(true); }} />
 
-                  {(user?.role === 'admin' || user?.role === 'superadmin' || user?.role === 'maintenance') && (
+                  {(user?.role === 'admin' || user?.role === 'superadmin' || user?.role === 'maintenance' || user?.role === 'maintenance_admin' || (user as any)?.is_superadmin || (user as any)?.is_admin) && (
                     <>
                       <View style={{ height: 12 }} />
-                      <SidebarItem isDesktop={isDesktop} collapsed={!isDesktop} icon="shield-half-outline" label="Admin Center" isActive={isAdminRoute} onPress={() => navigateTo('/(authed)/admin')} />
+                      <SidebarItem isDesktop={isDesktop} collapsed={!isDesktop} icon="shield-half-outline" label={isEN ? "Admin Center" : "አስተዳዳሪ"} isActive={isAdminRoute} onPress={() => navigateTo('/(authed)/admin')} />
                     </>
                   )}
                 </View>
               </View>
             )}
 
-            <View style={{ flex: 1, backgroundColor: '#060613', overflow: 'hidden', paddingTop: (isDesktop || isTablet) && !isAdminRoute ? 72 : 0 }}>
-              <React.Suspense fallback={<RouteLoadingSkeleton />}>
+            <View style={{ flex: 1, backgroundColor: '#0A0D14', overflow: 'hidden', paddingTop: (isDesktop || isTablet) && !isAdminRoute ? 72 : 0 }}>
+              <React.Suspense fallback={<RouteLoadingSkeleton route={pathname} />}>
                 <Slot />
               </React.Suspense>
             </View>
@@ -865,64 +938,83 @@ export default function AuthedLayout() {
         {/* Render gates after main views so zIndex works correctly on Web */}
         <React.Suspense fallback={null}>
           <GlobalInvitesGate />
-          {/* Global Modals for Web — rendered for ALL web screen sizes to prevent route crash on mobile-width web */}
-          {Platform.OS === 'web' && (
-            <>
-              <WebDepositModal visible={depositVisible} onClose={() => setDepositVisible(false)} user={user} token={token || undefined} onSuccess={refreshProfile} />
-              <WebWithdrawModal visible={withdrawVisible} onClose={() => setWithdrawVisible(false)} user={user} token={token || undefined} onSuccess={refreshProfile} />
-              <BonusLogsModal visible={bonusModalVisible} onClose={() => setBonusModalVisible(false)} language={language} />
-            </>
+          {/* Global Modals for Web — rendered lazily only when opened */}
+          {Platform.OS === 'web' && depositVisible && (
+            <WebDepositModal visible onClose={() => setDepositVisible(false)} user={user} token={token || undefined} onSuccess={refreshProfile} />
           )}
-          <LogoutConfirmation
-            visible={logoutVisible}
-            onCancel={() => setLogoutVisible(false)}
-            onConfirm={async () => {
-              setLogoutVisible(false);
-              await logout();
-            }}
-          />
-          <WelcomeBonusModal
-            visible={welcomeBonusVisible}
-            onClose={handleCloseWelcomeBonus}
-          />
-          <NotificationsPopover
-            visible={notificationsVisible}
-            onClose={() => setNotificationsVisible(false)}
-            onUnreadCountChange={setUnreadCount}
-          />
+          {Platform.OS === 'web' && withdrawVisible && (
+            <WebWithdrawModal visible onClose={() => setWithdrawVisible(false)} user={user} token={token || undefined} onSuccess={refreshProfile} />
+          )}
+          {Platform.OS === 'web' && bonusModalVisible && (
+            <BonusLogsModal visible onClose={() => setBonusModalVisible(false)} language={language} />
+          )}
+          {logoutVisible && (
+            <LogoutConfirmation
+              visible
+              onCancel={() => setLogoutVisible(false)}
+              onConfirm={async () => {
+                setLogoutVisible(false);
+                await logout();
+              }}
+            />
+          )}
+          {welcomeBonusVisible && (
+            <WelcomeBonusModal
+              visible
+              onClose={handleCloseWelcomeBonus}
+            />
+          )}
+          {notificationsVisible && (
+            <NotificationsPopover
+              visible
+              onClose={() => setNotificationsVisible(false)}
+              onUnreadCountChange={setUnreadCount}
+            />
+          )}
         </React.Suspense>
 
         {/* PWA Install Instructions Modal */}
         <Modal
           visible={pwaModalVisible}
-          animationType="fade"
+          animationType={reducedMotion ? "none" : "fade"}
           transparent
           onRequestClose={() => setPwaModalVisible(false)}
         >
-          <View style={{
-            flex: 1,
-            backgroundColor: 'rgba(0,0,0,0.85)',
-            justifyContent: 'center',
-            alignItems: 'center',
-            padding: 16
-          }}>
-            <View style={{
-              backgroundColor: '#0c0c1f',
-              borderWidth: 1,
-              borderColor: 'rgba(0,218,243,0.2)',
-              borderRadius: 20,
-              padding: 20,
-              width: '100%',
-              maxWidth: 400,
-              shadowColor: '#000',
-              shadowOpacity: 0.5,
-              shadowRadius: 20,
-              elevation: 10
-            }}>
+          <Pressable
+            onPress={() => setPwaModalVisible(false)}
+            style={{
+              flex: 1,
+              backgroundColor: 'rgba(0,0,0,0.85)',
+              justifyContent: 'center',
+              alignItems: 'center',
+              padding: 16
+            }}
+          >
+            <Pressable
+              onPress={(e) => e.stopPropagation()}
+              style={{
+                backgroundColor: '#0c0c1f',
+                borderWidth: 1,
+                borderColor: 'rgba(0,218,243,0.2)',
+                borderRadius: 20,
+                padding: 20,
+                width: '100%',
+                maxWidth: 400,
+                shadowColor: '#000',
+                shadowOpacity: 0.5,
+                shadowRadius: 20,
+                elevation: 10
+              }}
+            >
               {/* Header */}
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                <Text style={{ color: '#fff', fontSize: 16, fontWeight: '900' }}>Install XOET Web App</Text>
-                <TouchableOpacity onPress={() => setPwaModalVisible(false)} style={{ padding: 3 }}>
+                <Text style={{ color: '#fff', fontSize: 16, fontWeight: '900', flex: 1, marginRight: 8 }}>Install XOET Web App</Text>
+                <TouchableOpacity
+                  onPress={() => setPwaModalVisible(false)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Close install instructions"
+                  style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}
+                >
                   <Ionicons name="close" size={22} color="rgba(255,255,255,0.6)" />
                 </TouchableOpacity>
               </View>
@@ -1025,9 +1117,12 @@ export default function AuthedLayout() {
                       onPress={() => {
                         Linking.openURL('https://t.me/xoethiopia1').catch(() => { });
                       }}
+                      accessibilityRole="button"
+                      accessibilityLabel="Get APK from Telegram channel"
                       style={{
                         backgroundColor: '#0088cc',
                         borderRadius: 12,
+                        minHeight: 44,
                         paddingVertical: 12,
                         flexDirection: 'row',
                         alignItems: 'center',
@@ -1048,9 +1143,12 @@ export default function AuthedLayout() {
                       onPress={() => {
                         Linking.openURL('https://xoethiopia.com/xoet.apk').catch(() => { });
                       }}
+                      accessibilityRole="button"
+                      accessibilityLabel="Download Android APK"
                       style={{
-                        backgroundColor: '#ef4444',
+                        backgroundColor: themeColors.danger,
                         borderRadius: 12,
+                        minHeight: 44,
                         paddingVertical: 12,
                         flexDirection: 'row',
                         alignItems: 'center',
@@ -1064,8 +1162,8 @@ export default function AuthedLayout() {
                   </>
                 )}
               </View>
-            </View>
-          </View>
+            </Pressable>
+          </Pressable>
         </Modal>
       </View>
     </SocketProvider>

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import React, { createContext, useCallback, useContext, useState, useEffect, useMemo, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from './authContext';
 import { API_URL } from '../config';
@@ -134,7 +134,7 @@ export const BackgroundMusicProvider: React.FC<{ children: React.ReactNode }> = 
     }
   }, [user?.sound_muted]);
 
-  const muteMusic = async () => {
+  const muteMusic = useCallback(async () => {
     userMutedRef.current = true;
     setIsPlaying(false);
     isPlayingRef.current = false;
@@ -150,10 +150,10 @@ export const BackgroundMusicProvider: React.FC<{ children: React.ReactNode }> = 
         body: JSON.stringify({ soundMuted: true })
       }).catch(() => {});
     }
-  };
+  }, [token]);
 
-  const toggleMusic = async () => {
-    const nextState = !isPlaying;
+  const toggleMusic = useCallback(async () => {
+    const nextState = !isPlayingRef.current;
     userMutedRef.current = !nextState;
     setIsPlaying(nextState);
     isPlayingRef.current = nextState;
@@ -174,25 +174,30 @@ export const BackgroundMusicProvider: React.FC<{ children: React.ReactNode }> = 
         body: JSON.stringify({ soundMuted: !nextState })
       }).catch(() => {});
     }
-  };
+  }, [token]);
 
-  const unlockAudio = async () => {
+  const unlockAudio = useCallback(async () => {
     if (userMutedRef.current) return;
     const audio = getOrCreateGlobalAudio();
     if (audio && audio.paused) {
       safePlayGlobalAudio(audio);
     }
-  };
+  }, []);
 
-  const setVolume = async (volume: number) => {
+  const setVolume = useCallback(async (volume: number) => {
     const audio = getOrCreateGlobalAudio();
     if (audio) {
       audio.volume = Math.max(0, Math.min(1, volume));
     }
-  };
+  }, []);
+
+  const value = useMemo(
+    () => ({ isPlaying, toggleMusic, muteMusic, setVolume, unlockAudio }),
+    [isPlaying, toggleMusic, muteMusic, setVolume, unlockAudio]
+  );
 
   return (
-    <BackgroundMusicContext.Provider value={{ isPlaying, toggleMusic, muteMusic, setVolume, unlockAudio }}>
+    <BackgroundMusicContext.Provider value={value}>
       {children}
     </BackgroundMusicContext.Provider>
   );

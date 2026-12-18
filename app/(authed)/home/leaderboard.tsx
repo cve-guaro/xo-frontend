@@ -1,5 +1,5 @@
 import { API_URL } from "../../../config";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -32,7 +32,7 @@ import CongratulationsModal from "../../../components/CongratulationsModal";
 import Avatar from "../../../components/ui/Avatar";
 import { SlidingNumber } from "../../../components/game/SlidingNumber";
 import NotificationsPopover from "../../../components/NotificationsPopover";
-import { SkeletonRow } from "../../../components/SkeletonLoading";
+import { LeaderboardSkeleton, SkeletonRow } from "../../../components/SkeletonLoading";
 
 // ---- Types ----
 type LeaderboardUser = {
@@ -113,12 +113,75 @@ function CountdownTimer({ secondsRemaining: initialSeconds, isEN }: { secondsRem
   );
 }
 
+// ---- Leaf Countdown Pill (isolates 1s re-renders from full LeaderboardScreen) ----
+const HeroCountdownPill = memo(function HeroCountdownPill({
+  initialSeconds,
+  isEN,
+  variant,
+}: {
+  initialSeconds: number;
+  isEN: boolean;
+  variant: "desktop" | "mobile";
+}) {
+  const [remaining, setRemaining] = useState(initialSeconds);
+
+  useEffect(() => {
+    setRemaining(initialSeconds);
+  }, [initialSeconds]);
+
+  useEffect(() => {
+    if (remaining <= 0) return;
+    const timer = setInterval(() => {
+      setRemaining((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [remaining > 0]);
+
+  const d = Math.floor(remaining / 86400);
+  const h = Math.floor((remaining % 86400) / 3600);
+  const m = Math.floor((remaining % 3600) / 60);
+  const sec = remaining % 60;
+
+  if (variant === "mobile") {
+    return (
+      <View style={s.lbMobileTimerPill}>
+        <Text style={{ color: "rgba(255,255,255,0.88)", fontSize: 11.5, fontWeight: "700" }}>
+          {d} {d === 1 ? (isEN ? "day" : "ቀን") : (isEN ? "days" : "ቀናት")}
+        </Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
+          <SlidingNumber value={String(h).padStart(2, "0")} fontSize={12.5} color="#FFFFFF" fontWeight="800" />
+          <Text style={{ color: "#F5B642", fontSize: 12.5, fontWeight: "900" }}>:</Text>
+          <SlidingNumber value={String(m).padStart(2, "0")} fontSize={12.5} color="#FFFFFF" fontWeight="800" />
+          <Text style={{ color: "#F5B642", fontSize: 12.5, fontWeight: "900" }}>:</Text>
+          <SlidingNumber value={String(sec).padStart(2, "0")} fontSize={12.5} color="#FFFFFF" fontWeight="800" />
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <View style={s.lbHeroTimerPill}>
+      <Text style={s.lbTimerDaysText}>
+        {d} {d === 1 ? (isEN ? "day" : "ቀን") : (isEN ? "days" : "ቀናት")}
+      </Text>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+        <SlidingNumber value={String(h).padStart(2, "0")} fontSize={16} color="#FFFFFF" fontWeight="800" />
+        <Text style={s.lbTimerColon}>:</Text>
+        <SlidingNumber value={String(m).padStart(2, "0")} fontSize={16} color="#FFFFFF" fontWeight="800" />
+        <Text style={s.lbTimerColon}>:</Text>
+        <SlidingNumber value={String(sec).padStart(2, "0")} fontSize={16} color="#FFFFFF" fontWeight="800" />
+      </View>
+    </View>
+  );
+});
+
 export default function LeaderboardScreen() {
   const router = useRouter();
   const { width } = useWindowDimensions();
   const isDesktop = Platform.OS === "web" && width >= 1024;
   const isTablet = Platform.OS === "web" && width >= 768 && width < 1024;
   const isLargeScreen = isDesktop || isTablet;
+  const isNarrowMobile = width < 380;
 
   const { user, token, language, refreshProfile, switchLanguage } = useAuth();
   const { isPlaying, toggleMusic } = useBackgroundMusic();
@@ -158,15 +221,6 @@ export default function LeaderboardScreen() {
   // Weekly metadata states
   const [weeklyPrizes, setWeeklyPrizes] = useState<{ rank: number; amount: number }[]>([]);
   const [secondsRemaining, setSecondsRemaining] = useState(0);
-
-  // Active 1s countdown timer for weekly leaderboard reset
-  useEffect(() => {
-    if (secondsRemaining <= 0) return;
-    const timer = setInterval(() => {
-      setSecondsRemaining(prev => Math.max(0, prev - 1));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [secondsRemaining > 0]);
   const [previousWeekWin, setPreviousWeekWin] = useState<PreviousWeekWin>(null);
   const [showCongrats, setShowCongrats] = useState(false);
   const [totalParticipants, setTotalParticipants] = useState(1200);
@@ -310,10 +364,6 @@ export default function LeaderboardScreen() {
 
   // First place prize value
   const topPrize = weeklyPrizes.find(p => p.rank === 1)?.amount || 500;
-  const cdDays = Math.floor(secondsRemaining / 86400);
-  const cdHours = Math.floor((secondsRemaining % 86400) / 3600);
-  const cdMins = Math.floor((secondsRemaining % 3600) / 60);
-  const cdSecs = secondsRemaining % 60;
   const showPinnedMyRank = Boolean(myRank && !leaderboard.some((item) => item.isMe || String(item.id) === String(myRank.id)));
 
   if (isLargeScreen) {
@@ -321,12 +371,12 @@ export default function LeaderboardScreen() {
     return (
       <View style={s.rootContainer}>
         {/* Dark background */}
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: "#060613" }]} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: "#0A0D14" }]} />
 
         {/* Modals */}
-        <WebDepositModal visible={depositVisible} onClose={() => setDepositVisible(false)} user={user} token={token || undefined} onSuccess={refreshProfile} />
-        <WebWithdrawModal visible={withdrawVisible} onClose={() => setWithdrawVisible(false)} user={user} token={token || undefined} onSuccess={refreshProfile} />
-        <ProfileEditModal visible={!user?.username} onClose={() => {}} initialUsername={user?.username} initialDisplayName={(user as any)?.display_name} initialAvatar={(user as any)?.avatar} onSaved={refreshProfile} />
+        <WebDepositModal visible={depositVisible} onClose={() => setDepositVisible(false)} user={user} token={token || undefined} onSuccess={refreshProfile} language={language} />
+        <WebWithdrawModal visible={withdrawVisible} onClose={() => setWithdrawVisible(false)} user={user} token={token || undefined} onSuccess={refreshProfile} language={language} />
+        <ProfileEditModal visible={!user?.username} onClose={() => {}} initialUsername={user?.username} initialDisplayName={(user as any)?.display_name} initialAvatar={(user as any)?.avatar} language={language} onSaved={refreshProfile} />
         <ReferralModal visible={showReferralModal} onClose={() => setShowReferralModal(false)} token={token || null} isEN={isEN} toast={undefined} />
         <PwaInstallModal visible={pwaModalVisible} onClose={() => setPwaModalVisible(false)} />
         <CongratulationsModal visible={showCongrats} previousWeekWin={previousWeekWin} onDismiss={handleClaimPrize} isEN={isEN} />
@@ -374,7 +424,7 @@ export default function LeaderboardScreen() {
               ) : (
                 <>
                   {/* ── 1. TOP HERO BANNER (Reference Pill Layout + Golden Right Glow) ── */}
-                  <View style={s.lbHeroBanner}>
+                  <View style={[s.lbHeroBanner, width < 1160 && { borderRadius: 24 }]}>
                     <Image
                       source={require("../../../assets/promotions/promo-rewards-bg-v2.webp")}
                       style={[StyleSheet.absoluteFillObject, { opacity: 0.22 }]}
@@ -410,18 +460,7 @@ export default function LeaderboardScreen() {
                     </View>
 
                     {/* Right: Sleek Frosted Countdown Pill (`X days HH : MM : SS`) */}
-                    <View style={s.lbHeroTimerPill}>
-                      <Text style={s.lbTimerDaysText}>
-                        {cdDays} {cdDays === 1 ? (isEN ? "day" : "ቀን") : (isEN ? "days" : "ቀናት")}
-                      </Text>
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-                        <SlidingNumber value={String(cdHours).padStart(2, "0")} fontSize={16} color="#FFFFFF" fontWeight="800" />
-                        <Text style={s.lbTimerColon}>:</Text>
-                        <SlidingNumber value={String(cdMins).padStart(2, "0")} fontSize={16} color="#FFFFFF" fontWeight="800" />
-                        <Text style={s.lbTimerColon}>:</Text>
-                        <SlidingNumber value={String(cdSecs).padStart(2, "0")} fontSize={16} color="#FFFFFF" fontWeight="800" />
-                      </View>
-                    </View>
+                    <HeroCountdownPill initialSeconds={secondsRemaining} isEN={isEN} variant="desktop" />
                   </View>
 
                   {/* ── 2. TOOLBAR ROW: Standings Title + Weekly / All-Time Toggle ── */}
@@ -465,10 +504,10 @@ export default function LeaderboardScreen() {
 
                   {/* ── 3. LEADERBOARD TABLE HEADER ── */}
                   <View style={s.lbTableHeader}>
-                    <Text style={[s.lbColHeader, { width: 88 }]}>{isEN ? "Position" : "ደረጃ"}</Text>
+                    <Text style={[s.lbColHeader, { width: isTablet ? 68 : 88 }]}>{isEN ? "Position" : "ደረጃ"}</Text>
                     <Text style={[s.lbColHeader, { flex: 1 }]}>{isEN ? "Player" : "ተጫዋች"}</Text>
-                    <Text style={[s.lbColHeader, { width: 110, textAlign: "right" }]}>{isEN ? "Matches" : "ጨዋታዎች"}</Text>
-                    <Text style={[s.lbColHeader, { width: 110, textAlign: "right" }]}>{isEN ? "Wins" : "ድሎች"}</Text>
+                    <Text style={[s.lbColHeader, { width: isTablet ? 76 : 110, textAlign: "right" }]}>{isEN ? "Matches" : "ጨዋታዎች"}</Text>
+                    <Text style={[s.lbColHeader, { width: isTablet ? 76 : 110, textAlign: "right" }]}>{isEN ? "Wins" : "ድሎች"}</Text>
                   </View>
 
                   {/* ── 4. LEADERBOARD ROWS (Top 3 Medal Gradients + Clean List + Pinned You Row) ── */}
@@ -516,7 +555,7 @@ export default function LeaderboardScreen() {
                           ]}
                         >
                           {/* Position / Laurel Rank */}
-                          <View style={{ width: 88, flexDirection: "row", alignItems: "center", gap: 6 }}>
+                          <View style={{ width: isTablet ? 68 : 88, flexDirection: "row", alignItems: "center", gap: 6 }}>
                             {isTop1 || isTop2 || isTop3 ? (
                               <View style={[s.lbMedalCircle, { borderColor: `${medalColor}66`, backgroundColor: `${medalColor}1A` }]}>
                                 <Ionicons name="ribbon-outline" size={12} color={medalColor} style={{ marginRight: 2 }} />
@@ -541,10 +580,10 @@ export default function LeaderboardScreen() {
                           </View>
 
                           {/* Matches */}
-                          <Text style={s.lbMatchesVal}>{totalGamesCount}</Text>
+                          <Text style={[s.lbMatchesVal, isTablet && { width: 76 }]}>{totalGamesCount}</Text>
 
                           {/* Wins */}
-                          <Text style={[s.lbWinsVal, isTop1 && { color: "#F5B642" }]}>
+                          <Text style={[s.lbWinsVal, isTablet && { width: 76 }, isTop1 && { color: "#F5B642" }]}>
                             {item.wins}
                           </Text>
                         </LinearGradient>
@@ -554,7 +593,7 @@ export default function LeaderboardScreen() {
                     {/* Pinned Current User Row when outside visible table (Matching Image 3 bottom bar) */}
                     {!loading && showPinnedMyRank && myRank && (
                       <View style={[s.lbTableRow, s.lbTableRowMe, { marginTop: 6 }]}>
-                        <View style={{ width: 88, flexDirection: "row", alignItems: "center", gap: 8 }}>
+                        <View style={{ width: isTablet ? 68 : 88, flexDirection: "row", alignItems: "center", gap: 8 }}>
                           <Text style={[s.lbPlainRankText, { color: "#00DAF3", fontWeight: "800" }]}>
                             {myRank.rank ? `#${myRank.rank}` : "—"}
                           </Text>
@@ -568,8 +607,8 @@ export default function LeaderboardScreen() {
                             <Text style={s.lbYouBadgeText}>{isEN ? "You" : "እርስዎ"}</Text>
                           </View>
                         </View>
-                        <Text style={s.lbMatchesVal}>{myRank.total || myRank.wins || 0}</Text>
-                        <Text style={[s.lbWinsVal, { color: "#00DAF3" }]}>{myRank.wins || 0}</Text>
+                        <Text style={[s.lbMatchesVal, isTablet && { width: 76 }]}>{myRank.total || myRank.wins || 0}</Text>
+                        <Text style={[s.lbWinsVal, isTablet && { width: 76 }, { color: "#00DAF3" }]}>{myRank.wins || 0}</Text>
                       </View>
                     )}
                   </View>
@@ -583,13 +622,6 @@ export default function LeaderboardScreen() {
   }
 
   // ─── MOBILE VIEW LAYOUT (Exact Image 3 Wireframe) ───
-  const days = Math.floor(secondsRemaining / 86400);
-  const hours = Math.floor((secondsRemaining % 86400) / 3600);
-  const minutes = Math.floor((secondsRemaining % 3600) / 60);
-  const seconds = secondsRemaining % 60;
-
-  
-
   return (
     <View style={s.rootContainer}>
       {/* ── Golden Top Banner Backdrop with Texture ── */}
@@ -599,7 +631,7 @@ export default function LeaderboardScreen() {
         resizeMode="cover"
       />
       <LinearGradient
-        colors={["rgba(245, 182, 66, 0.32)", "rgba(180, 120, 22, 0.14)", "#060613"]}
+        colors={["rgba(245, 182, 66, 0.28)", "rgba(180, 120, 22, 0.12)", "#0A0D14"]}
         locations={[0, 0.25, 0.55]}
         style={StyleSheet.absoluteFillObject}
       />
@@ -612,69 +644,68 @@ export default function LeaderboardScreen() {
         paddingHorizontal: 16,
         paddingTop: Platform.OS === "ios" ? 48 : 14,
         paddingBottom: 10,
-        backgroundColor: "transparent",
+        backgroundColor: isScrolledPastTop ? "rgba(10, 13, 20, 0.94)" : "transparent",
+        borderBottomWidth: isScrolledPastTop ? 1 : 0,
+        borderBottomColor: "rgba(255, 255, 255, 0.06)",
         zIndex: 50,
       }}>
-        {/* Left: < Back button */}
+        {/* Left: Back button */}
         <TouchableOpacity
           onPress={() => router.back()}
+          hitSlop={4}
+          accessibilityRole="button"
+          accessibilityLabel={isEN ? "Go back" : "ተመለስ"}
           style={{
-            width: 38,
-            height: 38,
+            width: 40,
+            height: 40,
             borderRadius: 12,
-            backgroundColor: "rgba(18, 24, 42, 0.8)",
-            borderWidth: 1.5,
-            borderColor: "rgba(255, 255, 255, 0.12)",
+            backgroundColor: "#141926",
+            borderWidth: 1,
+            borderColor: "#202738",
             alignItems: "center",
             justifyContent: "center",
+            flexShrink: 0,
           }}
           activeOpacity={0.8}
         >
-          <Ionicons name="chevron-back" size={20} color="#ffffff" />
+          <MaterialIcons name="arrow-back" size={19} color="#F8FAFC" />
         </TouchableOpacity>
 
         {/* Center: Title + Compact Golden Pill Countdown */}
-        <View style={{ alignItems: "center", gap: 6 }}>
+        <View style={{ alignItems: "center", gap: 6, flexShrink: 1, marginHorizontal: 6 }}>
           <Text style={{
-            color: "#ffffff",
-            fontSize: 15,
-            fontWeight: "900",
-            letterSpacing: 0.3,
-          }}>
+            color: "#F8FAFC",
+            fontSize: 16,
+            fontWeight: "800",
+            letterSpacing: 0.2,
+          }} numberOfLines={1}>
             {isEN ? "Weekly " : "ሳምንታዊ "}
             <Text style={{ color: "#F5B642" }}>{isEN ? "champions" : "አሸናፊዎች"}</Text>
           </Text>
-          <View style={s.lbMobileTimerPill}>
-            <Text style={{ color: "rgba(255,255,255,0.88)", fontSize: 11.5, fontWeight: "700" }}>
-              {days} {days === 1 ? (isEN ? "day" : "ቀን") : (isEN ? "days" : "ቀናት")}
-            </Text>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
-              <SlidingNumber value={String(hours).padStart(2, "0")} fontSize={12.5} color="#FFFFFF" fontWeight="800" />
-              <Text style={{ color: "#F5B642", fontSize: 12.5, fontWeight: "900" }}>:</Text>
-              <SlidingNumber value={String(minutes).padStart(2, "0")} fontSize={12.5} color="#FFFFFF" fontWeight="800" />
-              <Text style={{ color: "#F5B642", fontSize: 12.5, fontWeight: "900" }}>:</Text>
-              <SlidingNumber value={String(seconds).padStart(2, "0")} fontSize={12.5} color="#FFFFFF" fontWeight="800" />
-            </View>
-          </View>
+          <HeroCountdownPill initialSeconds={secondsRemaining} isEN={isEN} variant="mobile" />
         </View>
 
         {/* Right: Notifications Button */}
         <TouchableOpacity
           onPress={() => setNotificationsVisible(true)}
+          hitSlop={4}
+          accessibilityRole="button"
+          accessibilityLabel={isEN ? "Notifications" : "ማሳወቂያዎች"}
           style={{
-            width: 38,
-            height: 38,
+            width: 40,
+            height: 40,
             borderRadius: 12,
-            backgroundColor: "rgba(18, 24, 42, 0.8)",
-            borderWidth: 1.5,
-            borderColor: "rgba(255, 255, 255, 0.12)",
+            backgroundColor: "#141926",
+            borderWidth: 1,
+            borderColor: "#202738",
             alignItems: "center",
             justifyContent: "center",
             position: "relative",
+            flexShrink: 0,
           }}
           activeOpacity={0.8}
         >
-          <Ionicons name="notifications-outline" size={18} color="#ffffff" />
+          <Ionicons name="notifications-outline" size={18} color="#F8FAFC" />
           {unreadCount > 0 && (
             <View style={{
               position: "absolute",
@@ -689,201 +720,217 @@ export default function LeaderboardScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* ── TOP 3 PODIUM (Exact Image 2 Wireframe) ── */}
-      <View style={{
-        backgroundColor: "transparent",
-        paddingTop: 12,
-        paddingBottom: 16,
-        zIndex: 40,
-      }}>
-        <View style={{
-          flexDirection: "row",
-          alignItems: "flex-end",
-          justifyContent: "center",
-          gap: 16,
-          marginTop: 6,
-        }}>
-          {/* Rank 2 (Left Silver Circle) */}
-          <View style={{ alignItems: "center", width: 96 }}>
-            <View style={{ position: "relative", alignItems: "center" }}>
-              <View style={{
-                width: 74,
-                height: 74,
-                borderRadius: 37,
-                backgroundColor: "#161d31",
-                borderWidth: 3,
-                borderColor: "#94a3b8",
-                alignItems: "center",
-                justifyContent: "center",
-                overflow: "hidden",
-              }}>
-                <Avatar
-                  uri={top2?.avatar}
-                  name={top2?.username}
-                  size={74}
-                />
-              </View>
-              {/* Badge 2 floating on top-right */}
-              <View style={{
-                position: "absolute",
-                top: -4,
-                right: -4,
-                width: 24,
-                height: 24,
-                borderRadius: 12,
-                backgroundColor: "#94a3b8",
-                borderWidth: 2,
-                borderColor: "#ffffff",
-                alignItems: "center",
-                justifyContent: "center",
-                shadowColor: "#000",
-                shadowOffset: { width: 0, height: 2 },
-                shadowOpacity: 0.35,
-                shadowRadius: 4,
-              }}>
-                <Text style={{ color: "#000000", fontSize: 11.5, fontWeight: "900" }}>2</Text>
-              </View>
-            </View>
-
-            <Text numberOfLines={1} style={{ color: "#ffffff", fontSize: 12.5, fontWeight: "800", marginTop: 8 }}>
-              {top2?.username || "Open Slot"}
-            </Text>
-            <Text style={{ color: "#8b93a7", fontSize: 10.5, fontWeight: "700", marginTop: 1 }}>
-              {top2 ? `${top2.wins ?? 0} wins` : "--"}
-            </Text>
-            <Text style={{ color: "#cbd5e1", fontSize: 11, fontWeight: "900", marginTop: 2 }}>
-              +{weeklyPrizes.find(p => p.rank === 2)?.amount || 3000} ETB
-            </Text>
-          </View>
-
-          {/* Rank 1 (Center Gold Circle — Tallest & Crowned) */}
-          <View style={{ alignItems: "center", width: 116, marginBottom: 8, position: "relative" }}>
-            {/* Gold Crown Floating on Top */}
-            <Ionicons name="trophy" size={24} color="#f5b642" style={{ marginBottom: 4 }} />
-            <View style={{ position: "relative", alignItems: "center" }}>
-              <View style={{
-                width: 92,
-                height: 92,
-                borderRadius: 46,
-                backgroundColor: "#1e1b18",
-                borderWidth: 3.5,
-                borderColor: "#f5b642",
-                alignItems: "center",
-                justifyContent: "center",
-                overflow: "hidden",
-                shadowColor: "#f5b642",
-                shadowOffset: { width: 0, height: 4 },
-                shadowOpacity: 0.45,
-                shadowRadius: 10,
-              }}>
-                <Avatar
-                  uri={top1?.avatar}
-                  name={top1?.username}
-                  size={92}
-                />
-              </View>
-              {/* Badge 1 floating on top-right */}
-              <View style={{
-                position: "absolute",
-                top: -4,
-                right: -4,
-                width: 26,
-                height: 26,
-                borderRadius: 13,
-                backgroundColor: "#f5b642",
-                borderWidth: 2,
-                borderColor: "#ffffff",
-                alignItems: "center",
-                justifyContent: "center",
-                shadowColor: "#000",
-                shadowOffset: { width: 0, height: 2 },
-                shadowOpacity: 0.4,
-                shadowRadius: 5,
-              }}>
-                <Text style={{ color: "#000000", fontSize: 13, fontWeight: "900" }}>1</Text>
-              </View>
-            </View>
-
-            <Text numberOfLines={1} style={{ color: "#ffffff", fontSize: 14, fontWeight: "900", marginTop: 8 }}>
-              {top1?.username || "Open Slot"}
-            </Text>
-            <Text style={{ color: "#8b93a7", fontSize: 11, fontWeight: "700", marginTop: 1 }}>
-              {top1 ? `${top1.wins ?? 0} wins` : "--"}
-            </Text>
-            <Text style={{ color: "#f5b642", fontSize: 12, fontWeight: "900", marginTop: 2 }}>
-              +{weeklyPrizes.find(p => p.rank === 1)?.amount || 5000} ETB
-            </Text>
-          </View>
-
-          {/* Rank 3 (Right Bronze Circle) */}
-          <View style={{ alignItems: "center", width: 96 }}>
-            <View style={{ position: "relative", alignItems: "center" }}>
-              <View style={{
-                width: 74,
-                height: 74,
-                borderRadius: 37,
-                backgroundColor: "#1c1815",
-                borderWidth: 3,
-                borderColor: "#f97316",
-                alignItems: "center",
-                justifyContent: "center",
-                overflow: "hidden",
-              }}>
-                <Avatar
-                  uri={top3User?.avatar}
-                  name={top3User?.username}
-                  size={74}
-                />
-              </View>
-              {/* Badge 3 floating on top-right */}
-              <View style={{
-                position: "absolute",
-                top: -4,
-                right: -4,
-                width: 24,
-                height: 24,
-                borderRadius: 12,
-                backgroundColor: "#f97316",
-                borderWidth: 2,
-                borderColor: "#ffffff",
-                alignItems: "center",
-                justifyContent: "center",
-                shadowColor: "#000",
-                shadowOffset: { width: 0, height: 2 },
-                shadowOpacity: 0.35,
-                shadowRadius: 4,
-              }}>
-                <Text style={{ color: "#000000", fontSize: 11.5, fontWeight: "900" }}>3</Text>
-              </View>
-            </View>
-
-            <Text numberOfLines={1} style={{ color: "#ffffff", fontSize: 12.5, fontWeight: "800", marginTop: 8 }}>
-              {top3User?.username || "Open Slot"}
-            </Text>
-            <Text style={{ color: "#8b93a7", fontSize: 10.5, fontWeight: "700", marginTop: 1 }}>
-              {top3User ? `${top3User.wins ?? 0} wins` : "--"}
-            </Text>
-            <Text style={{ color: "#f97316", fontSize: 11, fontWeight: "900", marginTop: 2 }}>
-              +{weeklyPrizes.find(p => p.rank === 3)?.amount || 1500} ETB
-            </Text>
-          </View>
-        </View>
-      </View>
-
-      {/* ── SCROLLABLE SECTION: LATEST WINNINGS + RANKINGS ── */}
+      {/* ── SCROLLABLE SECTION: TOP 3 PODIUM (pushes up on scroll) + RANKINGS ── */}
       <ScrollView
         ref={mobileScrollRef}
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: 140 }}
         showsVerticalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={(e) => {
+          const y = e.nativeEvent.contentOffset.y;
+          setIsScrolledPastTop(y > 24);
+        }}
+        refreshControl={
+          <RefreshControl
+            refreshing={loading}
+            onRefresh={() => {
+              fetchWeeklyMetadata();
+              fetchLeaderboardData();
+            }}
+            tintColor="#00DAF3"
+          />
+        }
       >
+        {/* ── TOP 3 PODIUM (Scrolls upward cleanly when viewing users below) ── */}
+        <View style={{
+          backgroundColor: "transparent",
+          paddingTop: 10,
+          paddingBottom: 16,
+        }}>
+          <View style={{
+            flexDirection: "row",
+            alignItems: "flex-end",
+            justifyContent: "center",
+            gap: isNarrowMobile ? 8 : 16,
+            marginTop: 6,
+          }}>
+            {/* Rank 2 (Left Silver Circle) */}
+            <View style={{ alignItems: "center", width: isNarrowMobile ? 88 : 96 }}>
+              <View style={{ position: "relative", alignItems: "center" }}>
+                <View style={{
+                  width: 74,
+                  height: 74,
+                  borderRadius: 37,
+                  backgroundColor: "#161d31",
+                  borderWidth: 3,
+                  borderColor: "#94a3b8",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  overflow: "hidden",
+                }}>
+                  <Avatar
+                    uri={top2?.avatar}
+                    name={top2?.username}
+                    size={74}
+                  />
+                </View>
+                {/* Badge 2 floating on top-right */}
+                <View style={{
+                  position: "absolute",
+                  top: -4,
+                  right: -4,
+                  width: 24,
+                  height: 24,
+                  borderRadius: 12,
+                  backgroundColor: "#94a3b8",
+                  borderWidth: 2,
+                  borderColor: "#ffffff",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  shadowColor: "#000",
+                  shadowOffset: { width: 0, height: 2 },
+                  shadowOpacity: 0.35,
+                  shadowRadius: 4,
+                }}>
+                  <Text style={{ color: "#000000", fontSize: 11.5, fontWeight: "900" }}>2</Text>
+                </View>
+              </View>
+
+              <Text numberOfLines={1} style={{ color: "#ffffff", fontSize: 12.5, fontWeight: "800", marginTop: 8 }}>
+                {top2?.username || "Open Slot"}
+              </Text>
+              <Text style={{ color: "#8b93a7", fontSize: 10.5, fontWeight: "700", marginTop: 1 }}>
+                {top2 ? `${top2.wins ?? 0} wins` : "--"}
+              </Text>
+              <Text style={{ color: "#cbd5e1", fontSize: 11, fontWeight: "900", marginTop: 2 }}>
+                +{weeklyPrizes.find(p => p.rank === 2)?.amount || 3000} ETB
+              </Text>
+            </View>
+
+            {/* Rank 1 (Center Gold Circle — Tallest & Crowned) */}
+            <View style={{ alignItems: "center", width: isNarrowMobile ? 104 : 116, marginBottom: 8, position: "relative" }}>
+              {/* Gold Crown Floating on Top */}
+              <Ionicons name="trophy" size={24} color="#f5b642" style={{ marginBottom: 4 }} />
+              <View style={{ position: "relative", alignItems: "center" }}>
+                <View style={{
+                  width: 92,
+                  height: 92,
+                  borderRadius: 46,
+                  backgroundColor: "#1e1b18",
+                  borderWidth: 3.5,
+                  borderColor: "#f5b642",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  overflow: "hidden",
+                  shadowColor: "#f5b642",
+                  shadowOffset: { width: 0, height: 4 },
+                  shadowOpacity: 0.45,
+                  shadowRadius: 10,
+                }}>
+                  <Avatar
+                    uri={top1?.avatar}
+                    name={top1?.username}
+                    size={92}
+                  />
+                </View>
+                {/* Badge 1 floating on top-right */}
+                <View style={{
+                  position: "absolute",
+                  top: -4,
+                  right: -4,
+                  width: 26,
+                  height: 26,
+                  borderRadius: 13,
+                  backgroundColor: "#f5b642",
+                  borderWidth: 2,
+                  borderColor: "#ffffff",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  shadowColor: "#000",
+                  shadowOffset: { width: 0, height: 2 },
+                  shadowOpacity: 0.4,
+                  shadowRadius: 5,
+                }}>
+                  <Text style={{ color: "#000000", fontSize: 13, fontWeight: "900" }}>1</Text>
+                </View>
+              </View>
+
+              <Text numberOfLines={1} style={{ color: "#ffffff", fontSize: 14, fontWeight: "900", marginTop: 8 }}>
+                {top1?.username || "Open Slot"}
+              </Text>
+              <Text style={{ color: "#8b93a7", fontSize: 11, fontWeight: "700", marginTop: 1 }}>
+                {top1 ? `${top1.wins ?? 0} wins` : "--"}
+              </Text>
+              <Text style={{ color: "#f5b642", fontSize: 12, fontWeight: "900", marginTop: 2 }}>
+                +{weeklyPrizes.find(p => p.rank === 1)?.amount || 5000} ETB
+              </Text>
+            </View>
+
+            {/* Rank 3 (Right Bronze Circle) */}
+            <View style={{ alignItems: "center", width: isNarrowMobile ? 88 : 96 }}>
+              <View style={{ position: "relative", alignItems: "center" }}>
+                <View style={{
+                  width: 74,
+                  height: 74,
+                  borderRadius: 37,
+                  backgroundColor: "#1c1815",
+                  borderWidth: 3,
+                  borderColor: "#f97316",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  overflow: "hidden",
+                }}>
+                  <Avatar
+                    uri={top3User?.avatar}
+                    name={top3User?.username}
+                    size={74}
+                  />
+                </View>
+                {/* Badge 3 floating on top-right */}
+                <View style={{
+                  position: "absolute",
+                  top: -4,
+                  right: -4,
+                  width: 24,
+                  height: 24,
+                  borderRadius: 12,
+                  backgroundColor: "#f97316",
+                  borderWidth: 2,
+                  borderColor: "#ffffff",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  shadowColor: "#000",
+                  shadowOffset: { width: 0, height: 2 },
+                  shadowOpacity: 0.35,
+                  shadowRadius: 4,
+                }}>
+                  <Text style={{ color: "#000000", fontSize: 11.5, fontWeight: "900" }}>3</Text>
+                </View>
+              </View>
+
+              <Text numberOfLines={1} style={{ color: "#ffffff", fontSize: 12.5, fontWeight: "800", marginTop: 8 }}>
+                {top3User?.username || "Open Slot"}
+              </Text>
+              <Text style={{ color: "#8b93a7", fontSize: 10.5, fontWeight: "700", marginTop: 1 }}>
+                {top3User ? `${top3User.wins ?? 0} wins` : "--"}
+              </Text>
+              <Text style={{ color: "#f97316", fontSize: 11, fontWeight: "900", marginTop: 2 }}>
+                +{weeklyPrizes.find(p => p.rank === 3)?.amount || 1500} ETB
+              </Text>
+            </View>
+          </View>
+        </View>
+
         {/* ── RANKED ROWS (Ranks 4+ matching Image 2 sleek pill design) ── */}
         <View style={{ gap: 8, width: "100%", marginTop: 4 }}>
-          {leaderboard.length === 0 ? (
+          {loading ? (
+            <LeaderboardSkeleton />
+          ) : leaderboard.length === 0 ? (
             <View style={{ alignItems: "center", justifyContent: "center", paddingVertical: 28, gap: 8 }}>
               <Ionicons name="trophy-outline" size={28} color="rgba(255,255,255,0.2)" />
               <Text style={{ color: "#64748b", fontSize: 12, textAlign: "center", fontStyle: "italic" }}>
-                {"No rankings available yet.\nPlay matches to claim rank #1!"}
+                {isEN ? "No rankings available yet.\nPlay matches to claim rank #1" : "እስካሁን ምንም ደረጃ የለም።\n#1 ለመሆን ጨዋታ ይጫወቱ"}
               </Text>
             </View>
           ) : (
@@ -902,13 +949,13 @@ export default function LeaderboardScreen() {
                     borderRadius: 20,
                     borderWidth: isMe ? 1.5 : 1.2,
                     borderColor: isMe ? "#00DAF3" : "rgba(255, 255, 255, 0.06)",
-                    paddingHorizontal: 16,
+                    paddingHorizontal: 14,
                     paddingVertical: 10,
                   }}
                 >
                   {/* Left: Rank # + Avatar + Username */}
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-                    <Text style={{ color: "#64748b", fontSize: 13, fontWeight: "900", width: 22, textAlign: "center" }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1, minWidth: 0, marginRight: 10 }}>
+                    <Text style={{ color: "#64748b", fontSize: 13, fontWeight: "900", width: 22, textAlign: "center", flexShrink: 0 }}>
                       {item.rank}
                     </Text>
 
@@ -918,9 +965,9 @@ export default function LeaderboardScreen() {
                       size={36}
                     />
 
-                    <View>
-                      <Text style={{ color: "#ffffff", fontSize: 13.5, fontWeight: "800" }}>
-                        {item.username} {isMe ? "(You)" : ""}
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={{ color: "#ffffff", fontSize: 13.5, fontWeight: "800" }} numberOfLines={1}>
+                        {item.username} {isMe ? (isEN ? "(You)" : "(እርስዎ)") : ""}
                       </Text>
                       {rewardAmount ? (
                         <Text style={{ color: "#f59e0b", fontSize: 10.5, fontWeight: "800", marginTop: 1 }}>
@@ -928,7 +975,7 @@ export default function LeaderboardScreen() {
                         </Text>
                       ) : (
                         <Text style={{ color: "#64748b", fontSize: 10.5, fontWeight: "600", marginTop: 1 }}>
-                          Contender
+                          {isEN ? "Contender" : "ተወዳዳሪ"}
                         </Text>
                       )}
                     </View>
@@ -940,9 +987,10 @@ export default function LeaderboardScreen() {
                     paddingVertical: 4,
                     borderRadius: 10,
                     backgroundColor: "rgba(255, 255, 255, 0.05)",
+                    flexShrink: 0,
                   }}>
                     <Text style={{ color: "#8b93a7", fontSize: 11.5, fontWeight: "800" }}>
-                      {item.wins} wins
+                      {item.wins} {isEN ? "wins" : "ድሎች"}
                     </Text>
                   </View>
                 </View>
@@ -957,12 +1005,12 @@ export default function LeaderboardScreen() {
         <TouchableOpacity
           onPress={() => {
             const idx = leaderboard.findIndex(p => p.id === myRank?.id || p.username === myRank?.username);
-            const scrollY = idx >= 0 ? idx * 64 + 360 : 0;
+            const scrollY = idx >= 0 ? idx * 64 + 210 : 210;
             mobileScrollRef.current?.scrollTo({ y: scrollY, animated: true });
           }}
           style={{
             position: "absolute",
-            bottom: 74,
+            bottom: 92,
             alignSelf: "center",
             borderRadius: 24,
             overflow: "hidden",
@@ -1014,79 +1062,6 @@ export default function LeaderboardScreen() {
         </TouchableOpacity>
       )}
 
-      {/* ── Fixed Bottom Navigation Bar (Image 3: Home, History, Rank [Active Pill], Wallet, Profile) ── */}
-      <View style={{
-        position: "absolute",
-        bottom: 0,
-        left: 0,
-        right: 0,
-        height: 64,
-        backgroundColor: "#070c18",
-        borderTopWidth: 1,
-        borderTopColor: "rgba(255, 255, 255, 0.08)",
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-around",
-        paddingHorizontal: 12,
-        paddingBottom: Platform.OS === "ios" ? 12 : 0,
-        zIndex: 100,
-      }}>
-        {/* 1. Home */}
-        <TouchableOpacity
-          onPress={() => router.replace("/(authed)/home")}
-          style={{ alignItems: "center", justifyContent: "center", padding: 8 }}
-        >
-          <Ionicons name="home-outline" size={22} color="#64748b" />
-        </TouchableOpacity>
-
-        {/* 2. History */}
-        <TouchableOpacity
-          onPress={() => router.replace("/(authed)/home/history")}
-          style={{ alignItems: "center", justifyContent: "center", padding: 8 }}
-        >
-          <Ionicons name="time-outline" size={22} color="#64748b" />
-        </TouchableOpacity>
-
-        {/* 3. Rank (Active Glowing Pill matching Image 3) */}
-        <TouchableOpacity
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 6,
-            backgroundColor: "rgba(0, 191, 255, 0.18)",
-            borderWidth: 1.5,
-            borderColor: "#00BFFF",
-            paddingHorizontal: 16,
-            paddingVertical: 7,
-            borderRadius: 20,
-            shadowColor: "#00BFFF",
-            shadowOffset: { width: 0, height: 2 },
-            shadowOpacity: 0.4,
-            shadowRadius: 6,
-          }}
-          activeOpacity={0.9}
-        >
-          <Ionicons name="trophy" size={17} color="#00BFFF" />
-          <Text style={{ color: "#00BFFF", fontSize: 13, fontWeight: "900", letterSpacing: 0.5 }}>Rank</Text>
-        </TouchableOpacity>
-
-        {/* 4. Wallet / Transactions */}
-        <TouchableOpacity
-          onPress={() => router.replace("/(authed)/home/transactions")}
-          style={{ alignItems: "center", justifyContent: "center", padding: 8 }}
-        >
-          <Ionicons name="wallet-outline" size={22} color="#64748b" />
-        </TouchableOpacity>
-
-        {/* 5. Profile */}
-        <TouchableOpacity
-          onPress={() => router.replace("/(authed)/home/account")}
-          style={{ alignItems: "center", justifyContent: "center", padding: 8 }}
-        >
-          <Ionicons name="person-outline" size={22} color="#64748b" />
-        </TouchableOpacity>
-      </View>
-
       <NotificationsPopover visible={notificationsVisible} onClose={() => setNotificationsVisible(false)} onUnreadCountChange={setUnreadCount} />
     </View>
   );
@@ -1094,7 +1069,7 @@ export default function LeaderboardScreen() {
 
 
 const s = StyleSheet.create({
-  rootContainer: { flex: 1, backgroundColor: "#060613" },
+  rootContainer: { flex: 1, backgroundColor: "#0A0D14" },
 
   // Header Style (Same as gameplay & history headers)
   header: {

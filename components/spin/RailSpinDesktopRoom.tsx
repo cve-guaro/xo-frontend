@@ -93,8 +93,11 @@ export const RailSpinDesktopRoom: React.FC<RailSpinDesktopRoomProps> = ({
 }) => {
   const { height: screenH } = useWindowDimensions();
   const isCompactH = screenH < 820;
+  const isNarrowDesktop = screenW < 1100;
   const maxWheelByH = Math.max(230, screenH - (isCompactH ? 310 : 350));
-  const wheelSize = Math.round(Math.min(screenW * 0.33, maxWheelByH, 410));
+  const wheelSize = Math.round(
+    Math.min(screenW * (isNarrowDesktop ? 0.30 : 0.33), maxWheelByH, 410)
+  );
 
   const isSelfPlayer = (p: any) =>
     Boolean(p) &&
@@ -116,9 +119,11 @@ export const RailSpinDesktopRoom: React.FC<RailSpinDesktopRoomProps> = ({
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
           <TouchableOpacity
             onPress={onLeaveRoom}
+            accessibilityRole="button"
+            accessibilityLabel="Leave room"
             style={{
-              width: 40,
-              height: 40,
+              width: 44,
+              height: 44,
               borderRadius: 12,
               backgroundColor: "rgba(15, 23, 42, 0.8)",
               borderWidth: 1,
@@ -151,7 +156,7 @@ export const RailSpinDesktopRoom: React.FC<RailSpinDesktopRoomProps> = ({
           <View>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
               <Text style={{ color: "#ffffff", fontSize: 20, fontWeight: "900", fontFamily: "Inter, sans-serif" }}>
-                Endless Spin
+                Real Spin
               </Text>
               <View
                 style={{
@@ -167,7 +172,7 @@ export const RailSpinDesktopRoom: React.FC<RailSpinDesktopRoomProps> = ({
               </View>
             </View>
             <Text style={{ color: "#64748b", fontSize: 11.5, fontWeight: "500", marginTop: 2 }}>
-              Public room · Virtual ETB
+              Public room · Real ETB
             </Text>
           </View>
         </View>
@@ -184,9 +189,9 @@ export const RailSpinDesktopRoom: React.FC<RailSpinDesktopRoomProps> = ({
       </View>
 
       {/* Three Columns: Column 1 (Players & Winners), Column 2 (Pot & Wheel), Column 3 (Stake Controls) */}
-      <View style={{ flexDirection: "row", gap: isCompactH ? 18 : 24, alignItems: "center", justifyContent: "center", width: "100%" }}>
+      <View style={{ flexDirection: "row", gap: isNarrowDesktop ? 14 : (isCompactH ? 18 : 24), alignItems: "center", justifyContent: "center", width: "100%" }}>
         {/* COLUMN 1: PLAYERS & RECENT WINNERS (Left) */}
-        <View style={{ flex: 1, minWidth: 260, maxWidth: 330 }}>
+        <View style={{ flex: 1, minWidth: isNarrowDesktop ? 220 : 250, maxWidth: 330 }}>
           <View
             style={{
               backgroundColor: "#0c1021",
@@ -207,6 +212,9 @@ export const RailSpinDesktopRoom: React.FC<RailSpinDesktopRoomProps> = ({
                 </View>
                 <TouchableOpacity
                   onPress={onOpenInviteModal}
+                  accessibilityRole="button"
+                  accessibilityLabel="Invite friends"
+                  hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
                   style={{
                     flexDirection: "row",
                     alignItems: "center",
@@ -215,6 +223,7 @@ export const RailSpinDesktopRoom: React.FC<RailSpinDesktopRoomProps> = ({
                     borderWidth: 1,
                     borderColor: "rgba(239, 68, 68, 0.35)",
                     backgroundColor: "rgba(239, 68, 68, 0.12)",
+                    minHeight: 36,
                     paddingHorizontal: 10,
                     paddingVertical: 5,
                   }}
@@ -338,6 +347,9 @@ export const RailSpinDesktopRoom: React.FC<RailSpinDesktopRoomProps> = ({
                                 if (isSelf) onToggleMic();
                                 else onToggleMutePlayer(p.userId);
                               }}
+                              accessibilityRole="button"
+                              accessibilityLabel={isSelf ? (isSelfMuted ? "Unmute mic" : "Mute mic") : (isSelfMuted ? `Unmute ${p.username}` : `Mute ${p.username}`)}
+                              style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
                               activeOpacity={0.7}
                             >
                               <Ionicons
@@ -417,7 +429,7 @@ export const RailSpinDesktopRoom: React.FC<RailSpinDesktopRoomProps> = ({
         </View>
 
         {/* COLUMN 3: STAKES & BET CONTROLS (Right - Expanded) */}
-        <View style={{ flex: 1, minWidth: 260, maxWidth: 320 }}>
+        <View style={{ flex: 1, minWidth: isNarrowDesktop ? 220 : 250, maxWidth: 320 }}>
           <View
             style={{
               backgroundColor: "rgba(10, 16, 36, 0.8)",
@@ -471,7 +483,9 @@ export const RailSpinDesktopRoom: React.FC<RailSpinDesktopRoomProps> = ({
 
               {/* Helper Text */}
               <Text style={{ color: "#64748b", fontSize: 12, fontWeight: "500", marginBottom: 14 }}>
-                Your place is reserved. Bets are open.
+                {myPlayer
+                  ? "Your place is reserved. Bets are open."
+                  : "Choose your stake below to join this round."}
               </Text>
 
               {/* Quick chips: +10, +50, +100, +500 */}
@@ -483,6 +497,8 @@ export const RailSpinDesktopRoom: React.FC<RailSpinDesktopRoomProps> = ({
                     <TouchableOpacity
                       key={val}
                       disabled={Boolean(isLocking)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Set stake to ${val} ETB`}
                       onPress={() => {
                         playCoinSound();
                         if (round) setAddAmount(val);
@@ -490,6 +506,7 @@ export const RailSpinDesktopRoom: React.FC<RailSpinDesktopRoomProps> = ({
                       }}
                       style={{
                         flex: 1,
+                        minHeight: 44,
                         paddingVertical: 10,
                         borderRadius: 10,
                         backgroundColor: "rgba(15, 23, 42, 0.7)",
@@ -517,8 +534,8 @@ export const RailSpinDesktopRoom: React.FC<RailSpinDesktopRoomProps> = ({
                   borderRadius: 14,
                   borderWidth: 1,
                   borderColor: "rgba(255, 255, 255, 0.08)",
-                  height: 48,
-                  paddingHorizontal: 8,
+                  height: 52,
+                  paddingHorizontal: 4,
                   marginBottom: 16,
                 }}
               >
@@ -528,10 +545,12 @@ export const RailSpinDesktopRoom: React.FC<RailSpinDesktopRoomProps> = ({
                     if (round) setAddAmount((prev) => Math.max(10, prev - 10));
                     else setBetAmount((prev) => Math.max(10, prev - 10));
                   }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Decrease stake by 10 ETB"
                   style={{
-                    width: 34,
-                    height: 34,
-                    borderRadius: 8,
+                    width: 44,
+                    height: 44,
+                    borderRadius: 10,
                     backgroundColor: "rgba(255, 255, 255, 0.06)",
                     alignItems: "center",
                     justifyContent: "center",
@@ -552,10 +571,12 @@ export const RailSpinDesktopRoom: React.FC<RailSpinDesktopRoomProps> = ({
                     if (round) setAddAmount((prev) => Math.min(10000, prev + 10));
                     else setBetAmount((prev) => Math.min(10000, prev + 10));
                   }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Increase stake by 10 ETB"
                   style={{
-                    width: 34,
-                    height: 34,
-                    borderRadius: 8,
+                    width: 44,
+                    height: 44,
+                    borderRadius: 10,
                     backgroundColor: "rgba(255, 255, 255, 0.06)",
                     alignItems: "center",
                     justifyContent: "center",
@@ -568,23 +589,20 @@ export const RailSpinDesktopRoom: React.FC<RailSpinDesktopRoomProps> = ({
               {/* Primary Button: ADD TO STAKE */}
               <TouchableOpacity
                 disabled={Boolean(addLoading || joinLoading || (round && (round.status !== "waiting" || countdown <= 5)))}
+                accessibilityRole="button"
+                accessibilityLabel={round ? (round.status !== "waiting" || countdown <= 5 ? "Betting locked" : "Add to stake") : "Add to stake"}
                 onPress={() => {
                   playCoinSound();
                   if (round) onAddStake(addAmount);
                   else onJoinRoom("RAIL", betAmount);
                 }}
                 style={{
-                  backgroundColor: "#ef4444",
+                  backgroundColor: "#E11D48",
                   borderRadius: 14,
                   height: 50,
                   width: "100%",
                   alignItems: "center",
                   justifyContent: "center",
-                  shadowColor: "#ef4444",
-                  shadowOffset: { width: 0, height: 6 },
-                  shadowOpacity: 0.5,
-                  shadowRadius: 16,
-                  elevation: 6,
                   opacity: Boolean(addLoading || joinLoading || (round && (round.status !== "waiting" || countdown <= 5)))
                     ? 0.6
                     : 1,
@@ -592,10 +610,12 @@ export const RailSpinDesktopRoom: React.FC<RailSpinDesktopRoomProps> = ({
                 activeOpacity={0.85}
               >
                 {addLoading || joinLoading ? (
-                  <ActivityIndicator size="small" color="#ffffff" />
+                  <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
-                  <Text style={{ color: "#ffffff", fontSize: 14.5, fontWeight: "900", letterSpacing: 0.8 }}>
-                    {round ? (round.status !== "waiting" || countdown <= 5 ? "LOCKED" : "ADD TO STAKE") : "ADD TO STAKE"}
+                  <Text style={{ color: "#FFFFFF", fontSize: 14.5, fontWeight: "900", letterSpacing: 0.8 }}>
+                    {round && myPlayer
+                      ? (round.status !== "waiting" || countdown <= 5 ? "LOCKED" : "ADD TO STAKE")
+                      : `JOIN · ${betAmount} ETB`}
                   </Text>
                 )}
               </TouchableOpacity>
@@ -607,7 +627,8 @@ export const RailSpinDesktopRoom: React.FC<RailSpinDesktopRoomProps> = ({
                 flexDirection: "row",
                 justifyContent: "space-between",
                 alignItems: "center",
-                paddingTop: 16,
+                marginTop: 14,
+                paddingTop: 14,
                 borderTopWidth: 1,
                 borderTopColor: "rgba(255, 255, 255, 0.08)",
               }}
@@ -625,11 +646,14 @@ export const RailSpinDesktopRoom: React.FC<RailSpinDesktopRoomProps> = ({
           {/* Button 1: Mic off / Mic on */}
           <TouchableOpacity
             onPress={onToggleMic}
+            accessibilityRole="button"
+            accessibilityLabel={micMuted ? "Unmute microphone" : "Mute microphone"}
             style={{
               flexDirection: "row",
               alignItems: "center",
               gap: 6,
-              borderRadius: 20,
+              borderRadius: 22,
+              minHeight: 44,
               paddingHorizontal: 16,
               paddingVertical: 9,
               backgroundColor: "rgba(15, 23, 42, 0.8)",
@@ -647,11 +671,14 @@ export const RailSpinDesktopRoom: React.FC<RailSpinDesktopRoomProps> = ({
           {/* Button 2: Sound on */}
           <TouchableOpacity
             onPress={onToggleSpeaker}
+            accessibilityRole="button"
+            accessibilityLabel={masterSpeakerMuted ? "Unmute room audio" : "Mute room audio"}
             style={{
               flexDirection: "row",
               alignItems: "center",
               gap: 6,
-              borderRadius: 20,
+              borderRadius: 22,
+              minHeight: 44,
               paddingHorizontal: 16,
               paddingVertical: 9,
               backgroundColor: "rgba(16, 185, 129, 0.1)",
@@ -673,11 +700,14 @@ export const RailSpinDesktopRoom: React.FC<RailSpinDesktopRoomProps> = ({
           {/* Button 3: Leave room */}
           <TouchableOpacity
             onPress={onLeaveRoom}
+            accessibilityRole="button"
+            accessibilityLabel="Leave room"
             style={{
               flexDirection: "row",
               alignItems: "center",
               gap: 6,
-              borderRadius: 20,
+              borderRadius: 22,
+              minHeight: 44,
               paddingHorizontal: 16,
               paddingVertical: 9,
               backgroundColor: "rgba(15, 23, 42, 0.8)",

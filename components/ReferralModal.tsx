@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, View, Text, TouchableOpacity, ActivityIndicator, Platform } from 'react-native';
+import { Modal, View, Text, TouchableOpacity, ActivityIndicator, Platform, Pressable, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { API_URL } from '../config';
 import { colors } from '../theme/tokens';
@@ -17,6 +17,17 @@ export default function ReferralModal({ visible, onClose, token, isEN, toast }: 
   const [referralUrl, setReferralUrl] = useState('');
   const [referralStats, setReferralStats] = useState({ totalReferred: 0, totalBonusEarned: 0 });
   const [copied, setCopied] = useState(false);
+  const { width } = useWindowDimensions();
+  const isNarrow = width < 400;
+
+  useEffect(() => {
+    if (!visible || Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [visible, onClose]);
 
   useEffect(() => {
     if (visible && token) {
@@ -47,7 +58,13 @@ export default function ReferralModal({ visible, onClose, token, isEN, toast }: 
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: 'rgba(5, 7, 14, 0.82)', justifyContent: 'center', alignItems: 'center', padding: 24 }}>
+      <View style={{ flex: 1, backgroundColor: 'rgba(5, 7, 14, 0.82)', justifyContent: 'center', alignItems: 'center', padding: isNarrow ? 16 : 24 }}>
+        <Pressable
+          style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel={isEN ? 'Close referral modal' : 'ዝጋ'}
+        />
         <View style={{
           backgroundColor: colors.card,
           borderRadius: 20,
@@ -55,20 +72,21 @@ export default function ReferralModal({ visible, onClose, token, isEN, toast }: 
           borderColor: colors.borderStrong,
           maxWidth: 440,
           width: '100%',
-          padding: 24,
+          padding: isNarrow ? 18 : 24,
         }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: colors.cardRaised, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
+              <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: colors.cardRaised, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                 <Ionicons name="share-social-outline" size={18} color={colors.textSoft} />
               </View>
-              <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800' }}>
+              <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800', flexShrink: 1 }}>
                 {isEN ? 'Invite & earn' : 'አጋራና አግኝ'}
               </Text>
             </View>
             <TouchableOpacity
               onPress={onClose}
-              style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.cardRaised, alignItems: 'center', justifyContent: 'center' }}
+              style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.cardRaised, alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+              accessibilityRole="button"
               accessibilityLabel={isEN ? 'Close' : 'ዝጋ'}
             >
               <Ionicons name="close" size={18} color={colors.textMuted} />
@@ -96,8 +114,8 @@ export default function ReferralModal({ visible, onClose, token, isEN, toast }: 
                 </Text>
               </View>
 
-              <View style={{ flexDirection: 'row', gap: 12, marginBottom: 18 }}>
-                <View style={{ flex: 1, backgroundColor: colors.cardRaised, borderRadius: 12, padding: 14, borderWidth: 1, borderColor: colors.border }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
+                <View style={{ flex: 1, minWidth: 120, backgroundColor: colors.cardRaised, borderRadius: 12, padding: 14, borderWidth: 1, borderColor: colors.border }}>
                   <Text style={{ color: colors.textMuted, fontSize: 11, fontWeight: '600' }}>
                     {isEN ? 'Friends invited' : 'ተጋባዦች'}
                   </Text>
@@ -105,7 +123,7 @@ export default function ReferralModal({ visible, onClose, token, isEN, toast }: 
                     {referralStats.totalReferred}
                   </Text>
                 </View>
-                <View style={{ flex: 1, backgroundColor: colors.cardRaised, borderRadius: 12, padding: 14, borderWidth: 1, borderColor: colors.border }}>
+                <View style={{ flex: 1, minWidth: 120, backgroundColor: colors.cardRaised, borderRadius: 12, padding: 14, borderWidth: 1, borderColor: colors.border }}>
                   <Text style={{ color: colors.textMuted, fontSize: 11, fontWeight: '600' }}>
                     {isEN ? 'Total earned' : 'ያገኙት'}
                   </Text>
@@ -125,10 +143,13 @@ export default function ReferralModal({ visible, onClose, token, isEN, toast }: 
                   }
                 }}
                 activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityLabel={copied ? (isEN ? 'Copied' : 'ተቀድቷል') : (isEN ? 'Copy referral link' : 'ሊንክ ቅዳ')}
                 style={{
                   backgroundColor: colors.primary,
                   borderRadius: 12,
-                  height: 46,
+                  minHeight: 46,
+                  paddingHorizontal: 16,
                   alignItems: 'center',
                   flexDirection: 'row',
                   justifyContent: 'center',

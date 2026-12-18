@@ -174,24 +174,30 @@ export default function WaitingScreen() {
 
   if (internalError) {
     return (
-      <View style={{ flex: 1, backgroundColor: '#060814', justifyContent: 'center', alignItems: 'center', padding: 32 }}>
+      <View style={{ flex: 1, backgroundColor: '#060814', justifyContent: 'center', alignItems: 'center', padding: 24 }}>
         <Ionicons name="alert-circle" size={48} color="#fd6f85" />
-        <Text style={{ color: '#fff', fontSize: 18, fontWeight: '800', marginTop: 16 }}>Matchmaking Notice</Text>
-        <Text style={{ color: 'rgba(255,255,255,0.6)', textAlign: 'center', marginTop: 8 }}>{internalError}</Text>
-        <View style={{ flexDirection: 'row', gap: 12, marginTop: 24 }}>
+        <Text style={{ color: '#fff', fontSize: 18, fontWeight: '800', marginTop: 16, textAlign: 'center' }}>
+          {isEN ? "Matchmaking Notice" : "የማዛመጃ ማሳሰቢያ"}
+        </Text>
+        <Text style={{ color: 'rgba(255,255,255,0.65)', textAlign: 'center', marginTop: 8, maxWidth: 320, lineHeight: 20 }}>{internalError}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12, marginTop: 24 }}>
           {internalError.includes("balance") && (
             <TouchableOpacity
               onPress={() => setDepositVisible(true)}
-              style={{ backgroundColor: '#06b6d4', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 12 }}
+              accessibilityRole="button"
+              accessibilityLabel={isEN ? "Deposit Funds" : "ገንዘብ አስገባ"}
+              style={{ backgroundColor: '#06b6d4', minHeight: 44, paddingVertical: 12, paddingHorizontal: 20, borderRadius: 12, justifyContent: 'center', alignItems: 'center' }}
             >
-              <Text style={{ color: '#fff', fontWeight: '800' }}>Deposit Funds</Text>
+              <Text style={{ color: '#041218', fontWeight: '800' }}>{isEN ? "Deposit Funds" : "ገንዘብ አስገባ"}</Text>
             </TouchableOpacity>
           )}
           <TouchableOpacity
             onPress={() => { cancelFind?.().catch(() => {}); router.replace('/home/gameplay'); }}
-            style={{ backgroundColor: 'rgba(255,255,255,0.1)', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 12 }}
+            accessibilityRole="button"
+            accessibilityLabel={isEN ? "Back to Home" : "ወደ መነሻ ተመለስ"}
+            style={{ backgroundColor: 'rgba(255,255,255,0.1)', minHeight: 44, paddingVertical: 12, paddingHorizontal: 20, borderRadius: 12, justifyContent: 'center', alignItems: 'center' }}
           >
-            <Text style={{ color: '#fff', fontWeight: '700' }}>Back to Home</Text>
+            <Text style={{ color: '#fff', fontWeight: '700' }}>{isEN ? "Back to Home" : "ወደ መነሻ ተመለስ"}</Text>
           </TouchableOpacity>
         </View>
         <WebDepositModal visible={depositVisible} onClose={() => setDepositVisible(false)} user={user} token={token || undefined} onSuccess={refreshProfile} />
@@ -213,20 +219,38 @@ export default function WaitingScreen() {
         </View>
 
         {/* 2-Min Timeout Modal */}
-        <Modal visible={timeoutModal} transparent animationType="fade">
+        <Modal visible={timeoutModal} transparent animationType="fade" onRequestClose={() => setTimeoutModal(false)}>
           <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', alignItems: 'center', justifyContent: 'center' }}>
             <View style={{ backgroundColor: '#0c0c16', borderRadius: 28, padding: 36, width: 420, maxWidth: '90%', borderWidth: 1, borderColor: 'rgba(255,255,255,0.06)' }}>
               <View style={{ alignItems: 'center', marginBottom: 32 }}>
                 <Ionicons name="time-outline" size={48} color="#f59e0b" />
-                <Text style={{ color: '#f8fafc', fontSize: 22, fontWeight: '900', marginTop: 16, textAlign: 'center' }}>No Opponent Found</Text>
-                <Text style={{ color: '#94a3b8', fontSize: 14, textAlign: 'center', marginTop: 8, lineHeight: 22 }}>2 minutes elapsed with no match.</Text>
+                <Text style={{ color: '#f8fafc', fontSize: 22, fontWeight: '900', marginTop: 16, textAlign: 'center' }}>
+                  {isEN ? "No Opponent Found" : "ተጋጣሚ አልተገኘም"}
+                </Text>
+                <Text style={{ color: '#94a3b8', fontSize: 14, textAlign: 'center', marginTop: 8, lineHeight: 22 }}>
+                  {isEN ? "2 minutes elapsed with no match." : "2 ደቂቃ ያለ ተጋጣሚ አልፏል።"}
+                </Text>
               </View>
               <View style={{ gap: 12 }}>
-                <TouchableOpacity onPress={() => { setTimeoutModal(false); cancelFind?.().catch(() => { }); router.replace({ pathname: '/home/gameplay', params: { openRooms: 'true' } } as any); }} style={{ width: '100%', padding: 16, backgroundColor: 'rgba(34,211,238,0.12)', borderRadius: 16, borderWidth: 1, borderColor: 'rgba(34,211,238,0.35)', alignItems: 'center' }}>
-                  <Text style={{ color: '#22d3ee', fontSize: 16, fontWeight: '900' }}>Try Another Room</Text>
+                <TouchableOpacity
+                  onPress={() => { setTimeoutModal(false); cancelFind?.().catch(() => { }); router.replace({ pathname: '/home/gameplay', params: { openRooms: 'true' } } as any); }}
+                  accessibilityRole="button"
+                  accessibilityLabel={isEN ? "Try Another Room" : "ሌላ ክፍል ይሞክሩ"}
+                  style={{ width: '100%', minHeight: 50, padding: 16, backgroundColor: 'rgba(34,211,238,0.12)', borderRadius: 16, borderWidth: 1, borderColor: 'rgba(34,211,238,0.35)', alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <Text style={{ color: '#22d3ee', fontSize: 16, fontWeight: '900' }}>
+                    {isEN ? "Try Another Room" : "ሌላ ክፍል ይሞክሩ"}
+                  </Text>
                 </TouchableOpacity>
-                <TouchableOpacity onPress={() => setTimeoutModal(false)} style={{ width: '100%', padding: 16, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', alignItems: 'center' }}>
-                  <Text style={{ color: '#94a3b8', fontWeight: '700' }}>Keep Searching</Text>
+                <TouchableOpacity
+                  onPress={() => setTimeoutModal(false)}
+                  accessibilityRole="button"
+                  accessibilityLabel={isEN ? "Keep Searching" : "መፈለግን ቀጥል"}
+                  style={{ width: '100%', minHeight: 50, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <Text style={{ color: '#94a3b8', fontWeight: '700' }}>
+                    {isEN ? "Keep Searching" : "መፈለግን ቀጥል"}
+                  </Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -250,23 +274,37 @@ export default function WaitingScreen() {
       </SafeAreaView>
 
       {/* 2-Min Timeout Modal - Mobile */}
-      <Modal visible={timeoutModal} transparent animationType="slide">
+      <Modal visible={timeoutModal} transparent animationType="slide" onRequestClose={() => setTimeoutModal(false)}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', justifyContent: 'flex-end' }}>
-          <View style={{ backgroundColor: '#0e1420', borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 32, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' }}>
-            <View style={{ alignItems: 'center', marginBottom: 32 }}>
-              <View style={{ width: 48, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.15)', marginBottom: 24 }} />
+          <View style={{ backgroundColor: '#0e1420', borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 24, paddingBottom: 32, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' }}>
+            <View style={{ alignItems: 'center', marginBottom: 24 }}>
+              <View style={{ width: 48, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.15)', marginBottom: 20 }} />
               <Ionicons name="time-outline" size={40} color="#f59e0b" />
-              <Text style={{ color: '#f8fafc', fontSize: 20, fontWeight: '900', marginTop: 12, textAlign: 'center' }}>No Opponent Found</Text>
-              <Text style={{ color: '#94a3b8', fontSize: 13, textAlign: 'center', marginTop: 8 }}>2 min elapsed.</Text>
+              <Text style={{ color: '#f8fafc', fontSize: 20, fontWeight: '900', marginTop: 12, textAlign: 'center' }}>
+                {isEN ? "No Opponent Found" : "ተጋጣሚ አልተገኘም"}
+              </Text>
+              <Text style={{ color: '#94a3b8', fontSize: 13, textAlign: 'center', marginTop: 8 }}>
+                {isEN ? "2 min elapsed." : "2 ደቂቃ አልፏል።"}
+              </Text>
             </View>
             <View style={{ gap: 12 }}>
-              <TouchableOpacity onPress={() => { setTimeoutModal(false); cancelFind?.().catch(() => { }); router.replace({ pathname: '/home/gameplay', params: { openRooms: 'true' } } as any); }}
-                style={{ width: '100%', padding: 16, backgroundColor: 'rgba(0,218,243,0.15)', borderRadius: 16, borderWidth: 1, borderColor: 'rgba(0,218,243,0.4)', alignItems: 'center' }}>
-                <Text style={{ color: '#00daf3', fontSize: 16, fontWeight: '900' }}>Try Another Room</Text>
+              <TouchableOpacity
+                onPress={() => { setTimeoutModal(false); cancelFind?.().catch(() => { }); router.replace({ pathname: '/home/gameplay', params: { openRooms: 'true' } } as any); }}
+                accessibilityRole="button"
+                accessibilityLabel={isEN ? "Try Another Room" : "ሌላ ክፍል ይሞክሩ"}
+                style={{ width: '100%', minHeight: 50, padding: 16, backgroundColor: 'rgba(0,218,243,0.15)', borderRadius: 16, borderWidth: 1, borderColor: 'rgba(0,218,243,0.4)', alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ color: '#00daf3', fontSize: 16, fontWeight: '900' }}>
+                  {isEN ? "Try Another Room" : "ሌላ ክፍል ይሞክሩ"}
+                </Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={() => setTimeoutModal(false)}
-                style={{ width: '100%', padding: 16, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', alignItems: 'center' }}>
-                <Text style={{ color: '#94a3b8', fontWeight: '700' }}>Keep Searching</Text>
+              <TouchableOpacity
+                onPress={() => setTimeoutModal(false)}
+                accessibilityRole="button"
+                accessibilityLabel={isEN ? "Keep Searching" : "መፈለግን ቀጥል"}
+                style={{ width: '100%', minHeight: 50, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ color: '#94a3b8', fontWeight: '700' }}>
+                  {isEN ? "Keep Searching" : "መፈለግን ቀጥል"}
+                </Text>
               </TouchableOpacity>
             </View>
           </View>

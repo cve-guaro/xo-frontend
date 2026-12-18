@@ -99,7 +99,7 @@ const s = StyleSheet.create({
   layoutRoot: {
     flex: 1,
     flexDirection: "row",
-    backgroundColor: "#060613",
+    backgroundColor: "#0A0D14",
     height: "100%",
     width: "100%",
   },
@@ -112,7 +112,7 @@ const s = StyleSheet.create({
     flex: 1,
     height: "100%",
     flexDirection: "column",
-    backgroundColor: "#060613",
+    backgroundColor: "#0A0D14",
     overflow: "hidden",
   },
   pageContentArea: {

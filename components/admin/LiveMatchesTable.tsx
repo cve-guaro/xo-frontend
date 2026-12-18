@@ -3,7 +3,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View
 import { Ionicons } from '@expo/vector-icons';
 import { useAdminTheme } from '../../constants/adminTheme';
 import Avatar from '../ui/Avatar';
-import { AdminPill, alpha } from './ui';
+import { AdminPill, alpha, darkenHex } from './ui';
 import type { LiveMatchTarget } from './LiveGameInspectorModal';
 
 interface LiveMatchesTableProps {
@@ -21,7 +21,9 @@ export default function LiveMatchesTable({
   onCancel,
   cancelingMatchId,
 }: LiveMatchesTableProps) {
-  const { theme: C } = useAdminTheme();
+  const { theme: C, isDark } = useAdminTheme();
+  const cyanFg = isDark ? C.accentCyan : darkenHex(C.accentCyan, 0.42);
+  const errFg = isDark ? C.error : darkenHex(C.error, 0.25);
 
   if (!matches || matches.length === 0) {
     return (
@@ -158,7 +160,7 @@ export default function LiveMatchesTable({
                   <AdminPill tone="positive" dot>
                     Live
                   </AdminPill>
-                  <Text style={{ color: C.onSurfaceVariant, fontSize: 10.5, fontWeight: '700' }} numberOfLines={1}>
+                  <Text style={{ color: C.onSurfaceVariant, fontSize: 10.5, fontWeight: '700', flexShrink: 1 }} numberOfLines={1}>
                     {progressLabel}
                   </Text>
                 </View>
@@ -182,11 +184,13 @@ export default function LiveMatchesTable({
                     e?.stopPropagation?.();
                     onInspect({ gameType: gType, matchId: roomId });
                   }}
-                  style={[s.actionBtn, { borderColor: alpha(C.accentCyan, 0.35), backgroundColor: alpha(C.accentCyan, 0.1) }]}
+                  hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+                  style={[s.actionBtn, { borderColor: alpha(cyanFg, 0.35), backgroundColor: alpha(C.accentCyan, isDark ? 0.1 : 0.14) }]}
+                  accessibilityRole="button"
                   accessibilityLabel="View live match details"
                 >
-                  <Ionicons name="eye-outline" size={14} color={C.accentCyan} />
-                  <Text style={{ color: C.accentCyan, fontSize: 10.5, fontWeight: '800' }}>Details</Text>
+                  <Ionicons name="eye-outline" size={14} color={cyanFg} />
+                  <Text style={{ color: cyanFg, fontSize: 10.5, fontWeight: '800' }}>Details</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -195,13 +199,15 @@ export default function LiveMatchesTable({
                     onCancel(gType, roomId);
                   }}
                   disabled={isCanceling}
-                  style={[s.actionBtn, { borderColor: 'rgba(239, 68, 68, 0.35)', backgroundColor: 'rgba(239, 68, 68, 0.12)' }]}
+                  hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+                  style={[s.actionBtn, { borderColor: alpha(errFg, 0.35), backgroundColor: alpha(C.error, isDark ? 0.12 : 0.14) }]}
+                  accessibilityRole="button"
                   accessibilityLabel="Cancel and refund match"
                 >
                   {isCanceling ? (
-                    <ActivityIndicator size="small" color="#ef4444" />
+                    <ActivityIndicator size="small" color={errFg} />
                   ) : (
-                    <Ionicons name="close-circle-outline" size={14} color="#ef4444" />
+                    <Ionicons name="close-circle-outline" size={14} color={errFg} />
                   )}
                 </TouchableOpacity>
               </View>

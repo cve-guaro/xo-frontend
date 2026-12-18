@@ -1,11 +1,12 @@
-import { motion } from '../theme/tokens';
-import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, TouchableOpacity, TextInput, StyleSheet, Animated, Pressable, ActivityIndicator, Platform, ScrollView, Image, useWindowDimensions, Modal } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, TouchableOpacity, TextInput, StyleSheet, Animated, Pressable, ActivityIndicator, Platform, ScrollView, Image, Modal } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { API_URL, MIN_PAYOUT } from '../config';
 import { useToast } from '../context/ToastContext';
+import { useAuth } from '../context/authContext';
 import { haptics } from '../lib/haptcs';
+import { useSmoothModalSheet } from './ui/useSmoothModalSheet';
 
 interface ModalProps {
   visible: boolean;
@@ -16,78 +17,21 @@ interface ModalProps {
   language?: string;
 }
 
-function useModalAnim(visible: boolean) {
-  const opacity = useRef(new Animated.Value(0)).current;
-  const translateY = useRef(new Animated.Value(240)).current;
-  const scale = useRef(new Animated.Value(0.96)).current;
-  const { width } = useWindowDimensions();
-  const isDesktop = Platform.OS === 'web' && width >= 768;
-
-  useEffect(() => {
-    if (visible) {
-      Animated.parallel([
-        Animated.timing(opacity, {
-          toValue: 1,
-          duration: motion.duration.enter,
-          easing: motion.easing.enter,
-          useNativeDriver: Platform.OS !== 'web',
-        }),
-        isDesktop
-          ? Animated.timing(scale, {
-              toValue: 1,
-              duration: motion.duration.enter,
-              easing: motion.easing.enter,
-              useNativeDriver: Platform.OS !== 'web',
-            })
-          : Animated.timing(translateY, {
-              toValue: 0,
-              duration: motion.duration.enter,
-              easing: motion.easing.enter,
-              useNativeDriver: Platform.OS !== 'web',
-            }),
-      ]).start();
-    } else {
-      Animated.parallel([
-        Animated.timing(opacity, {
-          toValue: 0,
-          duration: motion.duration.exit,
-          easing: motion.easing.exit,
-          useNativeDriver: Platform.OS !== 'web',
-        }),
-        isDesktop
-          ? Animated.timing(scale, {
-              toValue: 0.96,
-              duration: motion.duration.exit,
-              easing: motion.easing.exit,
-              useNativeDriver: Platform.OS !== 'web',
-            })
-          : Animated.timing(translateY, {
-              toValue: 240,
-              duration: motion.duration.exit,
-              easing: motion.easing.exit,
-              useNativeDriver: Platform.OS !== 'web',
-            }),
-      ]).start();
-    }
-  }, [visible, isDesktop]);
-
-  return { opacity, translateY, scale, isDesktop };
-}
-
 export const WebWithdrawModal = ({ visible, onClose, user, token, onSuccess, language }: ModalProps) => {
-  const isEN = language === 'en';
-  const [amount, setAmount]   = useState('');
+  const { language: authLang } = useAuth();
+  const isEN = (language ?? authLang) === 'en';
+  const [amount, setAmount] = useState('');
   const [amtError, setAmtError] = useState('');
   const [currentMethod, setCurrentMethod] = useState('TELEBIRR');
   const [showGameWarning, setShowGameWarning] = useState(false);
-  
+
   const defaultPhone = user?.number || (user as any)?.phone_number || (user as any)?.phone || "";
   const [accountNumber, setAccountNumber] = useState(defaultPhone);
 
   const [loading, setLoading] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [submittedData, setSubmittedData] = useState<any>(null);
-  const { opacity, translateY, scale, isDesktop } = useModalAnim(visible);
+  const { rendered, isDesktop, backdropOpacity: opacity, sheetTranslateY: translateY, modalScale: scale } = useSmoothModalSheet(visible);
   const toast = useToast();
 
   const totalGames = (user as any)?.total_games ?? 0;
@@ -101,7 +45,19 @@ export const WebWithdrawModal = ({ visible, onClose, user, token, onSuccess, lan
     }
   }, [visible, user?.number]);
 
-  if (!visible) return null;
+  useEffect(() => {
+    if (!visible || Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (showGameWarning) setShowGameWarning(false);
+        else onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [visible, showGameWarning, onClose]);
+
+  if (!rendered) return null;
 
   const withdrawable = Number(user?.withdrawable_balance || 0);
   const presets = [100, 500, 1000, 2000];
@@ -176,7 +132,7 @@ export const WebWithdrawModal = ({ visible, onClose, user, token, onSuccess, lan
   };
 
   return (
-    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
+    <Modal visible={rendered} transparent animationType="none" onRequestClose={onClose}>
       <View style={[StyleSheet.absoluteFill, { zIndex: 999999, elevation: 999999 }]} pointerEvents={visible ? 'auto' : 'none'}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose}>
         <Animated.View style={[styles.backdrop, { opacity }]} />
@@ -195,16 +151,21 @@ export const WebWithdrawModal = ({ visible, onClose, user, token, onSuccess, lan
         ]}>
           {!isDesktop && <View style={styles.dragHandle} />}
 
-          <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-            <Ionicons name="close" size={20} color="rgba(255,255,255,0.5)" />
+          <TouchableOpacity
+            onPress={onClose}
+            style={styles.closeBtn}
+            accessibilityRole="button"
+            accessibilityLabel={isEN ? "Close withdraw modal" : "ዝጋ"}
+          >
+            <Ionicons name="close" size={20} color="rgba(255,255,255,0.6)" />
           </TouchableOpacity>
 
-          <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 520 }}>
+          <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 540, flexShrink: 1 }} keyboardShouldPersistTaps="handled">
             <View style={styles.modalHeader}>
-              <View style={[styles.modalIcon, { backgroundColor: isSuccess ? 'rgba(16,185,129,0.1)' : 'rgba(255,42,95,0.15)', width: 40, height: 40 }]}>
+              <View style={[styles.modalIcon, { backgroundColor: isSuccess ? 'rgba(16,185,129,0.1)' : 'rgba(255,42,95,0.15)', width: 40, height: 40, flexShrink: 0 }]}>
                 <Ionicons name={isSuccess ? "checkmark-circle" : "send"} size={20} color={isSuccess ? "#10b981" : "#ff2a5f"} />
               </View>
-              <View>
+              <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={[styles.title, { fontSize: 18 }]}>
                   {isSuccess ? (isEN ? "Request Received" : "ጥያቄው ተቀብለናል") : (isEN ? "Withdraw Funds" : "ገንዘብ ማውጫ")}
                 </Text>
@@ -360,6 +321,7 @@ export const WebWithdrawModal = ({ visible, onClose, user, token, onSuccess, lan
 
       {showGameWarning && (
         <View style={[StyleSheet.absoluteFill, { justifyContent: 'center', alignItems: 'center', zIndex: 99999, backgroundColor: 'rgba(0,0,0,0.85)' }]}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowGameWarning(false)} />
           <View style={{ backgroundColor: '#0c0c1f', padding: 24, borderRadius: 24, width: '85%', maxWidth: 360, alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' }}>
             <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: 'rgba(248,113,113,0.1)', alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}>
               <Ionicons name="game-controller" size={32} color="#f87171" />
@@ -370,8 +332,8 @@ export const WebWithdrawModal = ({ visible, onClose, user, token, onSuccess, lan
             <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 13, textAlign: 'center', marginBottom: 24, lineHeight: 20 }}>
               {isEN ? 'You need to play at least 1 game before you can withdraw your funds. Start playing and winning!' : 'ገንዘብ ለማውጣት ቢያንስ 1 ጨዋታ መጫወት አለብዎት። አሁኑኑ ተጫውተው ያሸንፉ!'}
             </Text>
-            <TouchableOpacity onPress={() => setShowGameWarning(false)} style={{ backgroundColor: '#00daf3', width: '100%', paddingVertical: 14, borderRadius: 16, alignItems: 'center' }}>
-              <Text style={{ color: '#0B0B0F', fontWeight: '900', fontSize: 15 }}>{isEN ? 'Okay, I understand' : 'እሺ፣ ገብቶኛል'}</Text>
+            <TouchableOpacity onPress={() => setShowGameWarning(false)} style={{ backgroundColor: '#E11D48', width: '100%', paddingVertical: 14, borderRadius: 16, alignItems: 'center' }}>
+              <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 15 }}>{isEN ? 'Okay, I understand' : 'እሺ፣ ገብቶኛል'}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -394,6 +356,7 @@ const styles = StyleSheet.create({
   },
   modal: {
     width: '100%',
+    maxHeight: '90%',
     backgroundColor: '#0c0f1d',
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
@@ -412,12 +375,12 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   closeBtn: {
-    position: 'absolute', top: 20, right: 20,
-    width: 32, height: 32, borderRadius: 12,
-    backgroundColor: 'rgba(255,255,255,0.04)',
+    position: 'absolute', top: 14, right: 14,
+    width: 44, height: 44, borderRadius: 22,
+    backgroundColor: 'rgba(255,255,255,0.05)',
     alignItems: 'center', justifyContent: 'center', zIndex: 10,
   },
-  modalHeader: { flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 24 },
+  modalHeader: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 20, paddingRight: 44 },
   modalIcon: {
     width: 48, height: 48, borderRadius: 16,
     backgroundColor: 'rgba(255,42,95,0.12)',
@@ -439,7 +402,7 @@ const styles = StyleSheet.create({
   presetGrid: { flexDirection: 'row', gap: 8, marginBottom: 20 },
   presetBtn: {
     flex: 1, backgroundColor: 'rgba(255,255,255,0.02)',
-    paddingVertical: 10, borderRadius: 12, alignItems: 'center',
+    minHeight: 44, paddingVertical: 10, borderRadius: 12, alignItems: 'center', justifyContent: 'center',
     borderWidth: 1, borderColor: 'rgba(255,255,255,0.05)',
   },
   presetBtnActive: { backgroundColor: 'rgba(255,42,95,0.15)', borderColor: 'rgba(255,42,95,0.5)' },
@@ -447,7 +410,7 @@ const styles = StyleSheet.create({
   presetTextActive: { color: '#ff2a5f' },
   methodSection: { marginBottom: 24 },
   methodCardSmall: {
-    flex: 1, minWidth: 100, flexDirection: 'row', alignItems: 'center', gap: 8,
+    flex: 1, minWidth: 90, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
     padding: 10, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.02)',
     borderWidth: 1, borderColor: 'rgba(255,255,255,0.05)',
   },

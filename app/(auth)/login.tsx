@@ -27,9 +27,11 @@ import { useBackgroundMusic } from "../../context/BackgroundMusicProvider";
 export default function LoginScreen() {
   const flow = useLoginFlow();
   const { isPlaying, toggleMusic } = useBackgroundMusic();
-  const { width, height } = useWindowDimensions();
+  const { width } = useWindowDimensions();
   const isDesktop = width > 768 && Platform.OS === 'web';
   const mobileBannerHeight = Math.min(Math.max(Math.round(width * 0.75), 240), 340);
+  const [phoneFocused, setPhoneFocused] = React.useState(false);
+  const [focusedOtpIdx, setFocusedOtpIdx] = React.useState<number | null>(null);
 
   const {
     step, setStep, loginMode, setLoginMode, resendTimer,
@@ -41,6 +43,19 @@ export default function LoginScreen() {
     handleOtpChange, handleOtpKeyPress, onSend, onVerify, resend,
     handleTelegramLogin, handleGuestLogin, onNationalChange, formatPhone,
   } = flow;
+
+  React.useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    if (!guestModalVisible && !maintenanceData) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (guestModalVisible) setGuestModalVisible(false);
+        else if (maintenanceData) setMaintenanceData(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [guestModalVisible, maintenanceData, setGuestModalVisible, setMaintenanceData]);
 
   const BANNER_IMAGE = isDesktop
     ? require("../../assets/images/login-banner-desktop.webp")
@@ -75,7 +90,7 @@ export default function LoginScreen() {
 
       {/* Phone SMS — secondary */}
       <Button
-        label={isAm ? 'በስልክ ቁጥር (SMS OTP) ግባ' : 'Continue with Phone (SMS OTP)'}
+        label={isAm ? 'በስልክ ቁጥር (SMS) ግባ' : 'Continue with Phone (SMS OTP)'}
         variant="ghost"
         icon="call-outline"
         onPress={() => setLoginMode("sms")}
@@ -87,7 +102,7 @@ export default function LoginScreen() {
       {/* Test guest (dev only) */}
       {isTestLoginAllowed && (
         <Button
-          label={isAm ? 'በእንግዳ አካውንት ግባ (ፈጣን መግቢያ)' : 'Test guest accounts (skip login)'}
+          label={isAm ? 'በእንግዳ አካውንት ግባ' : 'Test guest accounts (skip login)'}
           variant="outlineGold"
           icon="flash-outline"
           onPress={() => setGuestModalVisible(true)}
@@ -103,7 +118,9 @@ export default function LoginScreen() {
     <View>
       <TouchableOpacity
         onPress={() => setLoginMode("choice")}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: space.lg }}
+        accessibilityRole="button"
+        accessibilityLabel={isAm ? "ወደ መግቢያ አማራጮች ተመለስ" : "Back to login options"}
+        style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, minHeight: 44, paddingRight: 12, marginBottom: space.sm }}
       >
         <Ionicons name="arrow-back" size={16} color={colors.dangerSoft} />
         <Text style={{ color: colors.dangerSoft, fontSize: 13, fontWeight: '700' }}>
@@ -115,7 +132,7 @@ export default function LoginScreen() {
         <View style={styles.countryPicker}>
           <Text style={styles.countryCode}>+251</Text>
         </View>
-        <View style={styles.phoneInputWrap}>
+        <View style={[styles.phoneInputWrap, phoneFocused && styles.inputFocused]}>
           <TextInput
             placeholder="9xx / 7xx xxx xxx"
             placeholderTextColor={colors.textFaint}
@@ -123,7 +140,10 @@ export default function LoginScreen() {
             keyboardType="number-pad"
             value={national}
             onChangeText={onNationalChange}
+            onFocus={() => setPhoneFocused(true)}
+            onBlur={() => setPhoneFocused(false)}
             maxLength={9}
+            accessibilityLabel={isAm ? "ስልክ ቁጥር" : "Phone number"}
           />
         </View>
       </View>
@@ -140,7 +160,7 @@ export default function LoginScreen() {
 
       {isTestLoginAllowed && (
         <Button
-          label={isAm ? 'ይዝለሉ — በሙከራ እንግዳ ይግቡ' : 'Skip Login — Play as Test Guest'}
+          label={isAm ? 'በሙከራ እንግዳ ይግቡ' : 'Skip Login — Play as Test Guest'}
           variant="outlineGold"
           icon="flash-outline"
           onPress={() => setGuestModalVisible(true)}
@@ -167,8 +187,15 @@ export default function LoginScreen() {
               value={otpParts[i]}
               onChangeText={(t) => handleOtpChange(i, t)}
               onKeyPress={(e) => handleOtpKeyPress(i, e)}
+              onFocus={() => setFocusedOtpIdx(i)}
+              onBlur={() => setFocusedOtpIdx((prev) => (prev === i ? null : prev))}
               maxLength={1}
-              style={[styles.otpInput, otpParts[i] ? styles.otpInputActive : null]}
+              accessibilityLabel={isAm ? `የማረጋገጫ ቁጥር ${i + 1}` : `Verification digit ${i + 1}`}
+              style={[
+                styles.otpInput,
+                otpParts[i] ? styles.otpInputActive : null,
+                focusedOtpIdx === i ? styles.inputFocused : null,
+              ]}
             />
           ))}
         </View>
@@ -185,13 +212,30 @@ export default function LoginScreen() {
         style={{ marginTop: space.xxl, ...styles.verifyButton }}
       />
 
-      <View style={{ marginTop: space.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.lg }}>
-        <TouchableOpacity onPress={() => setStep("number")}>
-          <Text style={{ color: colors.textMuted, fontSize: 13, fontWeight: '600' }}>Edit number</Text>
+      <View style={{ marginTop: space.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: space.md }}>
+        <TouchableOpacity
+          onPress={() => setStep("number")}
+          accessibilityRole="button"
+          accessibilityLabel={isAm ? "ቁጥር ቀይር" : "Edit number"}
+          style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 }}
+        >
+          <Text style={{ color: colors.textMuted, fontSize: 13, fontWeight: '600' }}>
+            {isAm ? 'ቁጥር ቀይር' : 'Edit number'}
+          </Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={resend} disabled={requestingOtp || resendTimer > 0}>
+        <TouchableOpacity
+          onPress={resend}
+          disabled={requestingOtp || resendTimer > 0}
+          accessibilityRole="button"
+          accessibilityLabel={isAm ? "ኮድ እንደገና ላክ" : "Resend verification code"}
+          style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 }}
+        >
           <Text style={{ color: (requestingOtp || resendTimer > 0) ? colors.textFaint : colors.dangerSoft, fontSize: 13, fontWeight: '700' }}>
-            {requestingOtp ? 'Sending...' : (resendTimer > 0 ? `Resend in ${resendTimer}s` : 'Resend Code')}
+            {requestingOtp
+              ? (isAm ? 'በመላክ ላይ...' : 'Sending...')
+              : resendTimer > 0
+                ? (isAm ? `በ${resendTimer} ሰከንድ ውስጥ እንደገና ላክ` : `Resend in ${resendTimer}s`)
+                : (isAm ? 'ኮድ እንደገና ላክ' : 'Resend Code')}
           </Text>
         </TouchableOpacity>
       </View>
@@ -236,12 +280,13 @@ export default function LoginScreen() {
           onPress={toggleMusic}
           activeOpacity={0.8}
           style={[styles.topRightBtn, isPlaying && styles.topRightBtnActive]}
+          accessibilityRole="button"
           accessibilityLabel={isPlaying ? "Mute background music" : "Unmute background music"}
         >
           <Ionicons
             name={isPlaying ? "volume-high" : "volume-mute"}
             size={18}
-            color={isPlaying ? "#00daf3" : "rgba(229, 227, 255, 0.6)"}
+            color={isPlaying ? colors.primary : colors.textMuted}
           />
         </TouchableOpacity>
       </View>
@@ -356,8 +401,7 @@ export default function LoginScreen() {
                 </View>
               </View>
               <Text style={{
-                color: '#fff', fontSize: 26, fontWeight: '900', textAlign: 'center', marginBottom: 16, letterSpacing: 0.5,
-                textShadowColor: 'rgba(0, 218, 243, 0.5)', textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 10
+                color: colors.text, fontSize: 26, fontWeight: '900', textAlign: 'center', marginBottom: 16, letterSpacing: 0.5,
               }}>
                 Maintenance
               </Text>
@@ -390,30 +434,37 @@ export default function LoginScreen() {
           <View style={styles.guestCard}>
             <View style={styles.guestHeader}>
               <View style={styles.guestHeaderIcon}>
-                <Ionicons name="flash" size={24} color="#facc15" />
+                <Ionicons name="flash" size={24} color={colors.gold} />
               </View>
-              <View>
+              <View style={{ flex: 1, minWidth: 0, marginHorizontal: space.md }}>
                 <Text style={styles.guestHeaderTitle}>Select Test Guest</Text>
                 <Text style={styles.guestHeaderSub}>
                   Instant testing • 1,000 ETB included
                 </Text>
               </View>
-              <TouchableOpacity onPress={() => setGuestModalVisible(false)} style={styles.guestCloseBtn}>
-                <Ionicons name="close" size={22} color="#94a3b8" />
+              <TouchableOpacity
+                onPress={() => setGuestModalVisible(false)}
+                style={styles.guestCloseBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Close guest selector"
+              >
+                <Ionicons name="close" size={22} color={colors.textMuted} />
               </TouchableOpacity>
             </View>
 
             <Text style={styles.guestHint}>
-              Choose one of the test accounts to bypass login. Guest 5 includes Admin Center access:
+              Choose one of the test accounts to bypass login. Guest 5 is Admin, Guest 6 is Maintenance, Guest 7 is Super Admin:
             </Text>
 
-            <View style={styles.guestList}>
+            <ScrollView style={styles.guestScroll} contentContainerStyle={styles.guestList} showsVerticalScrollIndicator={false}>
               {[
                 { index: 1, name: "Guest 1 (Abebe)" },
                 { index: 2, name: "Guest 2 (Sara)" },
                 { index: 3, name: "Guest 3 (Dawit)" },
                 { index: 4, name: "Guest 4 (Tigist)" },
                 { index: 5, name: "Guest 5 (Admin)" },
+                { index: 6, name: "Guest 6 (Maintenance)" },
+                { index: 7, name: "Guest 7 (Super Admin)" },
               ].map((g) => {
                 const isLoadingThis = guestLoading === g.index;
                 return (
@@ -423,18 +474,20 @@ export default function LoginScreen() {
                     onPress={() => handleGuestLogin(g.index)}
                     style={[styles.guestItem, guestLoading !== null && styles.guestItemDisabled]}
                     activeOpacity={0.85}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Sign in as ${g.name}`}
                   >
                     <View style={styles.guestItemLeft}>
                       <View style={styles.guestAvatar}>
-                        <Ionicons name="person" size={20} color="#facc15" />
+                        <Ionicons name="person" size={20} color={colors.gold} />
                       </View>
-                      <View>
-                        <Text style={styles.guestItemName}>{g.name}</Text>
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={styles.guestItemName} numberOfLines={1}>{g.name}</Text>
                         <Text style={styles.guestItemStatus}>Ready to Play</Text>
                       </View>
                     </View>
                     {isLoadingThis ? (
-                      <ActivityIndicator size="small" color="#facc15" />
+                      <ActivityIndicator size="small" color={colors.gold} />
                     ) : (
                       <View style={styles.guestItemEnter}>
                         <Text style={styles.guestItemEnterText}>Enter →</Text>
@@ -443,7 +496,7 @@ export default function LoginScreen() {
                   </TouchableOpacity>
                 );
               })}
-            </View>
+            </ScrollView>
 
             <Button
               label="Cancel"
@@ -522,6 +575,9 @@ const styles = StyleSheet.create({
     borderColor: colors.dangerSoft, backgroundColor: 'rgba(255, 59, 92, 0.08)',
     ...(Platform.OS === 'web' ? ({ outlineStyle: 'none', outlineWidth: 0, boxShadow: 'none' } as any) : {}),
   },
+  inputFocused: {
+    borderColor: colors.primary,
+  },
 
   cardFooter: { marginTop: 32, alignItems: 'center' },
   footerInfo: { color: colors.textMuted, fontSize: 12, textAlign: 'center', lineHeight: 18 },
@@ -547,6 +603,7 @@ const styles = StyleSheet.create({
   guestCard: {
     width: "100%",
     maxWidth: 440,
+    maxHeight: "90%",
     backgroundColor: "#0d1326",
     borderRadius: 28,
     borderWidth: 1,
@@ -581,7 +638,11 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   guestCloseBtn: {
-    padding: 6,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
   },
   guestHint: {
     color: "rgba(255, 255, 255, 0.65)",
@@ -589,9 +650,12 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     lineHeight: 18,
   },
+  guestScroll: {
+    maxHeight: 420,
+    marginBottom: 24,
+  },
   guestList: {
     gap: 10,
-    marginBottom: 24,
   },
   guestItem: {
     backgroundColor: "rgba(15, 23, 42, 0.6)",
@@ -603,11 +667,14 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: space.sm,
   },
   guestItemDisabled: {
     opacity: 0.5,
   },
   guestItemLeft: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: "row",
     alignItems: "center",
     gap: space.md,
@@ -658,18 +725,18 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   topRightBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: 'rgba(17, 17, 21, 0.85)',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
+    borderColor: colors.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
     ...(Platform.OS === 'web' ? { backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', cursor: 'pointer' } as any : {}),
   },
   topRightBtnActive: {
     borderColor: 'rgba(0, 218, 243, 0.5)',
-    backgroundColor: 'rgba(0, 218, 243, 0.15)',
+    backgroundColor: colors.tintPrimaryStrong,
   },
 });

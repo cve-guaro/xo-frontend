@@ -4,7 +4,7 @@
 // - Left: Live ETB Wallet balance + Wallet Actions Menu trigger (DEPOSIT & WITHDRAW)
 // - Right: Language switcher, Notifications bell, App Download, and User profile chip
 // - Clean, unconstrained horizontal spacing that never feels cramped on resize
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   View,
   Text,
@@ -13,6 +13,7 @@ import {
   useWindowDimensions,
   Modal,
   Pressable,
+  Platform,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { haptics } from "../../lib/haptcs";
@@ -60,6 +61,16 @@ export default function DesktopHeader({
   // Wallet action modal state
   const [walletMenuVisible, setWalletMenuVisible] = useState(false);
   const accountBanned = isAccountBanned(user);
+  const isEN = language !== "am";
+
+  useEffect(() => {
+    if (Platform.OS !== "web" || typeof window === "undefined" || !walletMenuVisible) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setWalletMenuVisible(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [walletMenuVisible]);
 
   const displayBalance =
     balance !== undefined
@@ -84,15 +95,21 @@ export default function DesktopHeader({
   };
 
   const roleTag =
-    user?.role === "admin" ||
-    user?.role === "superadmin" ||
-    user?.is_superadmin ||
-    (user as any)?.is_admin
+    user?.role === "maintenance" || user?.role === "maintenance_admin"
+      ? " (Maintenance)"
+      : user?.role === "superadmin" || user?.is_superadmin
+      ? " (Super Admin)"
+      : user?.role === "admin" || (user as any)?.is_admin
       ? " (Admin)"
       : "";
 
   const rawName = user?.display_name || user?.username || "Player";
-  const displayName = rawName.toLowerCase().includes("(admin)") ? rawName : `${rawName}${roleTag}`;
+  const displayName =
+    rawName.toLowerCase().includes("(admin)") ||
+    rawName.toLowerCase().includes("(super admin)") ||
+    rawName.toLowerCase().includes("(maintenance)")
+      ? rawName
+      : `${rawName}${roleTag}`;
   const usernameDisplay = user?.username ? `@${user.username}` : "";
 
   return (
@@ -104,7 +121,7 @@ export default function DesktopHeader({
           style={s.balancePill}
           activeOpacity={0.85}
           accessibilityRole="button"
-          accessibilityLabel="Open wallet menu"
+          accessibilityLabel={isEN ? "Open wallet menu" : "የቦርሳ ዝርዝር ክፈት"}
         >
           <Text style={s.balanceAmount}>
             {displayBalance.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })} ETB
@@ -130,7 +147,7 @@ export default function DesktopHeader({
             style={s.languageButton}
             activeOpacity={0.85}
             accessibilityRole="button"
-            accessibilityLabel="Switch language"
+            accessibilityLabel={isEN ? "Switch language" : "ቋንቋ ቀይር"}
           >
             <Ionicons name="globe-outline" size={16} color={colors.textMuted} style={{ marginRight: space.xs }} />
             <Text style={s.languageText}>
@@ -151,7 +168,7 @@ export default function DesktopHeader({
           style={s.iconButton}
           activeOpacity={0.85}
           accessibilityRole="button"
-          accessibilityLabel="Notifications"
+          accessibilityLabel={isEN ? "Notifications" : "ማሳወቂያዎች"}
         >
           <Ionicons name="notifications" size={18} color={colors.textMuted} />
           {unreadCount > 0 && <View style={s.unreadDot} />}
@@ -169,7 +186,7 @@ export default function DesktopHeader({
           style={s.iconButton}
           activeOpacity={0.85}
           accessibilityRole="button"
-          accessibilityLabel="Download app"
+          accessibilityLabel={isEN ? "Download app" : "መተግበሪያ አውርድ"}
         >
           <Ionicons name="download-outline" size={18} color={colors.textMuted} />
         </TouchableOpacity>
@@ -186,7 +203,7 @@ export default function DesktopHeader({
           style={s.profilePill}
           activeOpacity={0.85}
           accessibilityRole="button"
-          accessibilityLabel="View profile"
+          accessibilityLabel={isEN ? "View profile" : "መገለጫ እይ"}
         >
           <View style={s.avatarWrap}>
             <Avatar
@@ -228,9 +245,9 @@ export default function DesktopHeader({
           <Pressable style={s.walletModalCard} onPress={(e) => e.stopPropagation()}>
             {/* Modal Header */}
             <View style={s.walletModalHeader}>
-              <View>
-                <Text style={s.walletModalKicker}>Wallet actions</Text>
-                <Text style={s.walletModalBalance}>
+              <View style={{ flex: 1, minWidth: 0, marginRight: space.md }}>
+                <Text style={s.walletModalKicker}>{isEN ? "Wallet actions" : "የቦርሳ አማራጮች"}</Text>
+                <Text style={s.walletModalBalance} numberOfLines={1}>
                   {displayBalance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB
                 </Text>
               </View>
@@ -238,7 +255,7 @@ export default function DesktopHeader({
                 onPress={() => setWalletMenuVisible(false)}
                 style={s.walletModalCloseBtn}
                 accessibilityRole="button"
-                accessibilityLabel="Close wallet menu"
+                accessibilityLabel={isEN ? "Close wallet menu" : "የቦርሳ ዝርዝር ዝጋ"}
               >
                 <Ionicons name="close" size={18} color={colors.textMuted} />
               </TouchableOpacity>
@@ -253,16 +270,18 @@ export default function DesktopHeader({
                 style={[s.walletActionRow, accountBanned && { opacity: 0.45 }]}
                 activeOpacity={0.85}
                 accessibilityRole="button"
-                accessibilityLabel="Deposit funds"
+                accessibilityLabel={isEN ? "Deposit funds" : "ገንዘብ አስገባ"}
                 accessibilityState={{ disabled: accountBanned }}
               >
                 <View style={[s.walletActionIconBox, { backgroundColor: colors.tintPrimary, borderColor: colors.primary }]}>
                   <Ionicons name="arrow-down-circle" size={24} color={colors.primary} />
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={s.walletActionTitle}>Deposit funds</Text>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={s.walletActionTitle}>{isEN ? "Deposit funds" : "ገንዘብ አስገባ"}</Text>
                   <Text style={s.walletActionSubtitle}>
-                    {accountBanned ? "Unavailable while account is banned" : "Top up via Chapa or Telebirr"}
+                    {accountBanned
+                      ? (isEN ? "Unavailable while account is banned" : "መለያው በታገደበት ጊዜ አይገኝም")
+                      : (isEN ? "Top up via Chapa or Telebirr" : "በቻፓ ወይም በቴሌብር ይሙሉ")}
                   </Text>
                 </View>
                 <Ionicons name="chevron-forward" size={18} color={colors.primary} />
@@ -275,16 +294,18 @@ export default function DesktopHeader({
                 style={[s.walletActionRow, accountBanned && { opacity: 0.45 }]}
                 activeOpacity={0.85}
                 accessibilityRole="button"
-                accessibilityLabel="Withdraw funds"
+                accessibilityLabel={isEN ? "Withdraw funds" : "ገንዘብ አውጣ"}
                 accessibilityState={{ disabled: accountBanned }}
               >
                 <View style={[s.walletActionIconBox, { backgroundColor: colors.tintSuccess, borderColor: colors.success }]}>
                   <Ionicons name="arrow-up-circle" size={24} color={colors.success} />
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={s.walletActionTitle}>Withdraw funds</Text>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={s.walletActionTitle}>{isEN ? "Withdraw funds" : "ገንዘብ አውጣ"}</Text>
                   <Text style={s.walletActionSubtitle}>
-                    {accountBanned ? "Unavailable while account is banned" : "Payout to your bank or phone account"}
+                    {accountBanned
+                      ? (isEN ? "Unavailable while account is banned" : "መለያው በታገደበት ጊዜ አይገኝም")
+                      : (isEN ? "Payout to your bank or phone account" : "ወደ ባንክ ወይም ስልክ መለያዎ ያውጡ")}
                   </Text>
                 </View>
                 <Ionicons name="chevron-forward" size={18} color={colors.success} />
@@ -300,9 +321,9 @@ export default function DesktopHeader({
 const s = StyleSheet.create({
   header: {
     height: 64,
-    backgroundColor: "#060613",
+    backgroundColor: "#0A0D14",
     borderBottomWidth: 1,
-    borderBottomColor: "rgba(255,255,255,0.06)",
+    borderBottomColor: "#202738",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",

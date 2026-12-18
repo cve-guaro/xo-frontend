@@ -2,6 +2,7 @@ import React from "react";
 import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import SpinWheel from "../game/SpinWheel";
+import Avatar from "../ui/Avatar";
 
 export type Move = {
   index: number;
@@ -32,6 +33,7 @@ export interface HistoryDetailPanelProps {
   selectedRps?: any | null;
   myId?: string | null;
   user: any;
+  isEN?: boolean;
   onCloseSpin: () => void;
   onCloseGame: () => void;
   onCloseRps?: () => void;
@@ -79,12 +81,28 @@ function getBoardForStep(moves: Move[], step: number) {
   return board;
 }
 
+function OutcomeBadge({ isWin, isSpin = false, isEN = true }: { isWin: boolean; isSpin?: boolean; isEN?: boolean }) {
+  const color = isWin ? "#34D399" : isSpin ? "#94A3B8" : "#F87171";
+  const bg = isWin ? "rgba(52, 211, 153, 0.14)" : isSpin ? "rgba(148, 163, 184, 0.12)" : "rgba(248, 113, 113, 0.12)";
+  const border = isWin ? "rgba(52, 211, 153, 0.35)" : isSpin ? "rgba(148, 163, 184, 0.25)" : "rgba(248, 113, 113, 0.30)";
+  const icon = isWin ? "trophy" : isSpin ? "disc-outline" : "close-circle-outline";
+  const label = isWin ? (isEN ? "Winner" : "አሸናፊ") : isSpin ? (isEN ? "Played" : "ተጫውቷል") : (isEN ? "Defeat" : "ሽንፈት");
+
+  return (
+    <View style={[s.outcomeBadge, { backgroundColor: bg, borderColor: border }]}>
+      <Ionicons name={icon as any} size={15} color={color} />
+      <Text style={[s.outcomeText, { color }]}>{label}</Text>
+    </View>
+  );
+}
+
 export function HistoryDetailPanel({
   selectedRound,
   selectedGame,
   selectedRps,
   myId,
   user,
+  isEN = true,
   onCloseSpin,
   onCloseGame,
   onCloseRps,
@@ -100,8 +118,6 @@ export function HistoryDetailPanel({
       selectedRound.winner_id === myId ||
       selectedRound.winner_name === user?.username ||
       (selectedRound.is_winner !== undefined && selectedRound.is_winner);
-    const statusColor = isWin ? "#22c55e" : "#ef4444";
-    const statusText = isWin ? "VICTORY" : "DEFEAT";
     const modeLabel =
       selectedRound.mode_label || (selectedRound.config_id === 2 ? "Rail Spin" : "5-Player Spin");
     const pot = Number(selectedRound.pot_amount || 0);
@@ -122,126 +138,79 @@ export function HistoryDetailPanel({
 
     return (
       <View style={s.card}>
-        {/* Sidebar Header */}
-        <View style={s.leaderboardHeader}>
-          <Text style={s.leaderboardTitle}>ROUND DETAILS</Text>
-          <TouchableOpacity onPress={onCloseSpin}>
-            <Ionicons name="close" size={18} color="#8b93a7" />
+        <View style={s.panelHeader}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={s.panelTitle} numberOfLines={1}>{modeLabel}</Text>
+            <Text style={s.panelSubtitle}>{formatWhen(selectedRound.created_at)}</Text>
+          </View>
+          <TouchableOpacity
+            onPress={onCloseSpin}
+            style={s.closeIconBtn}
+            accessibilityRole="button"
+            accessibilityLabel={isEN ? "Close round details" : "ዝጋ"}
+          >
+            <Ionicons name="close" size={18} color="#CBD5E1" />
           </TouchableOpacity>
         </View>
 
-        {/* Outcome Badge Row */}
-        <View
-          style={{
-            flexDirection: "row",
-            justifyContent: "space-between",
-            alignItems: "center",
-            marginTop: 14,
-            marginBottom: 16,
-          }}
-        >
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <Ionicons name={isWin ? "trophy" : "skull"} size={16} color={statusColor} />
-            <Text style={[s.detailBadgeText, { color: statusColor }]}>{statusText}</Text>
-          </View>
+        <View style={s.badgeRow}>
+          <OutcomeBadge isWin={Boolean(isWin)} isSpin={!isWin} isEN={isEN} />
           <View style={s.modeBadge}>
-            <Text style={s.modeBadgeText}>{modeLabel.toUpperCase()}</Text>
+            <Text style={s.modeBadgeText}>{isEN ? "Spin & Win" : "ስፒን"}</Text>
           </View>
         </View>
 
-        {/* Prize Amount Showcase Banner */}
-        <View
-          style={{
-            backgroundColor: "rgba(34, 211, 238, 0.08)",
-            borderRadius: 16,
-            padding: 14,
-            borderWidth: 1,
-            borderColor: "rgba(34, 211, 238, 0.25)",
-            marginBottom: 16,
-            alignItems: "center",
-          }}
-        >
-          <Text style={{ color: "#8b93a7", fontSize: 10, fontWeight: "800", letterSpacing: 1 }}>
-            TOTAL PRIZE
-          </Text>
-          <Text
-            style={{
-              color: "#22d3ee",
-              fontSize: 28,
-              fontWeight: "900",
-              marginTop: 2,
-              fontFamily: "Inter, sans-serif",
-            }}
-          >
-            ETB {prize.toLocaleString()}
-          </Text>
+        <View style={s.prizeShowcase}>
+          <Text style={s.showcaseLabel}>{isEN ? "Total prize" : "ጠቅላላ ሽልማት"}</Text>
+          <Text style={s.showcaseAmount}>{prize.toLocaleString()} ETB</Text>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 }}>
-            <Ionicons name="trophy" size={13} color="#f5b642" />
-            <Text style={{ color: "#f5b642", fontSize: 12, fontWeight: "700" }}>
-              Winner: @{selectedRound.winner_name || "—"}
+            <Ionicons name="trophy" size={13} color="#F5B642" />
+            <Text style={s.showcaseWinner}>
+              @{selectedRound.winner_name || "—"}
             </Text>
           </View>
         </View>
 
-        {/* Stat Lines */}
         <View style={s.statLinesGroup}>
           <View style={s.statLineRow}>
-            <Text style={s.statLineLabel}>POT AMOUNT</Text>
-            <Text style={s.statLineVal}>ETB {pot.toLocaleString()}</Text>
+            <Text style={s.statLineLabel}>{isEN ? "Pot amount" : "ጠቅላላ ገንዘብ"}</Text>
+            <Text style={s.statLineVal}>{pot.toLocaleString()} ETB</Text>
           </View>
           <View style={s.statLineRow}>
-            <Text style={s.statLineLabel}>ENTRY FEE</Text>
-            <Text style={s.statLineVal}>ETB {entryFee.toLocaleString()}</Text>
+            <Text style={s.statLineLabel}>{isEN ? "Entry stake" : "መግቢያ"}</Text>
+            <Text style={s.statLineVal}>{entryFee.toLocaleString()} ETB</Text>
           </View>
           <View style={s.statLineRow}>
-            <Text style={s.statLineLabel}>ROUND ID</Text>
+            <Text style={s.statLineLabel}>{isEN ? "Round ID" : "መለያ"}</Text>
             <Text style={s.statLineVal}>
-              #SPIN-
-              {String(selectedRound.round_id || selectedRound.id || "")
-                .slice(-6)
-                .toUpperCase()}
+              #SPIN-{String(selectedRound.round_id || selectedRound.id || "").slice(-6).toUpperCase()}
             </Text>
-          </View>
-          <View style={s.statLineRow}>
-            <Text style={s.statLineLabel}>DATE & TIME</Text>
-            <Text style={s.statLineVal}>{formatWhen(selectedRound.created_at)}</Text>
           </View>
         </View>
 
-        {/* Participants / List of Users */}
-        <Text style={[s.boardTitleHeader, { marginTop: 14, marginBottom: 8 }]}>
-          PARTICIPANTS ({mappedPlayers.length})
+        <Text style={s.sectionHeader}>
+          {isEN ? `Participants (${mappedPlayers.length})` : `ተሳታፊዎች (${mappedPlayers.length})`}
         </Text>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 16 }}>
+        <View style={s.playersWrap}>
           {mappedPlayers.map((p: any, idx: number) => {
             const isWinner = p.username === selectedRound.winner_name;
             return (
               <View
                 key={p.userId || idx}
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 5,
-                  backgroundColor: isWinner ? "rgba(52, 211, 153, 0.12)" : "rgba(255, 255, 255, 0.04)",
-                  borderWidth: 1,
-                  borderColor: isWinner ? "rgba(52, 211, 153, 0.35)" : "rgba(255, 255, 255, 0.07)",
-                  paddingHorizontal: 10,
-                  paddingVertical: 5,
-                  borderRadius: 10,
-                }}
+                style={[
+                  s.playerChip,
+                  isWinner && {
+                    backgroundColor: "rgba(52, 211, 153, 0.12)",
+                    borderColor: "rgba(52, 211, 153, 0.35)",
+                  },
+                ]}
               >
                 <Ionicons
-                  name={isWinner ? "trophy" : "person"}
+                  name={isWinner ? "trophy" : "person-outline"}
                   size={12}
-                  color={isWinner ? "#34d399" : "#8b93a7"}
+                  color={isWinner ? "#34D399" : "#94A3B8"}
                 />
-                <Text
-                  style={{
-                    color: isWinner ? "#34d399" : "#e2e8f0",
-                    fontSize: 11,
-                    fontWeight: "700",
-                  }}
-                >
+                <Text style={[s.playerChipText, isWinner && { color: "#34D399" }]}>
                   {p.username}
                 </Text>
               </View>
@@ -249,8 +218,7 @@ export function HistoryDetailPanel({
           })}
         </View>
 
-        {/* Spin Wheel Replay Section */}
-        <Text style={[s.boardTitleHeader, { marginBottom: 6 }]}>SPIN REPLAY</Text>
+        <Text style={[s.sectionHeader, { marginBottom: 6 }]}>{isEN ? "Wheel replay" : "ድጋሚ እይታ"}</Text>
         <View style={{ alignItems: "center", justifyContent: "center", marginVertical: 8 }}>
           <SpinWheel
             size={180}
@@ -263,22 +231,25 @@ export function HistoryDetailPanel({
           />
         </View>
 
-        {/* Replay Controls (Play/Pause, Reset) */}
         <View style={s.replayControlsRow}>
           <TouchableOpacity
             onPress={() => setIsSpinReplayPlaying(false)}
             style={s.replayControlBtn}
             activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel={isEN ? "Reset spin replay" : "እንደገና አስጀምር"}
           >
-            <Ionicons name="refresh" size={16} color="#fff" />
+            <Ionicons name="refresh" size={16} color="#FFFFFF" />
           </TouchableOpacity>
 
           <TouchableOpacity
             onPress={() => setIsSpinReplayPlaying((prev) => !prev)}
             style={[s.replayControlBtn, s.replayPlayBtn]}
             activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel={isSpinReplayPlaying ? "Pause spin replay" : "Play spin replay"}
           >
-            <Ionicons name={isSpinReplayPlaying ? "pause" : "play"} size={18} color="#0a0e1a" />
+            <Ionicons name={isSpinReplayPlaying ? "pause" : "play"} size={18} color="#060613" />
           </TouchableOpacity>
         </View>
       </View>
@@ -291,8 +262,6 @@ export function HistoryDetailPanel({
       (selectedGame.is_winner === undefined &&
         selectedGame.winner != null &&
         String(selectedGame.winner).toLowerCase() === String(myId || "").toLowerCase());
-    const statusColor = isWin ? "#22c55e" : "#ef4444";
-    const statusText = isWin ? "VICTORY" : "DEFEAT";
     const isPlayerX = selectedGame.players && selectedGame.players[0] === myId;
     const myMark = isPlayerX ? "X" : "O";
     const oppMark = myMark === "X" ? "O" : "X";
@@ -302,95 +271,78 @@ export function HistoryDetailPanel({
     const duration = getDuration(selectedGame.created_at, selectedGame.finished_at);
     const roomId = `XO-${selectedGame.id.slice(-4).toUpperCase()}`;
     const boardState = getBoardForStep(selectedGame.moves, currentMoveStep);
+    const stake = Number(selectedGame.bet_amount || 0);
+    const prize = isWin ? Math.round(stake * 1.6) : 0;
 
     return (
       <View style={s.card}>
-        {/* Sidebar Header */}
-        <View style={s.leaderboardHeader}>
-          <Text style={s.leaderboardTitle}>MATCH DETAILS</Text>
-          <TouchableOpacity onPress={onCloseGame}>
-            <Ionicons name="close" size={18} color="#8b93a7" />
+        <View style={s.panelHeader}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={s.panelTitle}>{isEN ? "XO Battle 1v1" : "XO 1v1"}</Text>
+            <Text style={s.panelSubtitle}>{formatWhen(selectedGame.created_at)}</Text>
+          </View>
+          <TouchableOpacity
+            onPress={onCloseGame}
+            style={s.closeIconBtn}
+            accessibilityRole="button"
+            accessibilityLabel={isEN ? "Close match details" : "ዝጋ"}
+          >
+            <Ionicons name="close" size={18} color="#CBD5E1" />
           </TouchableOpacity>
         </View>
 
-        {/* Outcome Badge Row */}
-        <View
-          style={{
-            flexDirection: "row",
-            justifyContent: "space-between",
-            alignItems: "center",
-            marginTop: 14,
-            marginBottom: 20,
-          }}
-        >
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <Ionicons name={isWin ? "trophy" : "skull"} size={16} color={statusColor} />
-            <Text style={[s.detailBadgeText, { color: statusColor }]}>{statusText}</Text>
-          </View>
+        <View style={s.badgeRow}>
+          <OutcomeBadge isWin={Boolean(isWin)} isEN={isEN} />
           <View style={s.modeBadge}>
-            <Text style={s.modeBadgeText}>
-              {selectedGame.bet_amount >= 1000
-                ? "LEGEND"
-                : selectedGame.bet_amount >= 100
-                ? "PRO"
-                : "STARTER"}
-            </Text>
+            <Text style={s.modeBadgeText}>{roomId}</Text>
           </View>
         </View>
 
         {/* Opponent VS card */}
         <View style={s.sideVsContainer}>
-          <View style={{ alignItems: "center", width: 90 }}>
-            <View style={s.sideAvatar}>
-              <Text style={s.sideAvatarText}>
-                {user?.username ? user.username.slice(0, 1).toUpperCase() : "M"}
-              </Text>
-            </View>
+          <View style={s.vsPlayerCol}>
+            <Avatar uri={user?.avatar} name={user?.username || "You"} size={38} />
             <Text style={s.sidePlayerName} numberOfLines={1}>
-              @{user?.username || (user?.number ? `User ${user.number.slice(-4)}` : "Set Your Name")}
+              @{user?.username || "You"}
             </Text>
-            <Text style={s.sideMarkIndicator}>Mark: {myMark}</Text>
+            <Text style={[s.sideMarkIndicator, { color: "#00DAF3" }]}>{myMark}</Text>
           </View>
 
-          <Text style={s.sideVsText}>VS</Text>
+          <View style={s.vsCenterBadge}>
+            <Text style={s.sideVsText}>VS</Text>
+          </View>
 
-          <View style={{ alignItems: "center", width: 90 }}>
-            <View style={[s.sideAvatar, { backgroundColor: "#f5b642" }]}>
-              <Text style={s.sideAvatarText}>{opponentName.slice(0, 1).toUpperCase()}</Text>
-            </View>
+          <View style={s.vsPlayerCol}>
+            <Avatar name={opponentName} size={38} />
             <Text style={s.sidePlayerName} numberOfLines={1}>
               @{opponentName}
             </Text>
-            <Text style={s.sideMarkIndicator}>Mark: {oppMark}</Text>
+            <Text style={[s.sideMarkIndicator, { color: "#F5B642" }]}>{oppMark}</Text>
           </View>
         </View>
 
-        {/* Stat Lines */}
         <View style={s.statLinesGroup}>
           <View style={s.statLineRow}>
-            <Text style={s.statLineLabel}>BET AMOUNT</Text>
-            <Text style={s.statLineVal}>ETB {selectedGame.bet_amount}</Text>
+            <Text style={s.statLineLabel}>{isEN ? "Stake" : "ውርርድ"}</Text>
+            <Text style={s.statLineVal}>{stake.toLocaleString()} ETB</Text>
           </View>
           <View style={s.statLineRow}>
-            <Text style={s.statLineLabel}>MATCH ID</Text>
-            <Text style={s.statLineVal}>#XO-{selectedGame.id.slice(-8).toUpperCase()}</Text>
+            <Text style={s.statLineLabel}>{isEN ? "Result" : "ውጤት"}</Text>
+            <Text style={[s.statLineVal, { color: isWin ? "#34D399" : "#94A3B8" }]}>
+              {isWin ? `+${prize.toLocaleString()} ETB` : `-${stake.toLocaleString()} ETB`}
+            </Text>
           </View>
           <View style={s.statLineRow}>
-            <Text style={s.statLineLabel}>ROOM ID</Text>
-            <Text style={s.statLineVal}>{roomId}</Text>
-          </View>
-          <View style={s.statLineRow}>
-            <Text style={s.statLineLabel}>DURATION</Text>
+            <Text style={s.statLineLabel}>{isEN ? "Duration" : "ቆይታ"}</Text>
             <Text style={s.statLineVal}>{duration}</Text>
           </View>
           <View style={s.statLineRow}>
-            <Text style={s.statLineLabel}>DATE & TIME</Text>
-            <Text style={s.statLineVal}>{formatWhen(selectedGame.created_at)}</Text>
+            <Text style={s.statLineLabel}>{isEN ? "Match ID" : "መለያ"}</Text>
+            <Text style={s.statLineVal}>#XO-{selectedGame.id.slice(-6).toUpperCase()}</Text>
           </View>
         </View>
 
-        {/* Game Board grid */}
-        <Text style={s.boardTitleHeader}>GAME BOARD</Text>
+        <Text style={s.sectionHeader}>{isEN ? "Board replay" : "የቦርድ ድጋሚ እይታ"}</Text>
         <View style={s.boardContainerCenter}>
           <View style={s.boardGrid}>
             {boardState.map((cell, idx) => {
@@ -420,12 +372,12 @@ export function HistoryDetailPanel({
           </View>
         </View>
 
-        {/* Step Indicator */}
         <Text style={s.replayStepText}>
-          Move {currentMoveStep} of {selectedGame.moves ? selectedGame.moves.length : 0}
+          {isEN
+            ? `Move ${currentMoveStep} of ${selectedGame.moves ? selectedGame.moves.length : 0}`
+            : `እንቅስቃሴ ${currentMoveStep} ከ ${selectedGame.moves ? selectedGame.moves.length : 0}`}
         </Text>
 
-        {/* Replay Controls (Backward, Play/Pause, Forward) */}
         <View style={s.replayControlsRow}>
           <TouchableOpacity
             onPress={() => {
@@ -434,13 +386,16 @@ export function HistoryDetailPanel({
             }}
             style={s.replayControlBtn}
             activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel={isEN ? "Previous move" : "ቀዳሚ"}
           >
-            <Ionicons name="play-back" size={16} color="#fff" />
+            <Ionicons name="play-back" size={16} color="#FFFFFF" />
           </TouchableOpacity>
 
           <TouchableOpacity
             onPress={() => {
-              if (currentMoveStep >= selectedGame.moves.length) {
+              const total = selectedGame.moves?.length || 0;
+              if (currentMoveStep >= total) {
                 setCurrentMoveStep(0);
                 setIsPlayingReplay(true);
               } else {
@@ -449,19 +404,23 @@ export function HistoryDetailPanel({
             }}
             style={[s.replayControlBtn, s.replayPlayBtn]}
             activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel={isPlayingReplay ? "Pause replay" : "Play replay"}
           >
-            <Ionicons name={isPlayingReplay ? "pause" : "play"} size={18} color="#0a0e1a" />
+            <Ionicons name={isPlayingReplay ? "pause" : "play"} size={18} color="#060613" />
           </TouchableOpacity>
 
           <TouchableOpacity
             onPress={() => {
               setIsPlayingReplay(false);
-              setCurrentMoveStep((prev) => Math.min(selectedGame.moves.length, prev + 1));
+              setCurrentMoveStep((prev) => Math.min(selectedGame.moves?.length || 0, prev + 1));
             }}
             style={s.replayControlBtn}
             activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel={isEN ? "Next move" : "ቀጣይ"}
           >
-            <Ionicons name="play-forward" size={16} color="#fff" />
+            <Ionicons name="play-forward" size={16} color="#FFFFFF" />
           </TouchableOpacity>
         </View>
       </View>
@@ -470,8 +429,6 @@ export function HistoryDetailPanel({
 
   if (selectedRps) {
     const isWin = String(selectedRps.winner_id || "").toLowerCase() === String(myId || "").toLowerCase();
-    const statusColor = isWin ? "#22c55e" : "#ef4444";
-    const statusText = isWin ? "VICTORY" : "DEFEAT";
     const isP1 = String(selectedRps.player_1 || "").toLowerCase() === String(myId || "").toLowerCase();
     const myName = isP1
       ? selectedRps.p1_username || user?.username || "You"
@@ -484,95 +441,72 @@ export function HistoryDetailPanel({
     const stake = Number(selectedRps.stake_amount || 0);
     const prize = Number(selectedRps.prize_amount || 0);
     const pot = Number(selectedRps.pot_amount || stake * 2);
-    const matchId = `RPS-${String(selectedRps.id || "").slice(-4).toUpperCase()}`;
+    const matchId = `#RPS-${String(selectedRps.id || "").slice(-4).toUpperCase()}`;
 
     return (
       <View style={s.card}>
-        {/* Sidebar Header */}
-        <View style={s.leaderboardHeader}>
-          <Text style={s.leaderboardTitle}>RPS MATCH DETAILS</Text>
-          <TouchableOpacity onPress={onCloseRps || onCloseGame}>
-            <Ionicons name="close" size={18} color="#8b93a7" />
+        <View style={s.panelHeader}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={s.panelTitle}>{isEN ? "Rock Paper Scissors" : "RPS ጨዋታ"}</Text>
+            <Text style={s.panelSubtitle}>{formatWhen(selectedRps.created_at)}</Text>
+          </View>
+          <TouchableOpacity
+            onPress={onCloseRps || onCloseGame}
+            style={s.closeIconBtn}
+            accessibilityRole="button"
+            accessibilityLabel={isEN ? "Close RPS match details" : "ዝጋ"}
+          >
+            <Ionicons name="close" size={18} color="#CBD5E1" />
           </TouchableOpacity>
         </View>
 
-        {/* Outcome Badge Row */}
-        <View
-          style={{
-            flexDirection: "row",
-            justifyContent: "space-between",
-            alignItems: "center",
-            marginTop: 14,
-            marginBottom: 16,
-          }}
-        >
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <Ionicons name={isWin ? "trophy" : "skull"} size={16} color={statusColor} />
-            <Text style={[s.detailBadgeText, { color: statusColor }]}>
-              {statusText}
-            </Text>
-          </View>
-          <View style={[s.modeBadge, { backgroundColor: "rgba(0, 218, 243, 0.15)", borderColor: "rgba(0, 218, 243, 0.3)" }]}>
-            <Text style={[s.modeBadgeText, { color: "#00DAF3" }]}>BEST OF 3</Text>
+        <View style={s.badgeRow}>
+          <OutcomeBadge isWin={Boolean(isWin)} isEN={isEN} />
+          <View style={s.modeBadge}>
+            <Text style={s.modeBadgeText}>{isEN ? "Best of 3" : "ከ 3 ምርጥ"}</Text>
           </View>
         </View>
 
-        {/* Opponent VS card */}
         <View style={s.sideVsContainer}>
-          <View style={{ alignItems: "center", width: 90 }}>
-            <View style={[s.sideAvatar, { backgroundColor: "rgba(0, 218, 243, 0.2)" }]}>
-              <Text style={[s.sideAvatarText, { color: "#00DAF3" }]}>
-                {myName.slice(0, 1).toUpperCase()}
-              </Text>
-            </View>
+          <View style={s.vsPlayerCol}>
+            <Avatar uri={user?.avatar} name={myName} size={38} />
             <Text style={s.sidePlayerName} numberOfLines={1}>
               @{myName}
             </Text>
-            <Text style={[s.sideMarkIndicator, { color: "#00DAF3", fontWeight: "900" }]}>
-              Score: {myScore}
-            </Text>
+            <Text style={[s.sideMarkIndicator, { color: "#00DAF3" }]}>{myScore}</Text>
           </View>
 
-          <Text style={s.sideVsText}>VS</Text>
+          <View style={s.vsCenterBadge}>
+            <Text style={s.sideVsText}>{myScore} - {oppScore}</Text>
+          </View>
 
-          <View style={{ alignItems: "center", width: 90 }}>
-            <View style={[s.sideAvatar, { backgroundColor: "rgba(255, 23, 68, 0.2)" }]}>
-              <Text style={[s.sideAvatarText, { color: "#FF1744" }]}>
-                {oppName.slice(0, 1).toUpperCase()}
-              </Text>
-            </View>
+          <View style={s.vsPlayerCol}>
+            <Avatar name={oppName} size={38} />
             <Text style={s.sidePlayerName} numberOfLines={1}>
               @{oppName}
             </Text>
-            <Text style={[s.sideMarkIndicator, { color: "#FF1744", fontWeight: "900" }]}>
-              Score: {oppScore}
-            </Text>
+            <Text style={[s.sideMarkIndicator, { color: "#F87171" }]}>{oppScore}</Text>
           </View>
         </View>
 
-        {/* Stat Lines */}
         <View style={s.statLinesGroup}>
           <View style={s.statLineRow}>
-            <Text style={s.statLineLabel}>STAKE AMOUNT</Text>
-            <Text style={s.statLineVal}>ETB {stake}</Text>
+            <Text style={s.statLineLabel}>{isEN ? "Stake" : "ውርርድ"}</Text>
+            <Text style={s.statLineVal}>{stake.toLocaleString()} ETB</Text>
           </View>
           <View style={s.statLineRow}>
-            <Text style={s.statLineLabel}>TOTAL POT</Text>
-            <Text style={[s.statLineVal, { color: "#f5b642" }]}>ETB {pot}</Text>
+            <Text style={s.statLineLabel}>{isEN ? "Total pot" : "ጠቅላላ ገንዘብ"}</Text>
+            <Text style={[s.statLineVal, { color: "#F5B642" }]}>{pot.toLocaleString()} ETB</Text>
           </View>
           <View style={s.statLineRow}>
-            <Text style={s.statLineLabel}>PRIZE AWARDED</Text>
-            <Text style={[s.statLineVal, { color: isWin ? "#22c55e" : "#8b93a7" }]}>
-              {isWin ? `+${prize} ETB` : "0 ETB"}
+            <Text style={s.statLineLabel}>{isEN ? "Prize" : "ሽልማት"}</Text>
+            <Text style={[s.statLineVal, { color: isWin ? "#34D399" : "#94A3B8" }]}>
+              {isWin ? `+${prize.toLocaleString()} ETB` : "0 ETB"}
             </Text>
           </View>
           <View style={s.statLineRow}>
-            <Text style={s.statLineLabel}>MATCH ID</Text>
+            <Text style={s.statLineLabel}>{isEN ? "Match ID" : "መለያ"}</Text>
             <Text style={s.statLineVal}>{matchId}</Text>
-          </View>
-          <View style={s.statLineRow}>
-            <Text style={s.statLineLabel}>DATE & TIME</Text>
-            <Text style={s.statLineVal}>{formatWhen(selectedRps.created_at)}</Text>
           </View>
         </View>
       </View>
@@ -580,17 +514,10 @@ export function HistoryDetailPanel({
   }
 
   return (
-    <View style={[s.card, { alignItems: "center", justifyContent: "center", minHeight: 400 }]}>
-      <Ionicons name="information-circle-outline" size={32} color="rgba(255,255,255,0.2)" />
-      <Text
-        style={{
-          color: "rgba(255,255,255,0.3)",
-          marginTop: 10,
-          fontSize: 13,
-          fontFamily: "Inter, sans-serif",
-        }}
-      >
-        Select a match to view details
+    <View style={[s.card, { alignItems: "center", justifyContent: "center", minHeight: 360 }]}>
+      <Ionicons name="information-circle-outline" size={32} color="rgba(255,255,255,0.22)" />
+      <Text style={{ color: "#64748B", marginTop: 10, fontSize: 13, fontWeight: "600" }}>
+        {isEN ? "Select a match to view details" : "ዝርዝሩን ለማየት ጨዋታ ይምረጡ"}
       </Text>
     </View>
   );
@@ -600,190 +527,257 @@ const s = StyleSheet.create({
   card: {
     flex: 1,
     backgroundColor: "#0D1320",
-    borderRadius: 16,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: "rgba(255, 255, 255, 0.08)",
     padding: 18,
   },
-  leaderboardHeader: {
+  panelHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 6,
+    gap: 10,
   },
-  leaderboardTitle: {
-    color: "#fff",
-    fontSize: 15,
+  panelTitle: {
+    color: "#FFFFFF",
+    fontSize: 17,
     fontWeight: "800",
-    letterSpacing: 0.5,
-    fontFamily: "Inter, sans-serif",
   },
-  detailBadgeText: {
-    fontSize: 15,
-    fontWeight: "900",
-    letterSpacing: 0.5,
-    fontFamily: "Inter, sans-serif",
+  panelSubtitle: {
+    color: "#8B8FA8",
+    fontSize: 12,
+    fontWeight: "500",
+    marginTop: 2,
+  },
+  closeIconBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#16162A",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.08)",
+  },
+  badgeRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginTop: 14,
+    marginBottom: 16,
+  },
+  outcomeBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  outcomeText: {
+    fontSize: 12,
+    fontWeight: "700",
   },
   modeBadge: {
-    backgroundColor: "rgba(255, 255, 255, 0.06)",
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
+    backgroundColor: "#16162A",
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.1)",
+    borderColor: "rgba(255, 255, 255, 0.08)",
   },
   modeBadgeText: {
-    color: "#8b93a7",
-    fontSize: 10,
+    color: "#94A3B8",
+    fontSize: 11,
+    fontWeight: "700",
+  },
+  prizeShowcase: {
+    backgroundColor: "rgba(0, 218, 243, 0.07)",
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: "rgba(0, 218, 243, 0.22)",
+    marginBottom: 16,
+    alignItems: "center",
+  },
+  showcaseLabel: {
+    color: "#8B8FA8",
+    fontSize: 11,
+    fontWeight: "600",
+  },
+  showcaseAmount: {
+    color: "#00DAF3",
+    fontSize: 26,
     fontWeight: "800",
-    letterSpacing: 0.5,
-    fontFamily: "Inter, sans-serif",
+    marginTop: 2,
+  },
+  showcaseWinner: {
+    color: "#F5B642",
+    fontSize: 12.5,
+    fontWeight: "700",
   },
   statLinesGroup: {
-    gap: 12,
-    marginBottom: 20,
+    gap: 10,
+    marginBottom: 18,
+    backgroundColor: "#10141E",
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#202738",
+    padding: 14,
   },
   statLineRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+    gap: 12,
   },
   statLineLabel: {
-    color: "#8b93a7",
-    fontSize: 9,
-    fontWeight: "700",
-    letterSpacing: 0.5,
-    fontFamily: "Inter, sans-serif",
+    color: "#8B8FA8",
+    fontSize: 12,
+    fontWeight: "600",
   },
   statLineVal: {
-    color: "#fff",
+    color: "#FFFFFF",
+    fontSize: 13,
+    fontWeight: "700",
+    flexShrink: 1,
+    textAlign: "right",
+  },
+  sectionHeader: {
+    color: "#8B8FA8",
     fontSize: 12,
     fontWeight: "700",
-    fontFamily: "Inter, sans-serif",
+    marginBottom: 10,
   },
-  boardTitleHeader: {
-    color: "#8b93a7",
-    fontSize: 10,
-    fontWeight: "800",
-    letterSpacing: 1,
-    textTransform: "uppercase",
-    marginBottom: 12,
-    fontFamily: "Inter, sans-serif",
+  playersWrap: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+    marginBottom: 16,
+  },
+  playerChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: "#10141E",
+    borderWidth: 1,
+    borderColor: "#202738",
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 10,
+  },
+  playerChipText: {
+    color: "#E2E8F0",
+    fontSize: 11.5,
+    fontWeight: "600",
   },
   sideVsContainer: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: 16,
-    backgroundColor: "#0d1220",
+    justifyContent: "space-between",
+    gap: 10,
+    backgroundColor: "#10141E",
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "#1f2540",
+    borderColor: "#202738",
     paddingVertical: 14,
-    paddingHorizontal: 8,
-    marginBottom: 20,
+    paddingHorizontal: 12,
+    marginBottom: 16,
   },
-  sideAvatar: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: "#00BFFF",
+  vsPlayerCol: {
+    flex: 1,
     alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 6,
+    minWidth: 0,
+    gap: 4,
   },
-  sideAvatarText: {
-    color: "#fff",
-    fontSize: 12,
-    fontWeight: "900",
-    fontFamily: "Inter, sans-serif",
+  vsCenterBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: "rgba(255, 255, 255, 0.05)",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.08)",
   },
   sidePlayerName: {
-    color: "#fff",
-    fontSize: 11,
+    color: "#FFFFFF",
+    fontSize: 12,
     fontWeight: "700",
-    fontFamily: "Inter, sans-serif",
   },
   sideMarkIndicator: {
-    color: "#8b93a7",
-    fontSize: 9,
-    fontWeight: "600",
-    marginTop: 2,
-    fontFamily: "Inter, sans-serif",
+    fontSize: 12,
+    fontWeight: "800",
   },
   sideVsText: {
-    color: "#8b93a7",
-    fontSize: 10,
-    fontWeight: "900",
-    fontFamily: "Inter, sans-serif",
+    color: "#94A3B8",
+    fontSize: 11,
+    fontWeight: "800",
   },
   boardContainerCenter: {
     alignItems: "center",
-    marginBottom: 24,
+    marginBottom: 16,
   },
   boardGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    width: 220,
-    height: 220,
-    gap: 8,
+    width: 216,
+    height: 216,
+    gap: 6,
   },
   boardCell: {
     width: 68,
     height: 68,
-    backgroundColor: "#0d1220",
+    backgroundColor: "#0F172A",
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: "#1f2540",
+    borderColor: "#1E293B",
   },
   boardCellX: {
-    backgroundColor: "rgba(239, 68, 68, 0.15)",
-    borderColor: "rgba(239, 68, 68, 0.3)",
+    backgroundColor: "rgba(248, 113, 113, 0.14)",
+    borderColor: "rgba(248, 113, 113, 0.30)",
   },
   boardCellO: {
-    backgroundColor: "rgba(34, 197, 94, 0.15)",
-    borderColor: "rgba(34, 197, 94, 0.3)",
+    backgroundColor: "rgba(52, 211, 153, 0.14)",
+    borderColor: "rgba(52, 211, 153, 0.30)",
   },
   boardCellText: {
     fontSize: 24,
-    fontWeight: "900",
-    fontFamily: "Inter, sans-serif",
+    fontWeight: "800",
   },
   boardCellTextX: {
-    color: "#ef4444",
+    color: "#F87171",
   },
   boardCellTextO: {
-    color: "#22c55e",
+    color: "#34D399",
   },
   replayStepText: {
-    color: "#8b93a7",
-    fontSize: 11,
-    fontWeight: "700",
+    color: "#8B8FA8",
+    fontSize: 12,
+    fontWeight: "600",
     textAlign: "center",
-    marginBottom: 14,
-    fontFamily: "Inter, sans-serif",
+    marginBottom: 12,
   },
   replayControlsRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 16,
-    marginBottom: 20,
+    gap: 14,
+    marginBottom: 8,
   },
   replayControlBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "#12172a",
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "#0F172A",
     borderWidth: 1,
-    borderColor: "#1f2540",
+    borderColor: "#1E293B",
     alignItems: "center",
     justifyContent: "center",
   },
   replayPlayBtn: {
-    backgroundColor: "#22d3ee",
-    borderColor: "#22d3ee",
+    backgroundColor: "#00DAF3",
+    borderColor: "#00DAF3",
   },
 });

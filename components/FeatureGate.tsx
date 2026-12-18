@@ -4,7 +4,7 @@ import { useFeatures } from '../context/FeatureContext';
 import { useAuth } from '../context/authContext';
 import { AnimatedXoetLogo } from './ui/AnimatedXoetLogo';
 import { AdaptiveLoadingState } from './SkeletonLoading';
-import { colors } from '../theme/tokens';
+import { colors, type } from '../theme/tokens';
 import { PlatformStatusScreen } from './PlatformStatusScreen';
 
 export const FeatureGate: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -15,15 +15,31 @@ export const FeatureGate: React.FC<{ children: React.ReactNode }> = ({ children 
   // since the backend `Security.js` also allows them.
   const isMaintenanceAdmin = user?.role === 'superadmin' || user?.role === 'maintenance' || user?.role === 'maintenance_admin';
 
-  // Check if user is in the whitelist by phone number or username
+  // Check if user is in the whitelist by normalized phone number or username
   const isWhitelisted = (() => {
     if (!user || !lockdownWhitelist.length) return false;
-    const userNumber = (user as any)?.number ? String((user as any).number).replace(/\+/g, '') : '';
-    const username = user?.username || '';
-    return lockdownWhitelist.some(entry => {
-      const clean = String(entry).replace(/\+/g, '');
-      return (userNumber && clean === userNumber) || (username && clean === username);
+    const expandPhone = (raw: string) => {
+      const digits = String(raw || '').replace(/\D/g, '');
+      const out = new Set<string>([String(raw || '').trim().toLowerCase(), digits]);
+      if (/^251\d{9}$/.test(digits)) {
+        out.add(`0${digits.slice(3)}`);
+        out.add(`+${digits}`);
+      } else if (/^0\d{9}$/.test(digits)) {
+        out.add(`251${digits.slice(1)}`);
+        out.add(`+251${digits.slice(1)}`);
+      }
+      return Array.from(out).filter(Boolean);
+    };
+    const whitelistTokens = new Set<string>();
+    lockdownWhitelist.forEach((entry) => {
+      expandPhone(String(entry)).forEach((v) => whitelistTokens.add(v));
     });
+    const userNumber = (user as any)?.number ? String((user as any).number) : '';
+    const username = user?.username ? String(user.username).trim().toLowerCase() : '';
+    return (
+      expandPhone(userNumber).some((v) => whitelistTokens.has(v)) ||
+      (Boolean(username) && whitelistTokens.has(username))
+    );
   })();
 
   if (loading) {
@@ -67,11 +83,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 16,
-    backgroundColor: '#04040a',
+    backgroundColor: colors.bgDeep,
   },
   loadingText: {
-    color: '#94a3b8',
-    fontSize: 14,
+    color: colors.textMuted,
+    fontSize: type.body.fontSize,
     fontWeight: '500',
   },
 });

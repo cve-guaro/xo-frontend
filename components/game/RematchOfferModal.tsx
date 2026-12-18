@@ -9,6 +9,8 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { WebPressable } from "../WebPressable";
 import { haptics } from "../../lib/haptcs";
+import { useAuth } from "../../context/authContext";
+import { useReducedMotion } from "../../lib/motion";
 
 export interface RematchOfferModalProps {
   visible: boolean;
@@ -25,9 +27,14 @@ export const RematchOfferModal: React.FC<RematchOfferModalProps> = ({
   onAccept,
   onDecline,
 }) => {
+  const { language } = useAuth();
+  const isAM = language === "am";
+  const reducedMotion = useReducedMotion();
   const [countdown, setCountdown] = useState(10);
   const slideAnim = useRef(new Animated.Value(-120)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
+  const onDeclineRef = useRef(onDecline);
+  onDeclineRef.current = onDecline;
 
   useEffect(() => {
     if (!visible) {
@@ -36,26 +43,32 @@ export const RematchOfferModal: React.FC<RematchOfferModalProps> = ({
       setCountdown(10);
       return;
     }
-    // Slide in from top
-    Animated.parallel([
-      Animated.spring(slideAnim, { toValue: 0, speed: 14, bounciness: 8, useNativeDriver: Platform.OS !== "web" }),
-      Animated.timing(opacityAnim, { toValue: 1, duration: 200, useNativeDriver: Platform.OS !== "web" }),
-    ]).start();
+    if (reducedMotion) {
+      slideAnim.setValue(0);
+      opacityAnim.setValue(1);
+    } else {
+      // Slide in from top
+      Animated.parallel([
+        Animated.spring(slideAnim, { toValue: 0, speed: 14, bounciness: 8, useNativeDriver: Platform.OS !== "web" }),
+        Animated.timing(opacityAnim, { toValue: 1, duration: 200, useNativeDriver: Platform.OS !== "web" }),
+      ]).start();
+    }
 
     // 10s countdown
-    setCountdown(10);
+    let remaining = 10;
+    setCountdown(remaining);
     const timer = setInterval(() => {
-      setCountdown((prev) => {
-        if (prev <= 1) {
-          clearInterval(timer);
-          onDecline();
-          return 0;
-        }
-        return prev - 1;
-      });
+      remaining -= 1;
+      if (remaining <= 0) {
+        clearInterval(timer);
+        setCountdown(0);
+        onDeclineRef.current();
+      } else {
+        setCountdown(remaining);
+      }
     }, 1000);
     return () => clearInterval(timer);
-  }, [visible]);
+  }, [visible, reducedMotion, slideAnim, opacityAnim]);
 
   if (!visible) return null;
 
@@ -78,12 +91,15 @@ export const RematchOfferModal: React.FC<RematchOfferModalProps> = ({
           <View style={styles.iconBox}>
             <Ionicons name="game-controller" size={24} color="#00DAF3" />
           </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.titleText}>
-              {fromName || "Opponent"} wants a rematch!
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.titleText} numberOfLines={2}>
+              {isAM
+                ? `${fromName || "ተጋጣሚ"} እንደገና መጫወት ይፈልጋል`
+                : `${fromName || "Opponent"} wants a rematch`}
             </Text>
             <Text style={styles.subtitleText}>
-              Same stake: <Text style={styles.amountText}>ETB {Number(amount || 0).toLocaleString()}</Text>
+              {isAM ? "ተመሳሳይ ውርርድ: " : "Same stake: "}
+              <Text style={styles.amountText}>ETB {Number(amount || 0).toLocaleString()}</Text>
             </Text>
           </View>
 
@@ -111,9 +127,11 @@ export const RematchOfferModal: React.FC<RematchOfferModalProps> = ({
               onDecline();
             }}
             activeScale={0.96}
+            accessibilityRole="button"
+            accessibilityLabel={isAM ? "አትቀበል" : "Decline rematch"}
             style={styles.declineBtn}
           >
-            <Text style={styles.declineText}>Decline</Text>
+            <Text style={styles.declineText}>{isAM ? "አትቀበል" : "Decline"}</Text>
           </WebPressable>
 
           <WebPressable
@@ -122,10 +140,12 @@ export const RematchOfferModal: React.FC<RematchOfferModalProps> = ({
               onAccept();
             }}
             activeScale={0.96}
+            accessibilityRole="button"
+            accessibilityLabel={isAM ? "እንጫወት" : "Accept rematch"}
             style={styles.acceptBtn}
           >
             <Ionicons name="flash" size={17} color="#080c18" />
-            <Text style={styles.acceptText}>Let's Go!</Text>
+            <Text style={styles.acceptText}>{isAM ? "እንጫወት" : "Accept rematch"}</Text>
           </WebPressable>
         </View>
       </Animated.View>

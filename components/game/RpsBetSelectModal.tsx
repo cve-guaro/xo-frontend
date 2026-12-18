@@ -1,13 +1,6 @@
 // components/game/RpsBetSelectModal.tsx
-// ────────────────────────────────────────────────────────────────────────────
-// Pre-join Stake Selection Modal for Rock Paper Scissors.
-// Conforms strictly to XOET UI Quality Standard (Rules U1-U15):
-// - 4 clean stake choices only (10, 25, 50, 100 ETB)
-// - Dedicated RPS warm amber (#f59e0b) theme
-// - Single primary CTA: Find opponent
-// - No clutter, no redundant math, play-with-friend belongs strictly outside
-// ────────────────────────────────────────────────────────────────────────────
-import React, { useState } from "react";
+// XO RoomSheet-style smooth bottom sheet on mobile + centered modal on desktop for Rock Paper Scissors.
+import React, { useEffect, useState } from "react";
 import {
   View,
   Text,
@@ -15,11 +8,14 @@ import {
   TouchableOpacity,
   StyleSheet,
   Pressable,
+  Platform,
+  Animated,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { haptics } from "../../lib/haptcs";
 import { playTickSound } from "../../lib/pinTickAudio";
 import { BET_TIERS } from "../../lib/rps/rpsEngine";
+import { useSmoothModalSheet } from "../ui/useSmoothModalSheet";
 
 type RpsBetSelectModalProps = {
   visible: boolean;
@@ -43,16 +39,36 @@ export default function RpsBetSelectModal({
 }: RpsBetSelectModalProps) {
   const [selectedAmount, setSelectedAmount] = useState<number>(defaultAmount);
   const isAmharic = language === "am";
+  const { rendered, isDesktop, backdropOpacity, sheetTranslateY, modalScale } =
+    useSmoothModalSheet(visible);
+
+  useEffect(() => {
+    if (visible) {
+      setSelectedAmount(defaultAmount);
+    }
+  }, [visible, defaultAmount]);
+
+  useEffect(() => {
+    if (!visible || Platform.OS !== "web" || typeof window === "undefined") return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [visible, onClose]);
 
   const handleSelectPreset = (amount: number) => {
     if (disabled) return;
-    try { playTickSound(); } catch {}
+    try {
+      playTickSound();
+    } catch {}
     haptics.tap();
     setSelectedAmount(amount);
   };
 
   const isAffordable = userBalance >= selectedAmount && selectedAmount >= 10;
   const canStart = isAffordable && !disabled;
+  const estimatedPrize = Math.floor(selectedAmount * 2 * 0.9);
 
   const handleConfirm = () => {
     if (!canStart) return;
@@ -60,91 +76,128 @@ export default function RpsBetSelectModal({
     onConfirm(selectedAmount);
   };
 
+  if (!rendered) return null;
+
   return (
     <Modal
-      visible={visible}
+      visible={rendered}
       transparent
-      animationType="fade"
+      animationType="none"
       onRequestClose={onClose}
     >
-      <Pressable style={s.overlay} onPress={onClose}>
-        <Pressable style={s.card} onPress={(e) => e.stopPropagation()}>
-          
+      <View
+        style={[
+          s.rootWrap,
+          isDesktop ? { justifyContent: "center", paddingHorizontal: 16 } : { justifyContent: "flex-end" },
+        ]}
+        pointerEvents={visible ? "auto" : "none"}
+      >
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose}>
+          <Animated.View style={[s.backdrop, { opacity: backdropOpacity }]} />
+        </Pressable>
+
+        <Animated.View
+          style={[
+            isDesktop ? s.desktopCard : s.mobileSheet,
+            {
+              opacity: isDesktop ? backdropOpacity : 1,
+              transform: isDesktop ? [{ scale: modalScale }] : [{ translateY: sheetTranslateY }],
+            },
+          ]}
+        >
+          {/* Top Handle Bar matching XO RoomSheet */}
+          <View style={s.handleWrap}>
+            <View style={s.topAccentBar} />
+          </View>
+
           {/* Header */}
           <View style={s.headerRow}>
             <View style={s.headerTitleGroup}>
               <View style={s.iconBadge}>
-                <Ionicons name="game-controller-outline" size={18} color="#f59e0b" />
+                <Ionicons name="hand-left-outline" size={18} color="#00D2FF" />
               </View>
-              <View>
+              <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={s.modalTitle}>
-                  {isAmharic ? "ድንጋይ ወረቀት መቀስ" : "Rock Paper Scissors"}
+                  {isAmharic ? "ድንጋይ ወረቀት መቀስ" : "Choose your stake"}
                 </Text>
                 <Text style={s.modalSubtitle}>
-                  {isAmharic ? "የውርርድ መጠን ይምረጡ" : "Select stake to find match"}
+                  {isAmharic ? "የውርርድ መጠን ይምረጡ • ከ3 ምርጥ" : "RPS Battle • Best of 3"}
                 </Text>
               </View>
             </View>
             <TouchableOpacity
               onPress={onClose}
               style={s.closeBtn}
-              activeOpacity={0.7}
-              accessibilityLabel="Close"
+              activeOpacity={0.75}
+              accessibilityRole="button"
+              accessibilityLabel={isAmharic ? "ዝጋ" : "Close"}
             >
-              <Ionicons name="close" size={20} color="#94a3b8" />
+              <Ionicons name="close" size={20} color="#94A3B8" />
             </TouchableOpacity>
           </View>
 
-          {/* Balance Bar */}
-          <View style={s.balanceBar}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-              <Ionicons name="wallet-outline" size={15} color="#f59e0b" />
-              <Text style={s.balanceLabel}>{isAmharic ? "ቀሪ ሂሳብ" : "Wallet balance"}:</Text>
-            </View>
-            <Text style={s.balanceValue}>{userBalance.toLocaleString()} ETB</Text>
-          </View>
-
-          {/* 4 Clean Preset Buttons (10, 25, 50, 100 ETB) */}
+          {/* 2x2 Stake Cards Grid (Matching XO RoomSheet) */}
           <View
             style={s.presetsGrid}
             accessibilityRole="radiogroup"
             aria-label={isAmharic ? "የውርርድ መጠን አማራጮች" : "Stake preset options"}
           >
-            {BET_TIERS.map((preset) => {
-              const isSelected = selectedAmount === preset;
-              return (
-                <TouchableOpacity
-                  key={preset}
-                  onPress={() => handleSelectPreset(preset)}
-                  activeOpacity={0.8}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: isSelected }}
-                  style={[
-                    s.presetChip,
-                    isSelected && s.presetChipActive,
-                  ]}
-                >
-                  <Text style={[s.presetText, isSelected && s.presetTextActive]}>
-                    {preset} ETB
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
+            {[0, 2].map((startIdx) => (
+              <View key={startIdx} style={{ flexDirection: "row", gap: 10 }}>
+                {BET_TIERS.slice(startIdx, startIdx + 2).map((preset) => {
+                  const isSelected = selectedAmount === preset;
+                  const lowBal = userBalance < preset;
+                  return (
+                    <TouchableOpacity
+                      key={preset}
+                      onPress={() => handleSelectPreset(preset)}
+                      activeOpacity={0.84}
+                      accessibilityRole="radio"
+                      accessibilityLabel={`${preset} ETB`}
+                      accessibilityState={{ checked: isSelected }}
+                      style={[
+                        s.stakeCard,
+                        isSelected && s.stakeCardSelected,
+                        lowBal && { opacity: 0.48 },
+                      ]}
+                    >
+                      <View style={{ flexDirection: "row", alignItems: "baseline", gap: 4 }}>
+                        <Text style={[s.stakeAmountText, isSelected && s.stakeAmountTextSelected]}>
+                          {preset}
+                        </Text>
+                        <Text style={[s.stakeUnitText, isSelected && s.stakeUnitTextSelected]}>
+                          ETB
+                        </Text>
+                      </View>
+                      <Text style={s.stakeWinText}>
+                        {isAmharic
+                          ? `ሽልማት ${Math.floor(preset * 2 * 0.9)} ብር`
+                          : `Win ${Math.floor(preset * 2 * 0.9)} ETB`}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            ))}
           </View>
 
-          {/* Stake Detail */}
-          <View style={s.payoutRow}>
-            <Text style={s.payoutLabel}>{isAmharic ? "የተመረጠ ውርርድ:" : "Selected stake:"}</Text>
-            <Text style={s.payoutValue}>{selectedAmount} ETB</Text>
+          {/* Wallet Balance & Prize Summary */}
+          <View style={s.balanceBar}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+              <Ionicons name="wallet-outline" size={15} color="#94A3B8" />
+              <Text style={s.balanceLabel}>
+                {isAmharic ? "ያለዎት ቀሪ ሂሳብ:" : "Wallet balance:"}
+              </Text>
+            </View>
+            <Text style={[s.balanceValue, !isAffordable && { color: "#F87171" }]}>
+              {userBalance.toLocaleString()} ETB
+            </Text>
           </View>
 
           {/* Primary Action Button */}
           <TouchableOpacity
             onPress={handleConfirm}
-            style={[
-              s.confirmBtn,
-              !canStart ? s.confirmBtnDisabled : s.confirmBtnActive,
-            ]}
+            style={[s.confirmBtn, !canStart ? s.confirmBtnDisabled : s.confirmBtnActive]}
             activeOpacity={0.88}
             disabled={!canStart}
             accessibilityRole="button"
@@ -153,42 +206,70 @@ export default function RpsBetSelectModal({
               disabled
                 ? "Account restricted"
                 : isAffordable
-                ? `Find opponent for ${selectedAmount} ETB`
+                ? `Find opponent · ${selectedAmount} ETB`
                 : "Insufficient balance"
             }
           >
-            <Text style={[s.confirmText, !canStart && { color: "#64748b" }]}>
+            <Text style={[s.confirmText, !canStart && { color: "#64748B" }]}>
               {disabled
-                ? (isAmharic ? "መለያው ታግዷል" : "Account restricted")
+                ? isAmharic
+                  ? "መለያው ታግዷል"
+                  : "Account restricted"
                 : !isAffordable
-                ? (isAmharic ? "ቀሪ ሂሳብ አነስተኛ ነው" : "Insufficient balance")
-                : (isAmharic ? `ተጋጣሚ ፈልግ (${selectedAmount} ETB)` : `Find opponent (${selectedAmount} ETB)`)}
+                ? isAmharic
+                  ? "ቀሪ ሂሳብ አነስተኛ ነው"
+                  : "Insufficient balance"
+                : isAmharic
+                ? `ተጋጣሚ ፈልግ · ${selectedAmount} ብር (${estimatedPrize} ብር ሽልማት)`
+                : `Find opponent · ${selectedAmount} ETB`}
             </Text>
           </TouchableOpacity>
-
-        </Pressable>
-      </Pressable>
+        </Animated.View>
+      </View>
     </Modal>
   );
 }
 
 const s = StyleSheet.create({
-  overlay: {
+  rootWrap: {
     flex: 1,
-    backgroundColor: "rgba(3, 7, 18, 0.85)",
     alignItems: "center",
-    justifyContent: "center",
-    padding: 16,
     zIndex: 999999,
   },
-  card: {
+  backdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(5, 8, 18, 0.80)",
+  },
+  mobileSheet: {
     width: "100%",
-    maxWidth: 420,
-    backgroundColor: "#0d1326",
-    borderRadius: 20,
+    maxWidth: 520,
+    backgroundColor: "#111726",
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: 1,
+    borderColor: "#232C3F",
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: Platform.OS === "ios" ? 40 : 28,
+  },
+  desktopCard: {
+    width: "100%",
+    maxWidth: 440,
+    backgroundColor: "#111726",
+    borderRadius: 24,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.12)",
-    padding: 20,
+    borderColor: "#232C3F",
+    padding: 22,
+  },
+  handleWrap: {
+    alignItems: "center",
+    marginBottom: 12,
+  },
+  topAccentBar: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: "rgba(255, 255, 255, 0.16)",
   },
   headerRow: {
     flexDirection: "row",
@@ -200,113 +281,116 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
+    flex: 1,
+    minWidth: 0,
+    marginRight: 8,
   },
   iconBadge: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: "rgba(245, 158, 11, 0.12)",
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: "rgba(0, 210, 255, 0.14)",
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: "rgba(245, 158, 11, 0.3)",
+    borderColor: "rgba(0, 210, 255, 0.32)",
   },
   modalTitle: {
-    color: "#ffffff",
-    fontSize: 16,
+    color: "#F1F5F9",
+    fontSize: 18,
     fontWeight: "800",
   },
   modalSubtitle: {
-    color: "#94a3b8",
+    color: "#94A3B8",
     fontSize: 12,
     fontWeight: "500",
     marginTop: 2,
   },
   closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: "rgba(255, 255, 255, 0.06)",
     alignItems: "center",
     justifyContent: "center",
+  },
+  presetsGrid: {
+    gap: 10,
+    marginBottom: 16,
+  },
+  stakeCard: {
+    flex: 1,
+    minHeight: 74,
+    backgroundColor: "#161C28",
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: "#232C3F",
+    paddingVertical: 14,
+    paddingHorizontal: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stakeCardSelected: {
+    backgroundColor: "rgba(0, 210, 255, 0.15)",
+    borderColor: "#00D2FF",
+    borderWidth: 2,
+  },
+  stakeAmountText: {
+    color: "#F1F5F9",
+    fontSize: 22,
+    fontWeight: "800",
+    fontVariant: ["tabular-nums"],
+  },
+  stakeAmountTextSelected: {
+    color: "#FFFFFF",
+  },
+  stakeUnitText: {
+    color: "#94A3B8",
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  stakeUnitTextSelected: {
+    color: "#7DF4FF",
+  },
+  stakeWinText: {
+    color: "#94A3B8",
+    fontSize: 11,
+    fontWeight: "600",
+    marginTop: 4,
   },
   balanceBar: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: "rgba(255, 255, 255, 0.03)",
+    backgroundColor: "#161C28",
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.06)",
-    borderRadius: 12,
+    borderColor: "#232C3F",
+    borderRadius: 14,
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 12,
     marginBottom: 16,
   },
   balanceLabel: {
-    color: "#94a3b8",
+    color: "#94A3B8",
     fontSize: 12,
     fontWeight: "600",
   },
   balanceValue: {
-    color: "#f59e0b",
-    fontSize: 13,
-    fontWeight: "800",
-  },
-  presetsGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 10,
-    marginBottom: 16,
-  },
-  presetChip: {
-    flex: 1,
-    minWidth: "45%",
-    backgroundColor: "rgba(255, 255, 255, 0.04)",
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.08)",
-    borderRadius: 12,
-    paddingVertical: 14,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  presetChipActive: {
-    backgroundColor: "rgba(245, 158, 11, 0.15)",
-    borderColor: "#f59e0b",
-  },
-  presetText: {
-    color: "#94a3b8",
+    color: "#F1F5F9",
     fontSize: 14,
-    fontWeight: "700",
-  },
-  presetTextActive: {
-    color: "#f59e0b",
     fontWeight: "800",
-  },
-  payoutRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: 8,
-    marginBottom: 16,
-  },
-  payoutLabel: {
-    color: "#94a3b8",
-    fontSize: 13,
-    fontWeight: "500",
-  },
-  payoutValue: {
-    color: "#ffffff",
-    fontSize: 14,
-    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
   },
   confirmBtn: {
-    borderRadius: 12,
+    minHeight: 50,
+    borderRadius: 14,
     paddingVertical: 14,
+    paddingHorizontal: 16,
     alignItems: "center",
     justifyContent: "center",
   },
   confirmBtnActive: {
-    backgroundColor: "#f59e0b",
+    backgroundColor: "#00D2FF",
   },
   confirmBtnDisabled: {
     backgroundColor: "rgba(255, 255, 255, 0.08)",
@@ -314,7 +398,7 @@ const s = StyleSheet.create({
     borderColor: "rgba(255, 255, 255, 0.12)",
   },
   confirmText: {
-    color: "#05070e",
+    color: "#04131A",
     fontSize: 14,
     fontWeight: "800",
   },

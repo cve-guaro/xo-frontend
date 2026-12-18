@@ -9,6 +9,7 @@ import {
   StyleSheet,
   Platform,
   ScrollView,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAdminTheme } from '../../constants/adminTheme';
@@ -43,6 +44,7 @@ export function NotificationList({
   onClose,
 }: NotificationListProps) {
   const { theme: C, isDark } = useAdminTheme();
+  const { width: windowWidth } = useWindowDimensions();
   const [expanded, setExpanded] = useState(false);
   const [hovered, setHovered] = useState(false);
 
@@ -67,6 +69,7 @@ export function NotificationList({
       style={[
         st.container,
         {
+          width: Math.min(330, Math.max(260, windowWidth - 24)),
           backgroundColor: isDark ? '#0C111C' : '#FFFFFF',
           borderColor: isDark ? 'rgba(255, 255, 255, 0.1)' : '#E2E8F0',
           shadowColor: '#000',
@@ -101,11 +104,13 @@ export function NotificationList({
                 haptics.tap();
                 onRefresh();
               }}
+              hitSlop={{ top: 9, bottom: 9, left: 9, right: 9 }}
               style={[
                 st.iconBtn,
                 { backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#F8FAFC' },
                 refreshing && Platform.OS === 'web' && ({ animation: 'adminSpin 0.75s linear infinite' } as any),
               ]}
+              accessibilityRole="button"
               accessibilityLabel="Refresh Notifications"
             >
               <Ionicons name="reload" size={13} color={C.onSurfaceVariant} />
@@ -115,7 +120,9 @@ export function NotificationList({
           {onClose && (
             <TouchableOpacity
               onPress={onClose}
+              hitSlop={{ top: 9, bottom: 9, left: 9, right: 9 }}
               style={[st.iconBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#F8FAFC' }]}
+              accessibilityRole="button"
               accessibilityLabel="Close Notifications"
             >
               <Ionicons name="close" size={14} color={C.onSurfaceVariant} />
@@ -169,7 +176,7 @@ export function NotificationList({
                       </View>
 
                       <View style={st.cardRightWrap}>
-                        {item.count && (
+                        {Number(item.count) > 0 && (
                           <View style={[st.countBadge, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#E2E8F0' }]}>
                             <Ionicons name="repeat" size={10} color={C.onSurfaceVariant} style={{ marginRight: 3 }} />
                             <Text style={[st.countBadgeText, { color: C.onSurfaceVariant }]}>{item.count}</Text>
@@ -179,7 +186,9 @@ export function NotificationList({
                           <TouchableOpacity
                             onPress={() => onDismiss(item.id)}
                             style={st.dismissBtn}
-                            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                            accessibilityRole="button"
+                            accessibilityLabel="Dismiss notification"
                           >
                             <Ionicons name="close-circle-outline" size={13} color={C.onSurfaceVariant} />
                           </TouchableOpacity>
@@ -192,7 +201,7 @@ export function NotificationList({
                     </Text>
 
                     <View style={st.cardFooterRow}>
-                      <Text style={[st.cardTimeText, { color: isDark ? '#64748B' : '#94A3B8' }]}>
+                      <Text style={[st.cardTimeText, { color: isDark ? '#8291A5' : '#64748B' }]}>
                         {item.time}
                       </Text>
                     </View>
@@ -331,11 +340,13 @@ const st = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
+    minWidth: 0,
     marginRight: 6,
   },
   cardTitleText: {
     fontSize: 12.5,
     fontWeight: '700',
+    flexShrink: 1,
   },
   cardRightWrap: {
     flexDirection: 'row',

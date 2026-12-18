@@ -1,7 +1,8 @@
 // components/RulesModal.tsx — Platform rules in English & Amharic
-import React from 'react';
-import { View, Text, Modal, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
+import React, { useEffect } from 'react';
+import { View, Text, Modal, TouchableOpacity, ScrollView, StyleSheet, Pressable, Platform, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { colors } from '../theme/tokens';
 
 interface Props {
   visible: boolean;
@@ -11,7 +12,8 @@ interface Props {
 
 const RULES = [
   {
-    category: { en: '💰 Financial', am: '💰 ገንዘብ' },
+    icon: 'cash-outline' as const,
+    category: { en: 'Financial', am: 'ገንዘብ' },
     items: [
       { en: 'Minimum deposit: 10 ETB', am: 'ዝቅተኛ ተቀማጭ: 10 ብር' },
       { en: 'Maximum deposit: 50,000 ETB', am: 'ከፍተኛ ተቀማጭ: 50,000 ብር' },
@@ -24,7 +26,8 @@ const RULES = [
     ],
   },
   {
-    category: { en: '🎮 Gameplay', am: '🎮 ጨዋታ' },
+    icon: 'game-controller-outline' as const,
+    category: { en: 'Gameplay', am: 'ጨዋታ' },
     items: [
       { en: 'Each turn has a timer (varies by room)', am: 'እያንዳንዱ ዙር ጊዜ ቆጣሪ አለው (በክፍል ይለያያል)' },
       { en: 'If time runs out, you forfeit the game', am: 'ጊዜ ካለቀ ጨዋታውን ያጣሉ' },
@@ -36,7 +39,8 @@ const RULES = [
     ],
   },
   {
-    category: { en: '🔒 Security', am: '🔒 ደህንነት' },
+    icon: 'lock-closed-outline' as const,
+    category: { en: 'Security', am: 'ደህንነት' },
     items: [
       { en: 'Anti-cheat protection is active at all times', am: 'ፀረ-ማታለል ጥበቃ ሁልጊዜ ንቁ ነው' },
       { en: 'All moves are validated on the server — no client spoofing', am: 'ሁሉም ጨዋታዎች በሰርቨር ተረጋግጠዋል — ማታለል አይቻልም' },
@@ -49,28 +53,53 @@ const RULES = [
 
 export default function RulesModal({ visible, onClose, language }: Props) {
   const isEN = language === 'en';
+  const { width } = useWindowDimensions();
+  const isCompact = width < 400;
+
+  useEffect(() => {
+    if (!visible || Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [visible, onClose]);
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.overlay}>
+      <View style={[styles.overlay, isCompact && { padding: 14 }]}>
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel={isEN ? 'Close rules' : 'ዝጋ'}
+        />
         <View style={styles.card}>
           {/* Header */}
           <View style={styles.header}>
             <View style={styles.headerLeft}>
-              <Ionicons name="book-outline" size={20} color="#00e5ff" />
-              <Text style={styles.title}>{isEN ? 'Platform Rules' : 'የመድረክ ህጎች'}</Text>
+              <Ionicons name="book-outline" size={20} color={colors.primary} />
+              <Text style={styles.title} numberOfLines={1}>{isEN ? 'Platform Rules' : 'የመድረክ ህጎች'}</Text>
             </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <Ionicons name="close" size={20} color="#fff" />
+            <TouchableOpacity
+              onPress={onClose}
+              style={styles.closeBtn}
+              accessibilityRole="button"
+              accessibilityLabel={isEN ? 'Close rules' : 'ዝጋ'}
+            >
+              <Ionicons name="close" size={20} color={colors.text} />
             </TouchableOpacity>
           </View>
 
-          <ScrollView style={styles.body} showsVerticalScrollIndicator={false}>
+          <ScrollView style={styles.body} contentContainerStyle={{ paddingBottom: 20 }} showsVerticalScrollIndicator={false}>
             {RULES.map((section, si) => (
               <View key={si} style={styles.section}>
-                <Text style={styles.categoryTitle}>
-                  {isEN ? section.category.en : section.category.am}
-                </Text>
+                <View style={styles.categoryHeader}>
+                  <Ionicons name={section.icon} size={15} color={colors.primary} />
+                  <Text style={styles.categoryTitle}>
+                    {isEN ? section.category.en : section.category.am}
+                  </Text>
+                </View>
                 {section.items.map((rule, ri) => (
                   <View key={ri} style={styles.ruleRow}>
                     <View style={styles.bullet} />
@@ -109,55 +138,64 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     maxWidth: 440,
-    maxHeight: '80%',
-    backgroundColor: '#0f1120',
-    borderRadius: 24,
+    maxHeight: '85%',
+    backgroundColor: colors.card,
+    borderRadius: 20,
     borderWidth: 1,
-    borderColor: 'rgba(0,229,255,0.15)',
+    borderColor: colors.borderStrong,
     overflow: 'hidden',
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 12,
     paddingHorizontal: 20,
-    paddingVertical: 16,
+    paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.06)',
+    borderBottomColor: colors.divider,
   },
   headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    flex: 1,
+    minWidth: 0,
   },
   title: {
-    color: '#fff',
+    color: colors.text,
     fontSize: 17,
-    fontWeight: '900',
-    letterSpacing: 0.5,
+    fontWeight: '800',
+    letterSpacing: 0.2,
+    flexShrink: 1,
   },
   closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.cardRaised,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   body: {
     paddingHorizontal: 20,
     paddingTop: 8,
-    paddingBottom: 20,
   },
   section: {
     marginTop: 16,
   },
-  categoryTitle: {
-    color: '#00e5ff',
-    fontSize: 13,
-    fontWeight: '900',
-    letterSpacing: 1,
+  categoryHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
     marginBottom: 10,
+  },
+  categoryTitle: {
+    color: colors.primary,
+    fontSize: 13,
+    fontWeight: '800',
+    letterSpacing: 0.4,
   },
   ruleRow: {
     flexDirection: 'row',

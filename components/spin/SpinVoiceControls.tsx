@@ -22,18 +22,22 @@ export const SpinVoiceControls: React.FC<SpinVoiceControlsProps> = ({
   baseTextStyle,
 }) => {
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+    <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
       {/* Microphone Toggle Button */}
       <TouchableOpacity
         onPress={onToggleMic}
         disabled={!hasActiveRound}
+        accessibilityRole="button"
+        accessibilityLabel={micMuted ? "Unmute microphone" : "Mute microphone"}
         style={[
           baseButtonStyle,
           {
             flexDirection: "row",
             alignItems: "center",
+            justifyContent: "center",
             gap: 6,
-            borderRadius: 20,
+            borderRadius: 22,
+            minHeight: 44,
             paddingHorizontal: 14,
             paddingVertical: 8,
             backgroundColor: micMuted ? "rgba(239, 68, 68, 0.15)" : "rgba(255, 23, 68, 0.12)",
@@ -54,13 +58,17 @@ export const SpinVoiceControls: React.FC<SpinVoiceControlsProps> = ({
       <TouchableOpacity
         onPress={onToggleSpeaker}
         disabled={!hasActiveRound}
+        accessibilityRole="button"
+        accessibilityLabel={masterSpeakerMuted ? "Unmute lobby audio" : "Mute lobby audio"}
         style={[
           baseButtonStyle,
           {
             flexDirection: "row",
             alignItems: "center",
+            justifyContent: "center",
             gap: 6,
-            borderRadius: 20,
+            borderRadius: 22,
+            minHeight: 44,
             paddingHorizontal: 14,
             paddingVertical: 8,
             backgroundColor: masterSpeakerMuted ? "rgba(239, 68, 68, 0.15)" : "rgba(0, 218, 243, 0.12)",

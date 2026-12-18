@@ -16,7 +16,7 @@ import { useAdminTheme } from './_layout';
 import { useAdminNotifications } from '../../../context/AdminNotificationContext';
 import Svg, { Path } from 'react-native-svg';
 import {
-  AdminPanel, AdminKpiCard, AdminPill, AdminButton, AdminMeter, AdminDelta, AdminPager,
+  AdminPanel, AdminKpiCard, AdminPill, AdminButton, AdminMeter, AdminDelta, AdminPager, darkenHex,
 } from '../../../components/admin/ui';
 import ActionConfirmModal from '../../../components/ActionConfirmModal';
 import LiveGameInspectorModal, { type LiveMatchTarget } from '../../../components/admin/LiveGameInspectorModal';
@@ -90,7 +90,7 @@ function OverviewSkeleton({ isMobile, C, isDark }: { isMobile: boolean; C: any; 
   const bg1 = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
   const bg2 = isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.04)';
   return (
-    <ScrollView style={{ flex: 1, padding: 24 }} showsVerticalScrollIndicator={false}>
+    <ScrollView style={{ flex: 1, padding: isMobile ? 16 : 24 }} showsVerticalScrollIndicator={false}>
       {/* Header skeleton */}
       <View style={{ marginBottom: 28 }}>
         <Animated.View style={{ width: 220, height: 28, backgroundColor: bg1, borderRadius: 4, opacity: pulse }} />
@@ -116,6 +116,7 @@ function OverviewSkeleton({ isMobile, C, isDark }: { isMobile: boolean; C: any; 
 // ══════════════════════════════════════════════════════════════════════
 export default function AdminOverview() {
   const { theme: C, isDark } = useAdminTheme();
+  const cyanFg = isDark ? C.accentCyan : darkenHex(C.accentCyan, 0.42);
   const { notify } = useAdminNotifications();
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
@@ -409,14 +410,14 @@ export default function AdminOverview() {
       )}
 
       {/* ─── Dashboard header ──────────────────────────────────── */}
-      <View style={[st.header, isMobile && { flexDirection: 'column', gap: 12 }]}>
+      <View style={[st.header, isMobile && { flexDirection: 'column', alignItems: 'stretch', gap: 12 }]}>
         <View>
           <Text style={[st.pageTitle, { color: C.onSurface }]}>Dashboard overview</Text>
           <Text style={[st.pageSubtitle, { color: C.onSurfaceVariant }]}>
             Live players, revenue, and activity across XO Ethiopia.
           </Text>
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           {/* Timeframe selector */}
           <View style={[st.tfSelector, { backgroundColor: C.surfaceContainerLowest, borderColor: C.border }]}>
             {(['day', 'week', 'month'] as const).map(tf => (
@@ -424,6 +425,8 @@ export default function AdminOverview() {
                 key={tf}
                 style={[st.tfOpt, timeframe === tf && { backgroundColor: C.primary }]}
                 onPress={() => setTimeframe(tf)}
+                accessibilityRole="button"
+                accessibilityLabel={tf === 'day' ? 'Today' : tf === 'week' ? '7 days' : '30 days'}
               >
                 <Text style={[st.tfText, { color: timeframe === tf ? '#ffffff' : C.onSurfaceVariant }, timeframe === tf && { fontWeight: '700' }]}>
                   {tf === 'day' ? 'Today' : tf === 'week' ? '7 days' : '30 days'}
@@ -438,8 +441,8 @@ export default function AdminOverview() {
       </View>
 
       {/* ─── KPI cards (single stretched row on desktop, 2×2 wrap on narrow) ─── */}
-      <View style={[st.kpiRow, isMobile && { flexDirection: 'row', flexWrap: 'wrap' }]}>
-        <View style={isMobile ? { flexGrow: 1, flexBasis: '47%' } : { flex: 1 }}>
+      <View style={[st.kpiRow, isMobile && { flexDirection: 'row', flexWrap: 'wrap', gap: 12 }]}>
+        <View style={isMobile ? { flexGrow: 1, flexBasis: '47%', minWidth: 0 } : { flex: 1, minWidth: 0 }}>
           <AdminKpiCard
             label="Gaming revenue"
             value={fmtETB(d.ggr)}
@@ -448,7 +451,7 @@ export default function AdminOverview() {
             featured
           />
         </View>
-        <View style={isMobile ? { flexGrow: 1, flexBasis: '47%' } : { flex: 1 }}>
+        <View style={isMobile ? { flexGrow: 1, flexBasis: '47%', minWidth: 0 } : { flex: 1, minWidth: 0 }}>
           <AdminKpiCard
             label="Online players"
             value={String(d.onlineUsers)}
@@ -456,7 +459,7 @@ export default function AdminOverview() {
             icon="people"
           />
         </View>
-        <View style={isMobile ? { flexGrow: 1, flexBasis: '47%' } : { flex: 1 }}>
+        <View style={isMobile ? { flexGrow: 1, flexBasis: '47%', minWidth: 0 } : { flex: 1, minWidth: 0 }}>
           <AdminKpiCard
             label="Daily active"
             value={String(d.dau)}
@@ -464,7 +467,7 @@ export default function AdminOverview() {
             icon="pulse"
           />
         </View>
-        <View style={isMobile ? { flexGrow: 1, flexBasis: '47%' } : { flex: 1 }}>
+        <View style={isMobile ? { flexGrow: 1, flexBasis: '47%', minWidth: 0 } : { flex: 1, minWidth: 0 }}>
           <AdminKpiCard
             label="Active matches"
             value={String(d.activeMatches)}
@@ -553,15 +556,17 @@ export default function AdminOverview() {
           kicker="Real-time matchmaking queues & active games breakdown"
           style={{ flex: 1.2 }}
           right={
-            <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+            <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
               <TouchableOpacity
                 onPress={() => setLiveGameTypeTab('xo')}
                 style={{
                   paddingHorizontal: 8,
-                  paddingVertical: 3,
+                  paddingVertical: 5,
                   borderRadius: 6,
                   backgroundColor: liveGameTypeTab === 'xo' ? C.primary : C.surfaceContainerHighest,
                 }}
+                accessibilityRole="button"
+                accessibilityLabel="Show XO live matches"
               >
                 <Text style={{ fontSize: 10, fontWeight: '800', color: liveGameTypeTab === 'xo' ? '#FFF' : C.onSurfaceVariant }}>
                   XO ({xoStats?.activeMatches || 0} live)
@@ -571,10 +576,12 @@ export default function AdminOverview() {
                 onPress={() => setLiveGameTypeTab('rps')}
                 style={{
                   paddingHorizontal: 8,
-                  paddingVertical: 3,
+                  paddingVertical: 5,
                   borderRadius: 6,
                   backgroundColor: liveGameTypeTab === 'rps' ? C.primary : C.surfaceContainerHighest,
                 }}
+                accessibilityRole="button"
+                accessibilityLabel="Show RPS live matches"
               >
                 <Text style={{ fontSize: 10, fontWeight: '800', color: liveGameTypeTab === 'rps' ? '#FFF' : C.onSurfaceVariant }}>
                   RPS ({rpsStats?.activeMatches || 0} live)
@@ -584,10 +591,12 @@ export default function AdminOverview() {
                 onPress={() => setLiveGameTypeTab('spin')}
                 style={{
                   paddingHorizontal: 8,
-                  paddingVertical: 3,
+                  paddingVertical: 5,
                   borderRadius: 6,
                   backgroundColor: liveGameTypeTab === 'spin' ? C.primary : C.surfaceContainerHighest,
                 }}
+                accessibilityRole="button"
+                accessibilityLabel="Show Spin live matches"
               >
                 <Text style={{ fontSize: 10, fontWeight: '800', color: liveGameTypeTab === 'spin' ? '#FFF' : C.onSurfaceVariant }}>
                   SPIN ({spinStats?.activeRoundsCount || 0} live)
@@ -595,7 +604,10 @@ export default function AdminOverview() {
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => router.push(liveGameTypeTab === 'spin' ? ('/admin/spin' as any) : ('/admin/controls' as any))}
-                style={{ marginLeft: 4 }}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                style={{ marginLeft: 4, padding: 2 }}
+                accessibilityRole="button"
+                accessibilityLabel="Open game controls"
               >
                 <Ionicons name="open-outline" size={15} color={C.onSurfaceVariant} />
               </TouchableOpacity>
@@ -605,7 +617,7 @@ export default function AdminOverview() {
           <View style={{ gap: 12 }}>
             {liveGameTypeTab === 'xo' ? (
               <View style={{ gap: 10 }}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 4 }}>
                   <Text style={{ color: C.onSurfaceVariant, fontSize: 11, fontWeight: '700', textTransform: 'uppercase' }}>
                     XO Battle Tiers (4 Stakes)
                   </Text>
@@ -636,7 +648,7 @@ export default function AdminOverview() {
               </View>
             ) : liveGameTypeTab === 'rps' ? (
               <View style={{ gap: 10 }}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 4 }}>
                   <Text style={{ color: C.onSurfaceVariant, fontSize: 11, fontWeight: '700', textTransform: 'uppercase' }}>
                     RPS Battle Tiers (4 Stakes)
                   </Text>
@@ -719,11 +731,11 @@ export default function AdminOverview() {
             {/* Matchmaking Queue Searchers Inspector */}
             {searchingPlayers.length > 0 && (
               <View style={{ marginTop: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: C.border, gap: 6 }}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 4 }}>
                   <Text style={{ color: C.onSurfaceVariant, fontSize: 10.5, fontWeight: '800', letterSpacing: 0.5, textTransform: 'uppercase' }}>
                     Queue Searchers ({searchingPlayers.length} waiting)
                   </Text>
-                  <Text style={{ fontSize: 10, color: C.accentGold, fontWeight: '600' }}>Live searching</Text>
+                  <Text style={{ fontSize: 10, color: isDark ? C.accentGold : darkenHex(C.accentGold, 0.38), fontWeight: '600' }}>Live searching</Text>
                 </View>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                   {searchingPlayers.map((sp: any, i: number) => (
@@ -760,11 +772,11 @@ export default function AdminOverview() {
             {/* Live active games table with Click-to-Inspect & Cancel Controls */}
             {liveGamesList.length > 0 && (
               <View style={{ marginTop: 10, paddingTop: 12, borderTopWidth: 1, borderTopColor: C.border, gap: 8 }}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 4 }}>
                   <Text style={{ color: C.onSurfaceVariant, fontSize: 10.5, fontWeight: '800', letterSpacing: 0.5, textTransform: 'uppercase' }}>
                     Active Live Matches ({liveGamesList.length})
                   </Text>
-                  <Text style={{ fontSize: 10, color: C.accentCyan, fontWeight: '600' }}>
+                  <Text style={{ fontSize: 10, color: cyanFg, fontWeight: '600' }}>
                     Click any row to inspect players & live board
                   </Text>
                 </View>
@@ -825,17 +837,17 @@ export default function AdminOverview() {
               const isSucc = tx.status === 'COMPLETED' || tx.status === 'success' || tx.status === 'SUCCESS';
               const statusColor = isSucc ? C.success : (String(tx.status).toUpperCase() === 'PENDING' ? C.accentGold : C.error);
               return (
-                <View key={i} style={[st.txRow, { borderBottomColor: C.border }]}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
-                    <View style={[st.txIcon, { backgroundColor: C.surfaceContainerHighest }]}>
+                <View key={i} style={[st.txRow, { borderBottomColor: C.border, gap: 10 }]}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }}>
+                    <View style={[st.txIcon, { backgroundColor: C.surfaceContainerHighest, flexShrink: 0 }]}>
                       <Ionicons name={isCredit ? 'arrow-down' : 'arrow-up'} color={isCredit ? C.success : C.error} size={15} />
                     </View>
-                    <View>
-                      <Text style={{ color: C.onSurface, fontSize: 12, fontWeight: '600' }}>{tx.username || 'User'}</Text>
-                      <Text style={{ color: C.onSurfaceVariant, fontSize: 10 }}>{tx.type} · {timeSince(tx.created_at)}</Text>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={{ color: C.onSurface, fontSize: 12, fontWeight: '600' }} numberOfLines={1}>{tx.username || 'User'}</Text>
+                      <Text style={{ color: C.onSurfaceVariant, fontSize: 10 }} numberOfLines={1}>{tx.type} · {timeSince(tx.created_at)}</Text>
                     </View>
                   </View>
-                  <View style={{ alignItems: 'flex-end' }}>
+                  <View style={{ alignItems: 'flex-end', flexShrink: 0 }}>
                     <Text style={{ color: isCredit ? C.success : C.error, fontSize: 12, fontWeight: '700' }}>
                       {isCredit ? '+' : '-'}{fmt(tx.amount)} ETB
                     </Text>
@@ -858,14 +870,14 @@ export default function AdminOverview() {
           {d.pendingList.length > 0 ? (
             <View style={{ gap: 8 }}>
               {d.pendingList.slice(0, 4).map((pw: any, i: number) => (
-                <View key={i} style={[st.txRow, { borderBottomColor: C.border }]}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                    <View style={[st.txIcon, { backgroundColor: C.surfaceContainerHighest }]}>
-                      <Ionicons name="arrow-up" size={14} color={C.accentGold} />
+                <View key={i} style={[st.txRow, { borderBottomColor: C.border, gap: 10 }]}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
+                    <View style={[st.txIcon, { backgroundColor: C.surfaceContainerHighest, flexShrink: 0 }]}>
+                      <Ionicons name="arrow-up" size={14} color={isDark ? C.accentGold : darkenHex(C.accentGold, 0.38)} />
                     </View>
-                    <View>
-                      <Text style={{ color: C.onSurface, fontSize: 12, fontWeight: '600' }}>{pw.username || `...${pw.id?.slice(-6)}`}</Text>
-                      <Text style={{ color: C.onSurfaceVariant, fontSize: 10 }}>{fmtETB(pw.amount || 0)}</Text>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={{ color: C.onSurface, fontSize: 12, fontWeight: '600' }} numberOfLines={1}>{pw.username || `...${pw.id?.slice(-6)}`}</Text>
+                      <Text style={{ color: C.onSurfaceVariant, fontSize: 10 }} numberOfLines={1}>{fmtETB(pw.amount || 0)}</Text>
                     </View>
                   </View>
                   <AdminPill tone="gold">Pending</AdminPill>
@@ -969,7 +981,7 @@ export default function AdminOverview() {
       </View>
 
       {/* ─── Footer ────────────────────────────────────────────── */}
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 24, paddingTop: 16, borderTopWidth: 1, borderTopColor: C.border }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 6, marginTop: 24, paddingTop: 16, borderTopWidth: 1, borderTopColor: C.border }}>
         <Text style={{ color: C.onSurfaceVariant, fontSize: 10.5 }}>XO Ethiopia operator console</Text>
         <Text style={{ color: C.onSurfaceVariant, fontSize: 10.5 }}>Amounts in ETB · GGR = 20% of wager handle</Text>
       </View>

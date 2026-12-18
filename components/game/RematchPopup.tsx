@@ -5,6 +5,7 @@ import { Animated, Easing, Pressable, StyleSheet, Text, View, Platform } from "r
 import { useAuth } from "../../context/authContext";
 import { playTickSound } from "../../lib/pinTickAudio";
 import { haptics } from "../../lib/haptcs";
+import { useReducedMotion } from "../../lib/motion";
 
 type Props = {
   visible: boolean;
@@ -22,9 +23,12 @@ export default function RematchTopPopup({
   onDecline,
 }: Props) {
   const { t } = useAuth();
+  const reducedMotion = useReducedMotion();
   const [rendered, setRendered] = useState(visible);
   const y = useRef(new Animated.Value(-80)).current;
   const op = useRef(new Animated.Value(0)).current;
+  const onDeclineRef = useRef(onDecline);
+  onDeclineRef.current = onDecline;
 
   useEffect(() => {
     if (visible) {
@@ -33,29 +37,38 @@ export default function RematchTopPopup({
         playTickSound(700);
       } catch {}
 
-      Animated.parallel([
-        Animated.timing(y, { toValue: 0, duration: 220, useNativeDriver: Platform.OS !== 'web', easing: Easing.out(Easing.cubic) }),
-        Animated.timing(op, { toValue: 1, duration: 180, useNativeDriver: Platform.OS !== 'web' }),
-      ]).start();
+      if (reducedMotion) {
+        y.setValue(0);
+        op.setValue(1);
+      } else {
+        Animated.parallel([
+          Animated.timing(y, { toValue: 0, duration: 220, useNativeDriver: Platform.OS !== 'web', easing: Easing.out(Easing.cubic) }),
+          Animated.timing(op, { toValue: 1, duration: 180, useNativeDriver: Platform.OS !== 'web' }),
+        ]).start();
+      }
     } else if (rendered) {
-      Animated.parallel([
-        Animated.timing(y, { toValue: -80, duration: 180, useNativeDriver: Platform.OS !== 'web', easing: Easing.in(Easing.cubic) }),
-        Animated.timing(op, { toValue: 0, duration: 140, useNativeDriver: Platform.OS !== 'web' }),
-      ]).start(({ finished }) => {
-        if (finished) setRendered(false);
-      });
+      if (reducedMotion) {
+        setRendered(false);
+      } else {
+        Animated.parallel([
+          Animated.timing(y, { toValue: -80, duration: 180, useNativeDriver: Platform.OS !== 'web', easing: Easing.in(Easing.cubic) }),
+          Animated.timing(op, { toValue: 0, duration: 140, useNativeDriver: Platform.OS !== 'web' }),
+        ]).start(({ finished }) => {
+          if (finished) setRendered(false);
+        });
+      }
     }
-  }, [visible, rendered, y, op]);
+  }, [visible, rendered, y, op, reducedMotion]);
 
   // Auto-decline after 60 seconds
   useEffect(() => {
     if (visible) {
       const timer = setTimeout(() => {
-        onDecline();
+        onDeclineRef.current();
       }, 60000);
       return () => clearTimeout(timer);
     }
-  }, [visible, onDecline]);
+  }, [visible]);
 
   if (!rendered) return null;
 
@@ -86,9 +99,11 @@ export default function RematchTopPopup({
               playTickSound();
               onDecline();
             }}
+            accessibilityRole="button"
+            accessibilityLabel={t("nah_skip")}
             style={[styles.btn, styles.decline]}
           >
-            <Text style={styles.declineText}>{t("nah_skip")}</Text>
+            <Text style={styles.declineText} numberOfLines={1}>{t("nah_skip")}</Text>
           </Pressable>
 
           <Pressable
@@ -97,10 +112,12 @@ export default function RematchTopPopup({
               playTickSound(800);
               onAccept();
             }}
+            accessibilityRole="button"
+            accessibilityLabel={t("lets_go")}
             style={[styles.btn, styles.accept]}
           >
             <Ionicons name="flash" size={14} color="#060a14" />
-            <Text style={styles.acceptText}>{t("lets_go")}</Text>
+            <Text style={styles.acceptText} numberOfLines={1}>{t("lets_go")}</Text>
           </Pressable>
         </View>
       </View>
@@ -170,7 +187,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    height: 42,
+    minHeight: 44,
+    paddingHorizontal: 10,
     borderRadius: 14,
     flex: 1,
   },

@@ -11,12 +11,17 @@ import {
   StyleSheet,
   Platform,
   Pressable,
+  Animated,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/authContext';
 import { API_URL } from '../../config';
 import Avatar from '../ui/Avatar';
 import { isAccountBanned } from '../BannedAccountBanner';
+import { useSmoothModalSheet } from '../ui/useSmoothModalSheet';
+import { haptics } from '../../lib/haptcs';
+import { playTickSound } from '../../lib/pinTickAudio';
 
 const XO_BET_OPTIONS = [10, 25, 50, 100, 250, 500];
 const RPS_BET_OPTIONS = [10, 25, 50, 100];
@@ -56,11 +61,14 @@ export default function FriendMatchModal({
   gameType = 'xo',
 }: Props) {
   const { user, token, language } = useAuth();
+  const { height: screenHeight } = useWindowDimensions();
   const isEN = language === 'en';
   const isRps = gameType === 'rps';
   const activeBets = isRps ? RPS_BET_OPTIONS : XO_BET_OPTIONS;
-  const accentColor = isRps ? '#f59e0b' : '#00BFFF';
-  const accentSoftBg = isRps ? 'rgba(245, 158, 11, 0.16)' : 'rgba(0, 191, 255, 0.16)';
+  const accentColor = '#00D2FF';
+  const accentSoftBg = 'rgba(0, 210, 255, 0.16)';
+  const { rendered, isDesktop, backdropOpacity, sheetTranslateY, modalScale } =
+    useSmoothModalSheet(visible);
 
   const balance = Number(
     inviteResult?.senderBalance !== undefined
@@ -148,12 +156,13 @@ export default function FriendMatchModal({
   }, [token]);
 
   useEffect(() => {
-    if (visible && token) {
-      fetchFriends();
-    }
+    if (!visible || !token) return;
+    fetchFriends();
+    const timer = setInterval(fetchFriends, 5000);
+    return () => clearInterval(timer);
   }, [visible, token, fetchFriends]);
 
-  // Debounced player search / suggestions
+  // Debounced player search / suggestions (include live online status for match invites)
   useEffect(() => {
     if (!visible || !token) return;
     let active = true;
@@ -161,7 +170,7 @@ export default function FriendMatchModal({
       setSearching(true);
       try {
         const res = await fetch(
-          `${API_URL}/friends/search?q=${encodeURIComponent(searchQuery.trim())}`,
+          `${API_URL}/friends/search?q=${encodeURIComponent(searchQuery.trim())}&includeOnline=1`,
           { headers: { Authorization: `Bearer ${token}` } }
         );
         const data = await res.json().catch(() => null);
@@ -232,8 +241,13 @@ export default function FriendMatchModal({
     }
   };
 
-  const isDesktopWeb = Platform.OS === 'web';
   const wasDeclined = Boolean(inviteResult?.declined);
+  const onlineFriendsCount = useMemo(
+    () => friendsList.filter((f) => f.isOnline).length,
+    [friendsList]
+  );
+
+  if (!rendered) return null;
 
   const renderPlayerRow = (item: FriendItem, showAddPlus: boolean) => {
     const accountBanned = isAccountBanned(user);
@@ -262,6 +276,8 @@ export default function FriendMatchModal({
           <TouchableOpacity
             disabled={!canInvite}
             onPress={() => handleInvitePlayer(item.username)}
+            accessibilityRole="button"
+            accessibilityLabel={isEN ? `Invite ${item.username}` : `${item.username} ጋብዝ`}
             style={[
               s.inviteActionBtn,
               canInvite
@@ -271,18 +287,19 @@ export default function FriendMatchModal({
             activeOpacity={0.8}
           >
             <Text
+              numberOfLines={1}
               style={[
                 s.inviteActionText,
-                canInvite ? { color: '#041218' } : s.inviteActionTextDisabled,
+                canInvite ? { color: '#04131A' } : s.inviteActionTextDisabled,
               ]}
             >
               {isSent
-                ? (isEN ? 'Sent' : 'ተልኳል')
+                ? (isEN ? 'Sent ✓' : 'ተልኳል')
                 : isOffline
                 ? (isEN ? 'Offline' : 'ከመስመር ውጭ')
                 : isInsufficient
                 ? (isEN ? 'Low Balance' : 'አነስተኛ ሂሳብ')
-                : (isEN ? `Invite (${selectedBet} ETB)` : `ጋብዝ (${selectedBet} ብር)`)}
+                : (isEN ? `Invite · ${selectedBet}` : `ጋብዝ · ${selectedBet}`)}
             </Text>
           </TouchableOpacity>
 
@@ -307,51 +324,71 @@ export default function FriendMatchModal({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={s.overlay} onPress={onClose}>
-        <View
-          style={[s.sheetCard, isDesktopWeb && s.sheetCardDesktop]}
-          onStartShouldSetResponder={() => true}
+    <Modal visible={rendered} transparent animationType="none" onRequestClose={onClose}>
+      <View
+        style={[
+          s.rootWrap,
+          isDesktop ? { justifyContent: 'center', paddingHorizontal: 16 } : { justifyContent: 'flex-end' },
+        ]}
+        pointerEvents={visible ? 'auto' : 'none'}
+      >
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose}>
+          <Animated.View style={[s.overlay, { opacity: backdropOpacity }]} />
+        </Pressable>
+
+        <Animated.View
+          style={[
+            isDesktop ? s.sheetCardDesktop : s.sheetCardMobile,
+            {
+              maxHeight: isDesktop ? Math.min(680, screenHeight * 0.88) : Math.min(screenHeight * 0.88, 700),
+              opacity: isDesktop ? backdropOpacity : 1,
+              transform: isDesktop ? [{ scale: modalScale }] : [{ translateY: sheetTranslateY }],
+            },
+          ]}
         >
           {/* Top Handle */}
           <View style={s.handleBar} />
 
           {/* Header */}
           <View style={s.header}>
-            <View style={{ flex: 1, paddingRight: 10 }}>
-              <Text style={s.title}>
-                {isEN
-                  ? (isRps ? 'Play with Friend' : 'Play with Friend')
-                  : 'ከጓደኛ ጋር ይጫወቱ'}
-              </Text>
-              <Text style={s.subtitle}>
-                {isEN
-                  ? (isRps ? 'Pick RPS stake & challenge a friend' : 'Pick stake & challenge a friend')
-                  : 'የውርርድ መጠን ይምረጡ እና ጓደኛዎን ይጋብዙ'}
-              </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minWidth: 0, paddingRight: 10 }}>
+              <View style={[s.headerBadge, { backgroundColor: accentSoftBg, borderColor: accentColor + '55' }]}>
+                <Ionicons name={isRps ? 'hand-left-outline' : 'grid-outline'} size={18} color={accentColor} />
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={s.title} numberOfLines={1}>
+                  {isEN ? 'Play with Friend' : 'ከጓደኛ ጋር ይጫወቱ'}
+                </Text>
+                <Text style={s.subtitle} numberOfLines={1}>
+                  {isEN
+                    ? (isRps ? 'RPS Battle • Challenge online players' : 'XO Battle • Challenge online players')
+                    : 'የውርርድ መጠን ይምረጡ እና ጓደኛዎን ይጋብዙ'}
+                </Text>
+              </View>
             </View>
             <TouchableOpacity
               onPress={onClose}
               style={s.closeBtn}
+              accessibilityRole="button"
               accessibilityLabel={isEN ? 'Close' : 'ዝጋ'}
               activeOpacity={0.75}
             >
-              <Ionicons name="close" size={18} color="#94a3b8" />
+              <Ionicons name="close" size={19} color="#94A3B8" />
             </TouchableOpacity>
           </View>
 
           <ScrollView
             showsVerticalScrollIndicator={false}
-            style={{ maxHeight: 540 }}
-            contentContainerStyle={{ paddingBottom: 12 }}
+            style={{ flexShrink: 1 }}
+            contentContainerStyle={{ paddingBottom: 8 }}
             keyboardShouldPersistTaps="handled"
           >
             {/* Wallet Balance & Max Stake Banner */}
             <View style={s.balanceBanner}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Ionicons name="wallet-outline" size={16} color={accentColor} />
                 <Text style={s.balanceLabel}>
-                  {isEN ? 'Balance:' : 'ቀሪ ሂሳብ:'}{' '}
+                  {isEN ? 'Balance' : 'ቀሪ ሂሳብ'}{' '}
                   <Text style={s.balanceValue}>{balance.toLocaleString()} ETB</Text>
                 </Text>
               </View>
@@ -359,23 +396,23 @@ export default function FriendMatchModal({
                 style={[
                   s.maxPill,
                   {
-                    backgroundColor: maxAffordableStake > 0 ? 'rgba(34, 197, 94, 0.15)' : 'rgba(239, 68, 68, 0.15)',
-                    borderColor: maxAffordableStake > 0 ? 'rgba(34, 197, 94, 0.35)' : 'rgba(239, 68, 68, 0.35)',
+                    backgroundColor: maxAffordableStake > 0 ? 'rgba(16, 185, 129, 0.14)' : 'rgba(239, 68, 68, 0.14)',
+                    borderColor: maxAffordableStake > 0 ? 'rgba(16, 185, 129, 0.32)' : 'rgba(239, 68, 68, 0.32)',
                   },
                 ]}
               >
-                <Text style={[s.maxPillText, { color: maxAffordableStake > 0 ? '#22c55e' : '#ef4444' }]}>
-                  {isEN ? `Max: ${maxAffordableStake} ETB` : `ከፍተኛ: ${maxAffordableStake} ብር`}
+                <Text style={[s.maxPillText, { color: maxAffordableStake > 0 ? '#34D399' : '#F87171' }]}>
+                  {isEN ? `Max ${maxAffordableStake} ETB` : `ከፍተኛ ${maxAffordableStake} ብር`}
                 </Text>
               </View>
             </View>
 
-            {/* Select Entry Stake Chips */}
-            <View style={{ marginBottom: 14 }}>
+            {/* Select Entry Stake Grid (4 columns for RPS, 3x2 for XO — no awkward full-width orphan) */}
+            <View style={{ marginBottom: 16 }}>
               <Text style={s.sectionHeading}>
-                {isEN ? 'Select Entry Stake' : 'የውርርድ መጠን ይምረጡ'}
+                {isEN ? 'Entry Stake' : 'የውርርድ መጠን'}
               </Text>
-              <View style={s.stakeRow}>
+              <View style={s.stakeGrid}>
                 {activeBets.map((amt) => {
                   const isSelected = selectedBet === amt;
                   const capped = !isRps && isBetCapped(senderCaps, amt);
@@ -384,25 +421,33 @@ export default function FriendMatchModal({
                     <TouchableOpacity
                       key={amt}
                       disabled={insufficient}
-                      onPress={() => setSelectedBet(amt)}
-                      activeOpacity={0.8}
+                      onPress={() => {
+                        haptics.tap();
+                        try { playTickSound(); } catch {}
+                        setSelectedBet(amt);
+                      }}
+                      activeOpacity={0.82}
+                      accessibilityRole="radio"
+                      accessibilityLabel={`${amt} ETB`}
+                      accessibilityState={{ selected: isSelected, disabled: insufficient }}
                       style={[
                         s.stakeChip,
-                        isSelected && { backgroundColor: accentSoftBg, borderColor: accentColor },
+                        isRps ? s.stakeChip4Col : s.stakeChip3Col,
+                        isSelected && { backgroundColor: accentSoftBg, borderColor: accentColor, borderWidth: 2 },
                         insufficient && s.stakeChipDisabled,
                       ]}
                     >
                       <Text
                         style={[
                           s.stakeAmtText,
-                          isSelected && { color: accentColor },
+                          isSelected && { color: '#FFFFFF' },
                           insufficient && { color: 'rgba(255,255,255,0.3)' },
                         ]}
                       >
                         {amt}
                       </Text>
                       <Text style={[s.stakeUnitText, isSelected && { color: accentColor }]}>
-                        {isEN ? 'Birr' : 'ብር'}
+                        {isEN ? 'ETB' : 'ብር'}
                       </Text>
                     </TouchableOpacity>
                   );
@@ -412,20 +457,26 @@ export default function FriendMatchModal({
 
             {/* Search Bar */}
             <View style={s.searchBarWrapper}>
-              <Ionicons name="search-outline" size={17} color="#8893a7" style={{ marginRight: 8 }} />
+              <Ionicons name="search-outline" size={17} color="#94A3B8" style={{ marginRight: 8 }} />
               <TextInput
                 value={searchQuery}
                 onChangeText={setSearchQuery}
                 placeholder={isEN ? 'Search username...' : 'የተጠቃሚ ስም ይፈልጉ...'}
-                placeholderTextColor="rgba(255,255,255,0.28)"
+                placeholderTextColor="rgba(148, 163, 184, 0.55)"
                 style={s.searchInput}
                 autoCapitalize="none"
                 autoCorrect={false}
               />
               {searching && <ActivityIndicator size="small" color={accentColor} style={{ marginRight: 6 }} />}
               {searchQuery.length > 0 && (
-                <TouchableOpacity onPress={() => setSearchQuery('')} activeOpacity={0.7}>
-                  <Ionicons name="close-circle" size={17} color="#8893a7" />
+                <TouchableOpacity
+                  onPress={() => setSearchQuery('')}
+                  activeOpacity={0.7}
+                  accessibilityRole="button"
+                  accessibilityLabel={isEN ? 'Clear search' : 'ፍለጋ አጽዳ'}
+                  style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -8 }}
+                >
+                  <Ionicons name="close-circle" size={18} color="#94A3B8" />
                 </TouchableOpacity>
               )}
             </View>
@@ -433,7 +484,7 @@ export default function FriendMatchModal({
             {/* Error or Declined Banner */}
             {(localError || wasDeclined) && (
               <View style={s.errorBanner}>
-                <Ionicons name="alert-circle" size={18} color="#f87171" />
+                <Ionicons name="alert-circle" size={18} color="#F87171" />
                 <Text style={s.errorBannerText}>
                   {localError ||
                     `${inviteResult?.declinedByUsername || (isEN ? 'Opponent' : 'ተጋባዡ')} ${
@@ -443,9 +494,21 @@ export default function FriendMatchModal({
               </View>
             )}
 
-            {/* Section 1: Friend List */}
-            <View style={{ marginBottom: 14 }}>
-              <Text style={s.sectionHeading}>{isEN ? 'Friend' : 'ጓደኞች'}</Text>
+            {/* Section 1: Friends List */}
+            <View style={{ marginBottom: 16 }}>
+              <View style={s.sectionTitleRow}>
+                <Text style={s.sectionHeading}>
+                  {isEN ? `Friends (${filteredFriends.length})` : `ጓደኞች (${filteredFriends.length})`}
+                </Text>
+                {onlineFriendsCount > 0 && (
+                  <View style={s.onlineBadge}>
+                    <View style={s.onlineBadgeDot} />
+                    <Text style={s.onlineBadgeText}>
+                      {onlineFriendsCount} {isEN ? 'online' : 'መስመር ላይ'}
+                    </Text>
+                  </View>
+                )}
+              </View>
               {loadingFriends ? (
                 <View style={s.loadingBox}>
                   <ActivityIndicator size="small" color={accentColor} />
@@ -453,7 +516,7 @@ export default function FriendMatchModal({
                 </View>
               ) : filteredFriends.length === 0 ? (
                 <View style={s.emptyBox}>
-                  <Ionicons name="people-outline" size={22} color="rgba(255,255,255,0.24)" />
+                  <Ionicons name="people-outline" size={22} color="rgba(148, 163, 184, 0.36)" />
                   <Text style={s.emptyText}>
                     {isEN
                       ? 'No friends added yet. Search players below to invite!'
@@ -467,7 +530,7 @@ export default function FriendMatchModal({
 
             {/* Section 2: Suggestion List */}
             <View>
-              <Text style={s.sectionHeading}>{isEN ? 'Suggestion' : 'የሚመከሩ ተጫዋቾች'}</Text>
+              <Text style={s.sectionHeading}>{isEN ? 'Suggested Players' : 'የሚመከሩ ተጫዋቾች'}</Text>
               {suggestionsList.length === 0 ? (
                 <Text style={s.emptyText}>
                   {isEN ? 'No other players found.' : 'ምንም ተጨማሪ ተጫዋች አልተገኘም'}
@@ -477,33 +540,44 @@ export default function FriendMatchModal({
               )}
             </View>
           </ScrollView>
-        </View>
-      </Pressable>
+        </Animated.View>
+      </View>
     </Modal>
   );
 }
 
 const s = StyleSheet.create({
-  overlay: {
+  rootWrap: {
     flex: 1,
-    backgroundColor: 'rgba(4, 6, 16, 0.85)',
-    justifyContent: 'center',
     alignItems: 'center',
-    padding: 16,
+    zIndex: 999999,
   },
-  sheetCard: {
+  overlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(5, 8, 18, 0.80)',
+  },
+  sheetCardMobile: {
     width: '100%',
-    maxWidth: 480,
-    backgroundColor: '#0b0e1f',
-    borderRadius: 24,
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 18,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    maxWidth: 520,
+    backgroundColor: '#111726',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: 1,
+    borderColor: '#232C3F',
+    paddingHorizontal: 18,
+    paddingTop: 10,
+    paddingBottom: Platform.OS === 'ios' ? 34 : 22,
   },
   sheetCardDesktop: {
-    maxWidth: 500,
+    width: '100%',
+    maxWidth: 480,
+    backgroundColor: '#111726',
+    borderRadius: 24,
+    paddingHorizontal: 22,
+    paddingTop: 14,
+    paddingBottom: 20,
+    borderWidth: 1,
+    borderColor: '#232C3F',
   },
   handleBar: {
     width: 40,
@@ -519,45 +593,56 @@ const s = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 14,
   },
+  headerBadge: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   title: {
-    color: '#ffffff',
-    fontSize: 19,
-    fontWeight: '900',
+    color: '#F1F5F9',
+    fontSize: 18,
+    fontWeight: '800',
   },
   subtitle: {
-    color: '#8893a7',
-    fontSize: 12.5,
-    fontWeight: '600',
+    color: '#94A3B8',
+    fontSize: 12,
+    fontWeight: '500',
     marginTop: 2,
   },
   closeBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: 'rgba(255, 255, 255, 0.06)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   balanceBanner: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    backgroundColor: '#161C28',
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 11,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
+    borderColor: '#232C3F',
     marginBottom: 14,
   },
   balanceLabel: {
-    color: '#8893a7',
+    color: '#94A3B8',
     fontSize: 12.5,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   balanceValue: {
-    color: '#ffffff',
-    fontWeight: '900',
+    color: '#F1F5F9',
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
   },
   maxPill: {
     paddingHorizontal: 10,
@@ -569,58 +654,95 @@ const s = StyleSheet.create({
     fontSize: 11,
     fontWeight: '800',
   },
+  sectionTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
   sectionHeading: {
-    color: '#8893a7',
+    color: '#94A3B8',
     fontSize: 11,
     fontWeight: '800',
     letterSpacing: 0.6,
     textTransform: 'uppercase',
     marginBottom: 8,
   },
-  stakeRow: {
+  onlineBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 9999,
+    backgroundColor: 'rgba(16, 185, 129, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.28)',
+    marginBottom: 8,
+  },
+  onlineBadgeDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#10B981',
+  },
+  onlineBadgeText: {
+    color: '#34D399',
+    fontSize: 10.5,
+    fontWeight: '700',
+  },
+  stakeGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
   },
   stakeChip: {
-    flex: 1,
-    minWidth: 68,
+    minHeight: 52,
     paddingVertical: 10,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    borderRadius: 14,
+    backgroundColor: '#161C28',
     borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: '#232C3F',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  stakeChip4Col: {
+    flex: 1,
+    minWidth: 0,
+  },
+  stakeChip3Col: {
+    width: '31.5%',
+    flexGrow: 1,
   },
   stakeChipDisabled: {
     opacity: 0.35,
   },
   stakeAmtText: {
-    color: '#ffffff',
-    fontSize: 14,
-    fontWeight: '900',
+    color: '#F1F5F9',
+    fontSize: 15,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
   },
   stakeUnitText: {
-    color: '#8893a7',
-    fontSize: 10,
+    color: '#94A3B8',
+    fontSize: 10.5,
     fontWeight: '700',
     marginTop: 1,
   },
   searchBarWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    backgroundColor: '#161C28',
     borderRadius: 14,
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    minHeight: 46,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: '#232C3F',
     marginBottom: 14,
   },
   searchInput: {
     flex: 1,
-    color: '#ffffff',
+    color: '#F1F5F9',
     fontSize: 13.5,
     fontWeight: '600',
     ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : {}),
@@ -637,7 +759,7 @@ const s = StyleSheet.create({
     marginBottom: 12,
   },
   errorBannerText: {
-    color: '#fca5a5',
+    color: '#FCA5A5',
     fontSize: 12,
     fontWeight: '700',
     flex: 1,
@@ -650,7 +772,7 @@ const s = StyleSheet.create({
     paddingVertical: 14,
   },
   loadingText: {
-    color: '#8893a7',
+    color: '#94A3B8',
     fontSize: 12,
   },
   emptyBox: {
@@ -660,7 +782,7 @@ const s = StyleSheet.create({
     gap: 6,
   },
   emptyText: {
-    color: 'rgba(255, 255, 255, 0.42)',
+    color: 'rgba(148, 163, 184, 0.65)',
     fontSize: 12,
     fontStyle: 'italic',
     textAlign: 'center',
@@ -668,12 +790,12 @@ const s = StyleSheet.create({
   playerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    backgroundColor: '#161C28',
     paddingVertical: 10,
     paddingHorizontal: 12,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
+    borderColor: '#232C3F',
     marginBottom: 8,
   },
   playerInfo: {
@@ -682,12 +804,12 @@ const s = StyleSheet.create({
     marginRight: 10,
   },
   rowUsername: {
-    color: '#ffffff',
+    color: '#F1F5F9',
     fontSize: 13.5,
     fontWeight: '800',
   },
   rowStatusText: {
-    color: '#64748b',
+    color: '#64748B',
     fontSize: 11,
     fontWeight: '600',
     marginTop: 1,
@@ -698,10 +820,11 @@ const s = StyleSheet.create({
     gap: 6,
   },
   inviteActionBtn: {
-    minHeight: 34,
-    paddingHorizontal: 12,
+    minHeight: 40,
+    maxWidth: 124,
+    paddingHorizontal: 14,
     paddingVertical: 7,
-    borderRadius: 10,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -711,16 +834,16 @@ const s = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.08)',
   },
   inviteActionText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '800',
   },
   inviteActionTextDisabled: {
-    color: '#64748b',
+    color: '#64748B',
   },
   addPlusBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
+    width: 40,
+    height: 40,
+    borderRadius: 11,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',

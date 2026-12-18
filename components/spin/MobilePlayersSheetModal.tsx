@@ -70,6 +70,8 @@ export const MobilePlayersSheetModal: React.FC<MobilePlayersSheetModalProps> = (
           {/* Top Grab Handle */}
           <TouchableOpacity
             onPress={onClose}
+            accessibilityRole="button"
+            accessibilityLabel={language === "am" ? "ዝጋ" : "Close players drawer"}
             style={styles.grabHandleRow}
             activeOpacity={0.8}
           >
@@ -80,11 +82,13 @@ export const MobilePlayersSheetModal: React.FC<MobilePlayersSheetModalProps> = (
           <View style={styles.headerRow}>
             <TouchableOpacity
               onPress={onClose}
-              style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
+              accessibilityRole="button"
+              accessibilityLabel={language === "am" ? "ተጫዋቾችን ዝጋ" : "Close players list"}
+              style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 }}
               activeOpacity={0.8}
             >
               <Text style={styles.headerTitle}>
-                PLAYERS ({sortedPlayers.length})
+                {language === "am" ? `ተጫዋቾች (${sortedPlayers.length})` : `PLAYERS (${sortedPlayers.length})`}
               </Text>
               <Ionicons name="chevron-down" size={20} color="#94a3b8" />
             </TouchableOpacity>
@@ -96,18 +100,22 @@ export const MobilePlayersSheetModal: React.FC<MobilePlayersSheetModalProps> = (
                   onClose();
                   onOpenInvite();
                 }}
+                accessibilityRole="button"
+                accessibilityLabel={language === "am" ? "ጓደኞችን ጋብዝ" : "Invite friends"}
                 style={styles.inviteBtn}
                 activeOpacity={0.8}
               >
                 <Ionicons name="person-add" size={15} color="#FF1744" />
                 <Text style={styles.inviteBtnText}>
-                  {language === "am" ? "ጋብዝ" : "INVITE"}
+                  {language === "am" ? "ጋብዝ" : "Invite"}
                 </Text>
               </TouchableOpacity>
 
               {/* General Mute / Speaker button */}
               <TouchableOpacity
                 onPress={onToggleSpeaker}
+                accessibilityRole="button"
+                accessibilityLabel={masterSpeakerMuted ? (language === "am" ? "ድምጽ ክፈት" : "Unmute all audio") : (language === "am" ? "ድምጽ ዝጋ" : "Mute all audio")}
                 style={[
                   styles.speakerBtn,
                   {
@@ -148,7 +156,7 @@ export const MobilePlayersSheetModal: React.FC<MobilePlayersSheetModalProps> = (
                     { borderColor: isSelf ? pal.light : "rgba(255, 255, 255, 0.08)" },
                   ]}
                 >
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1 }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1, minWidth: 0 }}>
                     {/* Avatar */}
                     <Avatar
                       uri={p.avatar}
@@ -157,9 +165,9 @@ export const MobilePlayersSheetModal: React.FC<MobilePlayersSheetModalProps> = (
                     />
 
                     {/* Name & Stake Column */}
-                    <View style={{ flex: 1 }}>
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                        <Text style={{ color: "#ffffff", fontSize: 15, fontWeight: "700" }}>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                        <Text numberOfLines={1} style={{ color: "#ffffff", fontSize: 15, fontWeight: "700", flexShrink: 1 }}>
                           {cleanName}
                         </Text>
                         {!(isSelf ? micMuted : mutedPlayers.has(p.userId)) && isSpeaking && (
@@ -254,20 +262,21 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255, 23, 68, 0.15)",
     borderWidth: 1.5,
     borderColor: "#FF1744",
-    paddingHorizontal: 12,
+    minHeight: 44,
+    paddingHorizontal: 14,
     paddingVertical: 7,
-    borderRadius: 18,
+    borderRadius: 22,
   },
   inviteBtnText: {
     color: "#ffffff",
     fontSize: 12.5,
     fontWeight: "900",
-    letterSpacing: 0.5,
+    letterSpacing: 0.4,
   },
   speakerBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",

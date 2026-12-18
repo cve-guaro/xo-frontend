@@ -18,8 +18,9 @@ import NotificationsPopover from "../../../components/NotificationsPopover";
 import SpinWheel from "../../../components/game/SpinWheel";
 import { playTickSound, playNotificationChime } from "../../../lib/pinTickAudio";
 import WelcomeBonusModal from "../../../components/WelcomeBonusModal";
-import { GameCoverCarousel } from "../../../components/gameplay/GameCoverCarousel";
+import { MobileHomeView } from "../../../components/gameplay/MobileHomeView";
 import { MobileStakeModal } from "../../../components/gameplay/MobileStakeModal";
+import SpinJoin5PModal from "../../../components/spin/SpinJoin5PModal";
 import { BREAKPOINTS } from "../../../constants/breakpoints";
 import { LinearGradient } from "expo-linear-gradient";
 import { SpinWheelSvg } from "../../../components/gameplay/SpinWheelSvg";
@@ -85,6 +86,7 @@ import Avatar from "../../../components/ui/Avatar";
 import { SegmentedTabs, CtaButton } from "../../../theme/ui";
 import { RouteLoadingSkeleton } from "../../../components/SkeletonLoading";
 import { colors } from "../../../theme/tokens";
+import { useReducedMotion } from "../../../lib/motion/useReducedMotion";
 
 
 
@@ -98,6 +100,7 @@ export default function Landing() {
   const router = useRouter();
   const { width } = useWindowDimensions();
   const isDesktop = Platform.OS === "web" && width >= BREAKPOINTS.DESKTOP;
+  const reducedMotion = useReducedMotion();
 
   // Infinite slow rotation animation for home screen wheels
   const idleSpinAnim = useRef(new Animated.Value(0)).current;
@@ -105,37 +108,73 @@ export default function Landing() {
   const scrollX = useRef(new Animated.Value(0)).current;
   const [welcomeBonusModalVisible, setWelcomeBonusModalVisible] = useState(false);
   useEffect(() => {
-    Animated.loop(
+    if (reducedMotion) {
+      idleSpinAnim.setValue(0);
+      return;
+    }
+    const loop = Animated.loop(
       Animated.timing(idleSpinAnim, {
         toValue: 1,
         duration: 25000, // 25 seconds for a smooth, slow rotation
         easing: Easing.linear,
         useNativeDriver: Platform.OS !== "web",
       })
-    ).start();
-  }, []);
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [reducedMotion, idleSpinAnim]);
 
   const idleSpinRotate = idleSpinAnim.interpolate({
     inputRange: [0, 1],
     outputRange: ["0deg", "360deg"],
   });
 
-  // Promotion Popup & Scrolling Ticker States
-  const [promoConfig, setPromoConfig] = useState<any>(null);
+  // Promotion Popup & Scrolling Ticker States (multi-promo queue supported)
+  const [promoQueue, setPromoQueue] = useState<any[]>([]);
+  const [promoIndex, setPromoIndex] = useState(0);
   const [showPromo, setShowPromo] = useState(false);
+  const promoConfig = promoQueue[promoIndex] || null;
   const [tickerList, setTickerList] = useState<string[]>([]);
   const [pwaModalVisible, setPwaModalVisible] = useState(false);
   const [currentWinAnnouncement, setCurrentWinAnnouncement] = useState<string | null>(null);
   const [hideInstallBanner, setHideInstallBanner] = useState(false);
 
+  const applyActivePromos = useCallback((rawList: any[]) => {
+    const valid = (rawList || []).filter((p) => p && p.is_active && p.image_url);
+    if (valid.length > 0) {
+      setPromoQueue(valid);
+      setPromoIndex(0);
+      setShowPromo(true);
+    } else {
+      setPromoQueue([]);
+      setPromoIndex(0);
+      setShowPromo(false);
+    }
+  }, []);
+
+  const handleClosePromo = useCallback(() => {
+    setPromoIndex((prev) => {
+      const next = prev + 1;
+      if (next < promoQueue.length) {
+        return next;
+      }
+      setShowPromo(false);
+      return 0;
+    });
+  }, [promoQueue.length]);
+
   const fetchActivePromo = useCallback(async () => {
     try {
-      const res = await fetch(`${API_URL}/promo-popup/active`);
+      const res = await fetch(`${API_URL}/promo-popup/active?t=${Date.now()}`, { cache: 'no-store' });
       if (res.ok) {
         const data = await res.json();
-        if (data.ok && data.popup) {
-          setPromoConfig(data.popup);
-          setShowPromo(true);
+        const list = Array.isArray(data?.popups)
+          ? data.popups
+          : data?.popup
+          ? [data.popup]
+          : [];
+        if (data.ok && list.length > 0) {
+          applyActivePromos(list);
         } else {
           setShowPromo(false);
         }
@@ -143,7 +182,7 @@ export default function Landing() {
     } catch (e) {
       console.error('[Landing] fetch active promo error:', e);
     }
-  }, []);
+  }, [applyActivePromos]);
 
   const fetchTickerFeed = useCallback(async () => {
     try {
@@ -154,11 +193,7 @@ export default function Landing() {
           setRawTickerList(data.ticker);
           const formatted = data.ticker.map((item: any) => {
             const amt = Number(item.amount) || 0;
-            let emoji = '⚡';
-            if (amt >= 500) emoji = '👑';
-  else if (amt >= 200) emoji = '🔥';
-  else if (amt >= 100) emoji = '🏆';
-            return `${emoji} ${item.username.toUpperCase()} WON ${amt} Birr`;
+            return `${item.username.toUpperCase()} WON ${amt} Birr`;
           });
           setTickerList(formatted);
         }
@@ -242,7 +277,7 @@ export default function Landing() {
   const appPulseAnim = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
-    if (!deferredPrompt) {
+    if (!deferredPrompt || reducedMotion) {
       appPulseAnim.setValue(1);
       return;
     }
@@ -264,7 +299,7 @@ export default function Landing() {
     );
     animation.start();
     return () => animation.stop();
-  }, [deferredPrompt]);
+  }, [deferredPrompt, reducedMotion]);
 
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
@@ -326,7 +361,6 @@ export default function Landing() {
   const [notificationsVisible, setNotificationsVisible] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [weeklyLeaderboard, setWeeklyLeaderboard] = useState<any[]>([]);
-  const [secondsRemaining, setSecondsRemaining] = useState(0);
   const [rawTickerList, setRawTickerList] = useState<any[]>([]);
   const [myWeeklyRank, setMyWeeklyRank] = useState<any | null>(null);
   const [loadingWeekly, setLoadingWeekly] = useState(false);
@@ -345,13 +379,17 @@ export default function Landing() {
   const floatingAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
+    if (reducedMotion) {
+      floatingAnim.setValue(floatingExpanded ? 1 : 0);
+      return;
+    }
     Animated.spring(floatingAnim, {
       toValue: floatingExpanded ? 1 : 0,
       tension: 50,
       friction: 7,
       useNativeDriver: Platform.OS !== 'web',
     }).start();
-  }, [floatingExpanded]);
+  }, [floatingExpanded, reducedMotion]);
 
   const handleMobileSpinNow = async () => {
     setShowMobileStakeModal(true);
@@ -385,9 +423,6 @@ export default function Landing() {
         setWeeklyLeaderboard(data.leaderboard || []);
         setMyWeeklyRank(data.myRank || null);
         if (data.prizes) setWeeklyPrizes(data.prizes);
-        if (data.secondsRemaining !== undefined) {
-          setSecondsRemaining(data.secondsRemaining);
-        }
       }
     } catch (e) {
       console.error("Weekly leaderboard fetch error in gameplay:", e);
@@ -395,14 +430,6 @@ export default function Landing() {
       setLoadingWeekly(false);
     }
   }, [token]);
-
-  useEffect(() => {
-    if (secondsRemaining <= 0) return;
-    const interval = setInterval(() => {
-      setSecondsRemaining(prev => Math.max(0, prev - 1));
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [secondsRemaining > 0]);
 
   useEffect(() => {
     fetchWeeklyLeaderboard();
@@ -462,12 +489,7 @@ export default function Landing() {
         const payload = msg.payload || {};
         const username = String(payload.username || "User").toUpperCase();
         const amt = Number(payload.amount) || 0;
-        let emoji = '⚡';
-        if (amt >= 500) emoji = '👑';
-  else if (amt >= 200) emoji = '🔥';
-  else if (amt >= 100) emoji = '🏆';
-
-        setCurrentWinAnnouncement(`${emoji} ${username} WON ${amt} Birr`);
+        setCurrentWinAnnouncement(`${username} WON ${amt} Birr`);
       }
     });
     return () => {
@@ -477,6 +499,14 @@ export default function Landing() {
 
   useEffect(() => {
     if (!currentWinAnnouncement) return;
+
+    if (reducedMotion) {
+      winTickerAnim.setValue(1);
+      const exitTimer = setTimeout(() => {
+        setCurrentWinAnnouncement(null);
+      }, 4100);
+      return () => clearTimeout(exitTimer);
+    }
 
     // Reset animation to 0 (hidden at bottom)
     winTickerAnim.setValue(0);
@@ -504,7 +534,7 @@ export default function Landing() {
     return () => {
       clearTimeout(exitTimer);
     };
-  }, [currentWinAnnouncement]);
+  }, [currentWinAnnouncement, reducedMotion]);
 
   const handleInviteResponse = useCallback((accept: boolean) => {
     if (!incomingInvite || !token) return;
@@ -590,21 +620,29 @@ export default function Landing() {
     }, [token, refreshProfile, fetchTickerFeed])
   );
 
-  // Reset promo session tracker on logout
+  // Fetch promo popup on mount/reload and ticker feed on mount; subscribe to live admin promo popup broadcasts
   useEffect(() => {
-    if (!token) {
-      hasShownPromoThisSession = false;
-    }
-  }, [token]);
-
-  // Fetch promo popup and ticker feed only on app mount / refresh / login (not on focus shifts)
-  useEffect(() => {
-    if (!hasShownPromoThisSession) {
-      fetchActivePromo();
-      hasShownPromoThisSession = true;
-    }
+    fetchActivePromo();
     fetchTickerFeed();
   }, [fetchActivePromo, fetchTickerFeed]);
+
+  useEffect(() => {
+    const off = onMessage((msg: any) => {
+      if (msg.type === "promo_popup_updated") {
+        const payload = msg.payload || {};
+        if (Array.isArray(payload.popups)) {
+          applyActivePromos(payload.popups);
+        } else if (payload.popup && payload.popup.is_active && payload.popup.image_url) {
+          applyActivePromos([payload.popup]);
+        } else {
+          setShowPromo(false);
+        }
+      }
+    });
+    return () => {
+      try { off(); } catch {}
+    };
+  }, [onMessage, applyActivePromos]);
 
   // Periodic polling for ticker wins (socket global_win events also feed the ticker live)
   useEffect(() => {
@@ -785,16 +823,21 @@ export default function Landing() {
   }, [token]);
 
   useEffect(() => {
+    if (reducedMotion) {
+      fadeAnim.setValue(1);
+      slideAnim.setValue(0);
+      return;
+    }
     const a = Animated.parallel([
-      Animated.timing(fadeAnim, { toValue: 1, duration: 380, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }),
-      Animated.spring(slideAnim, { toValue: 0, speed: 18, bounciness: 6, useNativeDriver: Platform.OS !== 'web' }),
+      Animated.timing(fadeAnim, { toValue: 1, duration: 200, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }),
+      Animated.timing(slideAnim, { toValue: 0, duration: 200, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }),
     ]);
     a.start();
     return () => {
       slideAnim.stopAnimation();
       fadeAnim.stopAnimation();
     };
-  }, [fadeAnim, slideAnim]);
+  }, [fadeAnim, slideAnim, reducedMotion]);
 
   const balance = useMemo(() => Number(user?.available_balance ?? 0), [user]);
 
@@ -920,6 +963,12 @@ export default function Landing() {
     setSheetStep("ROOMS");
     setRoomSheetVisible(true);
 
+    if (reducedMotion) {
+      backdropOpacity.setValue(1);
+      sheetTranslateY.setValue(0);
+      return;
+    }
+
     backdropOpacity.setValue(0);
     sheetTranslateY.setValue(520);
 
@@ -932,11 +981,21 @@ export default function Landing() {
         useNativeDriver: Platform.OS !== 'web',
       }),
     ]).start();
-  }, [backdropOpacity, playClick, sheetTranslateY]);
+  }, [backdropOpacity, playClick, sheetTranslateY, reducedMotion]);
 
   const closeRoomSheet = useCallback(async () => {
     haptics.tap();
     await playClick();
+    if (reducedMotion) {
+      backdropOpacity.setValue(0);
+      sheetTranslateY.setValue(520);
+      setRoomSheetVisible(false);
+      setSheetStep("ROOMS");
+      if (params.openRooms === 'true') {
+        router.setParams({ openRooms: undefined });
+      }
+      return;
+    }
     Animated.parallel([
       Animated.timing(backdropOpacity, { toValue: 0, duration: 60, useNativeDriver: Platform.OS !== 'web' }),
       Animated.timing(sheetTranslateY, {
@@ -952,7 +1011,7 @@ export default function Landing() {
         router.setParams({ openRooms: undefined });
       }
     });
-  }, [backdropOpacity, sheetTranslateY, params, router]);
+  }, [backdropOpacity, sheetTranslateY, params, router, reducedMotion]);
 
   useEffect(() => {
     if (params.openRooms === "true") {
@@ -969,7 +1028,7 @@ export default function Landing() {
     await playClick();
     setSelectedRoomId(roomId);
     setSheetStep("AMOUNTS");
-  }, [playClick]);
+  }, [playClick, appConfig.rooms_locked, showAlert]);
 
   const goBackToRooms = useCallback(async () => {
     haptics.selection("soft");
@@ -1031,10 +1090,90 @@ export default function Landing() {
     [backdropOpacity, balance, router, sheetTranslateY, token]
   );
 
+  const [fivePlayerSeats, setFivePlayerSeats] = useState<{ current: number; max: number; activeRoundId: string | null }>({ current: 0, max: 5, activeRoundId: null });
+  const [railLiveState, setRailLiveState] = useState<{ current: number; activeRoundId: string | null }>({ current: 0, activeRoundId: null });
+  const [showJoin5pModal, setShowJoin5pModal] = useState(false);
+
+  const handleOpenFivePlayerModal = useCallback(() => {
+    setShowJoin5pModal(true);
+  }, []);
+
+  const handleConfirmJoinFivePlayer = useCallback(() => {
+    setShowJoin5pModal(false);
+    router.push({
+      pathname: "/(authed)/home/spin",
+      params: { mode: "5_PLAYER", stake: "100", autoJoin: "1", joinNonce: String(Date.now()) },
+    } as any);
+  }, [router]);
+
+  const handleFivePlayerDeposit = useCallback(() => {
+    setShowJoin5pModal(false);
+    if (Platform.OS === "web") {
+      setDepositVisible(true);
+    } else {
+      router.push("/(authed)/home/transactions" as any);
+    }
+  }, [router]);
+
+  useEffect(() => {
+    if (isLargeScreen || !token) return;
+    let active = true;
+    const loadSpinSeats = async () => {
+      try {
+        const res = await emitAck("spin:get_rooms", {});
+        if (!active || !res?.ok || !Array.isArray(res.data)) return;
+        const fiveRoom =
+          res.data.find((r: any) => String(r?.name || "") === "5_PLAYER") ||
+          res.data.find((r: any) => Number(r?.id) === 1);
+        const railRoom =
+          res.data.find((r: any) => String(r?.name || "") === "RAIL") ||
+          res.data.find((r: any) => Number(r?.id) === 2);
+
+        if (fiveRoom) {
+          setFivePlayerSeats({
+            current: Number(fiveRoom.currentPlayers || 0),
+            max: Number(fiveRoom.maxPlayers || 5),
+            activeRoundId: fiveRoom.activeRoundId ? String(fiveRoom.activeRoundId) : null,
+          });
+        }
+        if (railRoom) {
+          setRailLiveState({
+            current: Number(railRoom.currentPlayers || 0),
+            activeRoundId: railRoom.activeRoundId ? String(railRoom.activeRoundId) : null,
+          });
+        }
+      } catch {
+        // Ignore transient socket timeouts on lobby mount
+      }
+    };
+    loadSpinSeats();
+    const initialRetry = setTimeout(loadSpinSeats, 2500);
+    const timer = setInterval(loadSpinSeats, 15000);
+    return () => {
+      active = false;
+      clearTimeout(initialRetry);
+      clearInterval(timer);
+    };
+  }, [isLargeScreen, token, emitAck]);
+
+  const weeklyChampions = useMemo(
+    () =>
+      weeklyLeaderboard && weeklyLeaderboard.length > 0
+        ? weeklyLeaderboard.slice(0, 3).map((p, idx) => ({
+            rank: idx + 1,
+            username: p.username || `Player_${idx + 1}`,
+            avatar: p.avatar || "",
+            prize:
+              weeklyPrizes?.find((wp) => Number(wp.rank) === idx + 1)?.amount ??
+              (idx === 0 ? 5000 : idx === 1 ? 3000 : 1500),
+          }))
+        : [],
+    [weeklyLeaderboard, weeklyPrizes]
+  );
 
 
   if (booting) {
-    return <RouteLoadingSkeleton />;
+    return <RouteLoadingSkeleton route="gameplay" />;
   }
 
 
@@ -1056,7 +1195,7 @@ export default function Landing() {
           weeklyLeaderboard={weeklyLeaderboard}
           weeklyPrizes={weeklyPrizes}
           loadingWeekly={loadingWeekly}
-          secondsRemaining={secondsRemaining}
+          secondsRemaining={0}
           winRate={winRate}
           rankMeta={rankMeta}
           rawTickerList={rawTickerList}
@@ -1091,6 +1230,7 @@ export default function Landing() {
             setFriendGameType('rps');
             setFriendModalVisible(true);
           }}
+          onOpenFivePlayerSpin={handleOpenFivePlayerModal}
           refreshProfile={refreshProfile}
           handleLanguageToggle={handleLanguageToggle}
           handleSendInvite={handleSendInvite}
@@ -1119,8 +1259,23 @@ export default function Landing() {
           onAccept={handleGlobalRematchAccept}
           onDecline={handleGlobalRematchDecline}
         />
-        <PromotionPopup config={promoConfig} visible={showPromo} onClose={() => setShowPromo(false)} />
+        <PromotionPopup
+          config={promoConfig}
+          visible={showPromo}
+          onClose={handleClosePromo}
+          queueIndex={promoIndex}
+          queueTotal={promoQueue.length}
+        />
         <PwaInstallModal visible={pwaModalVisible} onClose={() => setPwaModalVisible(false)} />
+        <SpinJoin5PModal
+          visible={showJoin5pModal}
+          onClose={() => setShowJoin5pModal(false)}
+          balance={balance}
+          loading={false}
+          onConfirm={handleConfirmJoinFivePlayer}
+          onDeposit={handleFivePlayerDeposit}
+          language={language}
+        />
         {exitModalVisible && <ExitModal language={language} onCancel={cancelExit} onConfirm={confirmExit} />}
 
         {/* Rock Paper Scissors Matchmaking Radar Scan Modal (Desktop) */}
@@ -1143,9 +1298,15 @@ export default function Landing() {
     );
   }
 
-  // ── Mobile return (Fintech + Luxury Gaming UI) ──
+  const isBonusClaimed = Boolean(
+    hasClaimedWelcomeBonus ||
+    ((user as any)?.claimed_giveaway_version && Number((user as any).claimed_giveaway_version) > 0) ||
+    (Platform.OS === 'web' && typeof window !== 'undefined' && window.sessionStorage?.getItem('xoet_bonus_claimed') === 'true')
+  );
+
+  // ── Mobile return (Variation A: Promo & Live Carousel) ──
   return (
-    <View style={{ flex: 1, backgroundColor: "#060613" }}>
+    <View style={{ flex: 1, backgroundColor: "#0A0D14" }}>
       <SafeAreaView style={{ flex: 1 }} edges={['left', 'right', 'top']}>
         <ScrollView
           showsVerticalScrollIndicator={false}
@@ -1154,7 +1315,7 @@ export default function Landing() {
           keyboardShouldPersistTaps="handled"
         >
 
-          {/* 1. Header & Total Balance Card */}
+          {/* 1. Top Bar: Balance Pill + Bonus / Bell / Avatar */}
           <LobbyHeader
             fadeAnim={fadeAnim}
             slideAnim={slideAnim}
@@ -1171,320 +1332,37 @@ export default function Landing() {
             handleRefreshProfile={handleRefreshProfile}
             goReplace={goReplace}
             compactBalance={true}
+            onOpenDeposit={() => {
+              if (Platform.OS === "web") setDepositVisible(true);
+              else router.push("/(authed)/home/transactions" as any);
+            }}
+            onOpenBonus={() => goReplace("/(authed)/home/bonuses")}
+            isBonusClaimed={isBonusClaimed}
           />
 
-          {/* 2. Mode Switcher Tabs (SPIN vs XO vs COMING SOON) */}
-          {(() => {
-            const isBonusClaimed = Boolean(
-              hasClaimedWelcomeBonus ||
-              ((user as any)?.claimed_giveaway_version && Number((user as any).claimed_giveaway_version) > 0) ||
-              (Platform.OS === 'web' && typeof window !== 'undefined' && window.sessionStorage?.getItem('xoet_bonus_claimed') === 'true')
-            );
+          {/* 2. Hero Promo Banner, Quick Launch Row, Live Rooms Carousel, 1v1 Grid & Leaderboard */}
+          <MobileHomeView
+            width={width}
+            isEN={isEN}
+            railLive={railLiveState}
+            fivePlayerLive={fivePlayerSeats}
+            weeklyChampions={weeklyChampions}
+            onOpenRealSpin={() => setSpinBetModalVisible(true)}
+            onOpenFivePlayerSpin={handleOpenFivePlayerModal}
+            onOpenRps={() => setRpsBetModalVisible(true)}
+            onOpenRpsFriendMatch={() => {
+              setFriendGameType('rps');
+              setFriendModalVisible(true);
+            }}
+            onOpenXo={() => openRoomSheet()}
+            onOpenXoFriendMatch={() => openRoomSheet("FRIENDS")}
+            onOpenLeaderboard={() => router.push("/(authed)/home/leaderboard" as any)}
+          />
 
-            // Top 3 champions for the weekly showcase (Real data only, no mock names)
-            const champions = (weeklyLeaderboard && weeklyLeaderboard.length > 0)
-              ? weeklyLeaderboard.slice(0, 3).map((p, idx) => ({
-                  rank: idx + 1,
-                  username: p.username || `Player_${idx + 1}`,
-                  avatar: p.avatar || "",
-                  prize: idx === 0 ? 5000 : idx === 1 ? 3000 : 1500,
-                }))
-              : [];
-
-            return (
-              <View style={{ width: "100%", alignItems: "center" }}>
-                <GameCoverCarousel
-                  width={width}
-                  scrollX={scrollX}
-                  mobileCarouselRef={mobileCarouselRef}
-                  isEN={isEN}
-                  selectedTab={selectedTab}
-                  playTickSound={playTickSound}
-                  haptics={haptics}
-                  setSelectedTab={setSelectedTab}
-                  setActiveGameMode={setActiveGameMode}
-                  router={router}
-                  setSpinBetModalVisible={setSpinBetModalVisible}
-                  setRpsBetModalVisible={setRpsBetModalVisible}
-                  openRoomSheet={openRoomSheet}
-                  onOpenRpsFriendMatch={() => {
-                    setFriendGameType('rps');
-                    setFriendModalVisible(true);
-                  }}
-                />
-
-                {/* Welcome Bonus Mini Card (10 ETB Giveaway) with Claimed/Unclaimed State */}
-                <TouchableOpacity
-                  activeOpacity={isBonusClaimed ? 1 : 0.85}
-                  onPress={() => {
-                    if (isBonusClaimed) return;
-                    try {
-                      playNotificationChime();
-                      haptics.impact();
-                    } catch {}
-                    setWelcomeBonusModalVisible(true);
-                  }}
-                  style={{
-                    width: "100%",
-                    backgroundColor: "#111625",
-                    borderRadius: 20,
-                    borderWidth: 1.2,
-                    borderColor: isBonusClaimed ? "rgba(148, 163, 184, 0.25)" : "rgba(245, 182, 66, 0.4)",
-                    paddingVertical: 12,
-                    paddingHorizontal: 16,
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    marginTop: 4,
-                    marginBottom: 14,
-                    shadowColor: isBonusClaimed ? "transparent" : "#f5b642",
-                    shadowOffset: { width: 0, height: 4 },
-                    shadowOpacity: isBonusClaimed ? 0 : 0.15,
-                    shadowRadius: 10,
-                    elevation: 4,
-                    opacity: isBonusClaimed ? 0.85 : 1,
-                    position: "relative",
-                    overflow: "hidden",
-                  }}
-                >
-                  <Image
-                    source={require("../../../assets/images/welcome-banner-background-simple.webp")}
-                    style={[StyleSheet.absoluteFillObject, { opacity: 0.85 }]}
-                    resizeMode="cover"
-                  />
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1, zIndex: 2 }}>
-                    <Image
-                      source={require("../../../assets/dashboard/welcome-bonus-chest.webp")}
-                      style={{ width: 78, height: 78 }}
-                      resizeMode="contain"
-                    />
-                    <View style={{ flex: 1 }}>
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                        <Text style={{ color: "#ffffff", fontSize: 13, fontWeight: "900", letterSpacing: 0.3 }}>
-                          WELCOME BONUS
-                        </Text>
-                        {!isBonusClaimed && (
-                          <View style={{
-                            backgroundColor: "rgba(245, 182, 66, 0.2)",
-                            paddingHorizontal: 7,
-                            paddingVertical: 2,
-                            borderRadius: 8,
-                            borderWidth: 0.8,
-                            borderColor: "rgba(245, 182, 66, 0.4)",
-                          }}>
-                            <Text style={{ color: "#f5b642", fontSize: 10, fontWeight: "900" }}>
-                              10 ETB FREE
-                            </Text>
-                          </View>
-                        )}
-                      </View>
-                      <Text style={{ color: "#8b93a7", fontSize: 11, fontWeight: "600", marginTop: 2 }}>
-                        {isBonusClaimed
-                          ? (isEN ? "You have received your welcome reward" : "የመጀመሪያ ቦነስዎን ወስደዋል")
-                          : (isEN ? "Claim your free playable gift balance" : "የነጻ መጫወቻ 10 ብር ቦነስዎን ይውሰዱ")}
-                      </Text>
-                    </View>
-                  </View>
-                  <View style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 4,
-                    backgroundColor: isBonusClaimed ? "rgba(148, 163, 184, 0.12)" : "rgba(245, 182, 66, 0.15)",
-                    paddingVertical: 6,
-                    paddingHorizontal: 10,
-                    borderRadius: 12,
-                    borderWidth: 1,
-                    borderColor: isBonusClaimed ? "rgba(148, 163, 184, 0.25)" : "rgba(245, 182, 66, 0.3)",
-                    zIndex: 2,
-                  }}>
-                    {isBonusClaimed ? (
-                      <>
-                        <Ionicons name="checkmark-circle" size={13} color="#94a3b8" />
-                        <Text style={{ color: "#94a3b8", fontSize: 11.5, fontWeight: "800" }}>
-                          {isEN ? "CLAIMED" : "ተወስዷል"}
-                        </Text>
-                      </>
-                    ) : (
-                      <>
-                        <Text style={{ color: "#f5b642", fontSize: 11.5, fontWeight: "800" }}>
-                          {isEN ? "CLAIM" : "ውሰድ"}
-                        </Text>
-                        <Ionicons name="chevron-forward" size={13} color="#f5b642" />
-                      </>
-                    )}
-                  </View>
-                </TouchableOpacity>
-
-                {/* ── TOP 3 WEEKLY LEADERBOARD SHOWCASE (Redesigned per Image 1 & 4) ── */}
-                <View style={{ width: "100%", marginTop: 22, marginBottom: 16 }}>
-                  {/* Title Bar (Emoji removed, clean Space Grotesk / Inter styling) */}
-                  <View style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    width: "100%",
-                    marginBottom: 12,
-                    paddingHorizontal: 4,
-                  }}>
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                      <View style={{ width: 4, height: 14, borderRadius: 2, backgroundColor: "#00BFFF" }} />
-                      <Text style={{
-                        color: "#ffffff",
-                        fontSize: 13,
-                        fontWeight: "900",
-                        letterSpacing: 0.8,
-                        fontFamily: "Space Grotesk, Inter, sans-serif"
-                      }}>
-                        {isEN ? "WEEKLY LEADERBOARD" : "የሳምንቱ አሸናፊዎች"}
-                      </Text>
-                    </View>
-                    <TouchableOpacity
-                      activeOpacity={0.7}
-                      onPress={() => {
-                        try { playTickSound(); } catch {}
-                        haptics.tap();
-                        router.push("/(authed)/home/leaderboard" as any);
-                      }}
-                      style={{ flexDirection: "row", alignItems: "center", gap: 4 }}
-                    >
-                      <Text style={{ color: "#00BFFF", fontSize: 11.5, fontWeight: "800", letterSpacing: 0.4 }}>
-                        {isEN ? "VIEW ALL" : "ሁሉንም እይ"}
-                      </Text>
-                      <Ionicons name="chevron-forward" size={13} color="#00BFFF" />
-                    </TouchableOpacity>
-                  </View>
-
-                  {/* Horizontal Scrollable Pill Capsules (Restrained Slate palette, Bold Rank Numbers) */}
-                  {champions.length === 0 ? (
-                    <View style={{ paddingVertical: 14, alignItems: "center", justifyContent: "center" }}>
-                      <Text style={{ color: "#8893A7", fontSize: 12, fontStyle: "italic" }}>
-                        {isEN ? "Weekly leaderboard active! Play matches to claim rank 1." : "ሳምንታዊ መሪ ሰሌዳ ገቢር ነው! ደረጃ 1 ለመያዝ ይጫወቱ።"}
-                      </Text>
-                    </View>
-                  ) : (
-                    <ScrollView
-                      horizontal
-                      showsHorizontalScrollIndicator={false}
-                      contentContainerStyle={{ gap: 10, paddingVertical: 2, paddingHorizontal: 2 }}
-                    >
-                      {champions.map((champ) => {
-                        const isGold = champ.rank === 1;
-                        const isSilver = champ.rank === 2;
-                        const rankColor = isGold ? "#F5B642" : isSilver ? "#B4CDDC" : "#CD7F32";
-                        const rankOrdinal = isGold ? "1st" : isSilver ? "2nd" : "3rd";
-                        const gradientColors: [string, string] = isGold
-                          ? ["rgba(245, 182, 66, 0.28)", "rgba(245, 182, 66, 0.06)"]
-                          : isSilver
-                          ? ["rgba(180, 205, 230, 0.24)", "rgba(180, 205, 230, 0.05)"]
-                          : ["rgba(205, 127, 50, 0.24)", "rgba(205, 127, 50, 0.05)"];
-                        const borderColor = isGold
-                          ? "rgba(245, 182, 66, 0.85)"
-                          : isSilver
-                          ? "rgba(180, 205, 230, 0.7)"
-                          : "rgba(205, 127, 50, 0.7)";
-
-                        return (
-                          <TouchableOpacity
-                            key={champ.rank}
-                            activeOpacity={0.8}
-                            onPress={() => {
-                              try { playTickSound(); } catch {}
-                              haptics.tap();
-                              router.push("/(authed)/home/leaderboard" as any);
-                            }}
-                            style={{
-                              borderRadius: 20,
-                              overflow: "hidden",
-                            }}
-                          >
-                            <LinearGradient
-                              colors={gradientColors}
-                              start={{ x: 0, y: 0 }}
-                              end={{ x: 1, y: 1 }}
-                              style={{
-                                flexDirection: "row",
-                                alignItems: "center",
-                                gap: 10,
-                                backgroundColor: "#111827",
-                                borderRadius: 20,
-                                borderWidth: 1.4,
-                                borderColor: borderColor,
-                                paddingVertical: 8,
-                                paddingHorizontal: 10,
-                                paddingRight: 16,
-                              }}
-                            >
-                              {/* Profile Avatar with Rank Badge on corner */}
-                              <View style={{ position: "relative" }}>
-                                <Avatar
-                                  uri={champ.avatar}
-                                  name={champ.username}
-                                  size={38}
-                                />
-                                <View style={{
-                                  position: "absolute",
-                                  bottom: -3,
-                                  right: -3,
-                                  backgroundColor: rankColor,
-                                  borderRadius: 9,
-                                  width: 17,
-                                  height: 17,
-                                  alignItems: "center",
-                                  justifyContent: "center",
-                                  borderWidth: 1.5,
-                                  borderColor: "#080F17",
-                                }}>
-                                  <Text style={{
-                                    color: "#080F17",
-                                    fontSize: 9.5,
-                                    fontWeight: "900",
-                                  }}>
-                                    {champ.rank}
-                                  </Text>
-                                </View>
-                              </View>
-
-                              {/* Name & Prize */}
-                              <View>
-                                <Text
-                                  numberOfLines={1}
-                                  style={{
-                                    color: "#ffffff",
-                                    fontSize: 13,
-                                    fontWeight: "800",
-                                    maxWidth: 115,
-                                  }}
-                                >
-                                  {champ.username}
-                                </Text>
-                                <Text style={{ color: "#8893A7", fontSize: 11, fontWeight: "700", marginTop: 2 }}>
-                                  <Text style={{ color: rankColor, fontWeight: "800" }}>{rankOrdinal}</Text> • {champ.prize} ETB
-                                </Text>
-                              </View>
-                            </LinearGradient>
-                          </TouchableOpacity>
-                        );
-                      })}
-                  </ScrollView>
-                  )}
-                </View>
-
-                {/* ── PROMOTIONAL BANNERS ROW (Positioned in the middle between Weekly Leaderboard and Latest Winnings) ── */}
-                <View style={{ width: "100%", marginTop: 14, marginBottom: 6 }}>
-                  <PromotionalBannersRow
-                    isDesktop={false}
-                    router={router}
-                    setWithdrawVisible={setWithdrawVisible}
-                    setShowReferralModal={setShowReferralModal}
-                    isEN={isEN}
-                  />
-                </View>
-
-                {/* ── LATEST WINNINGS & LIVE PROOFS ── */}
-                <LatestWinningsCard isEN={isEN} />
-              </View>
-            );
-          })()}
+          {/* 3. Latest Winnings Feed */}
+          <View style={{ width: "100%", marginTop: 20 }}>
+            <LatestWinningsCard isEN={isEN} />
+          </View>
 
           <View style={{ height: 8 }} />
         </ScrollView>
@@ -1565,6 +1443,17 @@ export default function Landing() {
           inviteResult={inviteResult}
         />
       )}
+
+      {/* 5-Player Spin Join Confirmation Modal (Shown on Home before entering room) */}
+      <SpinJoin5PModal
+        visible={showJoin5pModal}
+        onClose={() => setShowJoin5pModal(false)}
+        balance={balance}
+        loading={false}
+        onConfirm={handleConfirmJoinFivePlayer}
+        onDeposit={handleFivePlayerDeposit}
+        language={language}
+      />
 
       {/* Real Spin Stake Selector Modal */}
       <SpinBetSelectModal

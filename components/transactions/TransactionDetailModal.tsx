@@ -1,4 +1,4 @@
-import React, { memo } from "react";
+import React, { memo, useCallback, useEffect } from "react";
 import {
   View,
   Text,
@@ -7,10 +7,12 @@ import {
   Animated,
   StyleSheet,
   Platform,
+  ScrollView,
   useWindowDimensions,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { haptics } from "../../lib/haptcs";
+import { useReducedMotion } from "../../lib/motion/useReducedMotion";
 
 export type Transaction = {
   id: string;
@@ -76,9 +78,15 @@ export const TransactionDetailModal = memo(function TransactionDetailModal({
   const fadeAnim = React.useRef(new Animated.Value(0)).current;
   const { width: winW } = useWindowDimensions();
   const isDesktop = winW >= 800;
+  const reduceMotion = useReducedMotion();
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (visible && tx) {
+      if (reduceMotion) {
+        fadeAnim.setValue(1);
+        slideAnim.setValue(0);
+        return;
+      }
       Animated.parallel([
         Animated.timing(fadeAnim, {
           toValue: 1,
@@ -97,9 +105,13 @@ export const TransactionDetailModal = memo(function TransactionDetailModal({
       slideAnim.setValue(600);
       fadeAnim.setValue(0);
     }
-  }, [visible, tx]);
+  }, [visible, tx, reduceMotion]);
 
-  const handleClose = () => {
+  const handleClose = useCallback(() => {
+    if (reduceMotion) {
+      onClose();
+      return;
+    }
     Animated.parallel([
       Animated.timing(fadeAnim, {
         toValue: 0,
@@ -114,7 +126,16 @@ export const TransactionDetailModal = memo(function TransactionDetailModal({
     ]).start(() => {
       onClose();
     });
-  };
+  }, [reduceMotion, fadeAnim, slideAnim, onClose]);
+
+  useEffect(() => {
+    if (!visible || Platform.OS !== "web" || typeof window === "undefined") return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") handleClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [visible, handleClose]);
 
   if (!visible || !tx) return null;
 
@@ -145,6 +166,7 @@ export const TransactionDetailModal = memo(function TransactionDetailModal({
             style={{
               width: "100%",
               maxWidth: 620,
+              maxHeight: "92%",
               backgroundColor: "#0d1326",
               borderRadius: 24,
               borderWidth: 1.5,
@@ -155,18 +177,20 @@ export const TransactionDetailModal = memo(function TransactionDetailModal({
             }}
           >
             {/* Desktop Top Header */}
-            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: "rgba(0, 218, 243, 0.12)", borderWidth: 1, borderColor: "rgba(0, 218, 243, 0.3)", alignItems: "center", justifyContent: "center" }}>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 20 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flex: 1, minWidth: 0 }}>
+                <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: "rgba(0, 218, 243, 0.12)", borderWidth: 1, borderColor: "rgba(0, 218, 243, 0.3)", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                   <Ionicons name="receipt-outline" size={20} color="#00daf3" />
                 </View>
-                <Text style={{ fontSize: 18, fontWeight: "900", color: "#FFFFFF", fontFamily: "Inter, sans-serif" }}>
+                <Text style={{ fontSize: 18, fontWeight: "900", color: "#FFFFFF", fontFamily: "Inter, sans-serif", flexShrink: 1 }} numberOfLines={1}>
                   {isEN ? "Transaction Receipt" : "የግብይት ደረሰኝ"}
                 </Text>
               </View>
               <TouchableOpacity
                 onPress={handleClose}
-                style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: "#141c30", borderWidth: 1, borderColor: "rgba(255, 255, 255, 0.1)", alignItems: "center", justifyContent: "center" }}
+                style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: "#141c30", borderWidth: 1, borderColor: "rgba(255, 255, 255, 0.1)", alignItems: "center", justifyContent: "center", flexShrink: 0 }}
+                accessibilityRole="button"
+                accessibilityLabel={isEN ? "Close receipt" : "ዝጋ"}
               >
                 <Ionicons name="close" size={18} color="#94a3b8" />
               </TouchableOpacity>
@@ -322,15 +346,15 @@ export const TransactionDetailModal = memo(function TransactionDetailModal({
           <Animated.View
             style={{
               width: "100%",
+              maxHeight: "92%",
               backgroundColor: "#0e1322",
               borderTopLeftRadius: 32,
               borderTopRightRadius: 32,
               borderWidth: 1,
               borderColor: "rgba(255, 255, 255, 0.12)",
-              paddingHorizontal: 24,
+              paddingHorizontal: 20,
               paddingTop: 12,
               paddingBottom: Platform.OS === "ios" ? 40 : 28,
-              alignItems: "center",
               transform: [{ translateY: slideAnim }],
             }}
           >
@@ -341,9 +365,12 @@ export const TransactionDetailModal = memo(function TransactionDetailModal({
                 height: 4.5,
                 borderRadius: 3,
                 backgroundColor: "#222c42",
-                marginBottom: 20,
+                alignSelf: "center",
+                marginBottom: 16,
               }}
             />
+
+            <ScrollView style={{ width: "100%" }} contentContainerStyle={{ alignItems: "center" }} showsVerticalScrollIndicator={false}>
 
             {/* Centered Checkmark Badge (Clean, no surrounding sparkles) */}
             <View style={{ marginBottom: 16 }}>
@@ -367,7 +394,7 @@ export const TransactionDetailModal = memo(function TransactionDetailModal({
               </View>
             </View>
 
-            {/* Title: Success ! */}
+            {/* Title: Success */}
             <Text
               style={{
                 fontSize: 22,
@@ -379,7 +406,7 @@ export const TransactionDetailModal = memo(function TransactionDetailModal({
               }}
             >
               {isSuccess
-                ? (isEN ? "Success !" : "ተሳክቷል !")
+                ? (isEN ? "Success" : "ተሳክቷል")
                 : status === "pending"
                 ? (isEN ? "Processing..." : "በመከናወን ላይ...")
                 : (isEN ? "Failed" : "አልተሳካም")}
@@ -418,40 +445,40 @@ export const TransactionDetailModal = memo(function TransactionDetailModal({
                 borderColor: "rgba(255, 255, 255, 0.08)",
               }}
             >
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
                 <Text style={{ fontSize: 13, color: "#8b93a7", fontWeight: "600" }}>{isEN ? "Amount" : "መጠን"}</Text>
-                <Text style={{ fontSize: 16, fontWeight: "900", color: isDeposit || isPrize ? "#10b981" : "#ef4444" }}>
+                <Text style={{ fontSize: 16, fontWeight: "900", color: isDeposit || isPrize ? "#10b981" : "#ef4444", flexShrink: 1, textAlign: "right" }}>
                   {isDeposit || isPrize ? "+" : "-"}ETB {Math.floor(Number(tx.amount || 0)).toLocaleString()}
                 </Text>
               </View>
 
               <View style={{ height: 1, backgroundColor: "rgba(255, 255, 255, 0.06)" }} />
 
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
                 <Text style={{ fontSize: 12.5, color: "#8b93a7", fontWeight: "600" }}>{isEN ? "Type" : "ዓይነት"}</Text>
-                <Text style={{ fontSize: 13, fontWeight: "700", color: "#ffffff", textTransform: "capitalize" }}>
+                <Text style={{ fontSize: 13, fontWeight: "700", color: "#ffffff", textTransform: "capitalize", flexShrink: 1, textAlign: "right" }}>
                   {type}
                 </Text>
               </View>
 
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
                 <Text style={{ fontSize: 12.5, color: "#8b93a7", fontWeight: "600" }}>{isEN ? "Method" : "ዘዴ"}</Text>
-                <Text style={{ fontSize: 13, fontWeight: "700", color: "#ffffff" }}>
+                <Text style={{ fontSize: 13, fontWeight: "700", color: "#ffffff", flexShrink: 1, textAlign: "right" }}>
                   {(tx.method || "Chapa").toUpperCase()}
                 </Text>
               </View>
 
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
                 <Text style={{ fontSize: 12.5, color: "#8b93a7", fontWeight: "600" }}>{isEN ? "Date" : "ቀን"}</Text>
-                <Text style={{ fontSize: 12.5, fontWeight: "600", color: "#ffffff" }}>
+                <Text style={{ fontSize: 12.5, fontWeight: "600", color: "#ffffff", flexShrink: 1, textAlign: "right" }}>
                   {formatDate(tx.createdAt)}
                 </Text>
               </View>
 
               {!!(tx.ref || tx.id) && (
-                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
                   <Text style={{ fontSize: 12.5, color: "#8b93a7", fontWeight: "600" }}>{isEN ? "Ref ID" : "መለያ"}</Text>
-                  <Text style={{ fontSize: 12, fontWeight: "600", color: "#8b93a7" }} numberOfLines={1}>
+                  <Text style={{ fontSize: 12, fontWeight: "600", color: "#8b93a7", flexShrink: 1, textAlign: "right" }} numberOfLines={1}>
                     {(tx.ref || tx.id).slice(0, 18)}
                   </Text>
                 </View>
@@ -465,6 +492,8 @@ export const TransactionDetailModal = memo(function TransactionDetailModal({
                 haptics.impact();
                 handleClose();
               }}
+              accessibilityRole="button"
+              accessibilityLabel={isEN ? "Done" : "ተጠናቅቋል"}
               style={{
                 width: "100%",
                 height: 52,
@@ -487,13 +516,16 @@ export const TransactionDetailModal = memo(function TransactionDetailModal({
                   haptics.tap();
                   onDownloadReceipt(tx);
                 }}
-                style={{ marginTop: 14, paddingVertical: 4 }}
+                accessibilityRole="button"
+                accessibilityLabel={isEN ? "Download receipt" : "ደረሰኝ አውርድ"}
+                style={{ marginTop: 8, minHeight: 44, paddingHorizontal: 16, alignItems: "center", justifyContent: "center" }}
               >
                 <Text style={{ color: "#00daf3", fontSize: 13, fontWeight: "700" }}>
                   {isEN ? "Download Receipt" : "ደረሰኝ አውርድ"}
                 </Text>
               </TouchableOpacity>
             )}
+            </ScrollView>
           </Animated.View>
         </View>
       )}

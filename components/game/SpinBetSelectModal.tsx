@@ -14,6 +14,7 @@ import {
   StyleSheet,
   Platform,
   Pressable,
+  Animated,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -21,6 +22,7 @@ import { haptics } from "../../lib/haptics";
 import { playTickSound } from "../../lib/pinTickAudio";
 import { useAuth } from "../../context/authContext";
 import { isAccountBanned } from "../BannedAccountBanner";
+import { useSmoothModalSheet } from "../ui/useSmoothModalSheet";
 
 const STAKE_PRESETS = [10, 25, 50, 100, 200, 500];
 
@@ -58,6 +60,8 @@ export default function SpinBetSelectModal({
 
   const { user } = useAuth();
   const accountBanned = isAccountBanned(user);
+  const { rendered, isDesktop, backdropOpacity, sheetTranslateY, modalScale } =
+    useSmoothModalSheet(visible);
   // Validation and balance calculations
   const remainingBalance = userBalance - selectedAmount;
   const isAffordable = userBalance >= selectedAmount && selectedAmount >= 10;
@@ -74,15 +78,46 @@ export default function SpinBetSelectModal({
   const estimatedPot = selectedAmount * 5;
   const estimatedNetPrize = Math.floor(estimatedPot * 0.8);
 
+  if (!rendered) return null;
+
   return (
     <Modal
-      visible={visible}
+      visible={rendered}
       transparent
-      animationType="fade"
+      animationType="none"
       onRequestClose={onClose}
     >
-      <Pressable style={s.overlay} onPress={onClose}>
-        <Pressable style={s.card} onPress={e => e.stopPropagation()}>
+      <View
+        style={[
+          s.overlay,
+          isDesktop ? { justifyContent: "center", padding: 16 } : { justifyContent: "flex-end", padding: 0 },
+        ]}
+        pointerEvents={visible ? "auto" : "none"}
+      >
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose}>
+          <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(3, 7, 18, 0.82)", opacity: backdropOpacity }]} />
+        </Pressable>
+        <Animated.View
+          style={[
+            s.card,
+            !isDesktop && {
+              maxWidth: 520,
+              borderRadius: 0,
+              borderTopLeftRadius: 28,
+              borderTopRightRadius: 28,
+              paddingBottom: Platform.OS === "ios" ? 40 : 28,
+            },
+            {
+              opacity: isDesktop ? backdropOpacity : 1,
+              transform: isDesktop ? [{ scale: modalScale }] : [{ translateY: sheetTranslateY }],
+            },
+          ]}
+        >
+          {!isDesktop && (
+            <View style={{ alignItems: "center", marginBottom: 10 }}>
+              <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.16)" }} />
+            </View>
+          )}
           
           {/* Header (Clean, No Subtitle per User Request) */}
           <View style={s.headerRow}>
@@ -94,7 +129,13 @@ export default function SpinBetSelectModal({
                 {isAmharic ? "የውርርድ መጠን ይምረጡ" : "CHOOSE YOUR STAKE"}
               </Text>
             </View>
-            <TouchableOpacity onPress={onClose} style={s.closeBtn} activeOpacity={0.7}>
+            <TouchableOpacity
+              onPress={onClose}
+              style={s.closeBtn}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={isAmharic ? "ዝጋ" : "Close stake selector"}
+            >
               <Ionicons name="close" size={20} color="#94A3B8" />
             </TouchableOpacity>
           </View>
@@ -115,6 +156,8 @@ export default function SpinBetSelectModal({
               style={s.stepBtn}
               activeOpacity={0.7}
               disabled={selectedAmount <= 10}
+              accessibilityRole="button"
+              accessibilityLabel={isAmharic ? "በ10 ቀንስ" : "Decrease stake by 10 ETB"}
             >
               <Ionicons name="remove" size={20} color={selectedAmount <= 10 ? "#475569" : "#FFFFFF"} />
             </TouchableOpacity>
@@ -130,6 +173,7 @@ export default function SpinBetSelectModal({
                 keyboardType="numeric"
                 style={s.amountInput}
                 selectTextOnFocus
+                accessibilityLabel={isAmharic ? "የውርርድ መጠን" : "Stake amount in ETB"}
               />
               <Text style={s.amountCurrency}>ETB</Text>
             </View>
@@ -138,6 +182,8 @@ export default function SpinBetSelectModal({
               onPress={() => handleStep(10)}
               style={s.stepBtn}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={isAmharic ? "በ10 ጨምር" : "Increase stake by 10 ETB"}
             >
               <Ionicons name="add" size={20} color="#FFFFFF" />
             </TouchableOpacity>
@@ -163,7 +209,7 @@ export default function SpinBetSelectModal({
                     isSelected && s.presetChipActive,
                   ]}
                 >
-                  <Text style={[s.presetText, isSelected && s.presetTextActive]}>
+                  <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={[s.presetText, isSelected && s.presetTextActive]}>
                     {preset} ETB
                   </Text>
                 </TouchableOpacity>
@@ -174,8 +220,10 @@ export default function SpinBetSelectModal({
           {/* Balance After Joining + Validation */}
           <View style={{
             flexDirection: "row",
+            flexWrap: "wrap",
             alignItems: "center",
             justifyContent: "space-between",
+            gap: 6,
             paddingHorizontal: 8,
             paddingVertical: 6,
             marginBottom: 8,
@@ -201,13 +249,13 @@ export default function SpinBetSelectModal({
             accessibilityState={{ disabled: !canJoin }}
           >
             <LinearGradient
-              colors={canJoin ? ["#DC2626", "#991B1B"] : ["#475569", "#334155"]}
+              colors={canJoin ? ["#E11D48", "#BE123C"] : ["#475569", "#334155"]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={s.confirmGrad}
             >
               <Ionicons name={canJoin ? "play" : "alert-circle"} size={16} color="#FFFFFF" />
-              <Text style={s.confirmText}>
+              <Text style={[s.confirmText, canJoin && { color: "#FFFFFF" }]}>
                 {accountBanned
                   ? (isAmharic ? "መለያው ታግዷል" : "ACCOUNT RESTRICTED")
                   : !isAffordable
@@ -217,8 +265,8 @@ export default function SpinBetSelectModal({
             </LinearGradient>
           </TouchableOpacity>
 
-        </Pressable>
-      </Pressable>
+        </Animated.View>
+      </View>
     </Modal>
   );
 }
@@ -226,10 +274,7 @@ export default function SpinBetSelectModal({
 const s = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(3, 7, 18, 0.82)",
     alignItems: "center",
-    justifyContent: "center",
-    padding: 16,
     zIndex: 999999,
   },
   card: {
@@ -289,17 +334,19 @@ const s = StyleSheet.create({
     marginTop: 2,
   },
   closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: "rgba(255, 255, 255, 0.06)",
     alignItems: "center",
     justifyContent: "center",
   },
   balanceBar: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 6,
     backgroundColor: "rgba(17, 24, 39, 0.7)",
     borderWidth: 1,
     borderColor: "rgba(255, 23, 68, 0.25)",
@@ -334,11 +381,13 @@ const s = StyleSheet.create({
   },
   presetChip: {
     flex: 1,
+    minHeight: 44,
     backgroundColor: "rgba(17, 24, 39, 0.8)",
     borderWidth: 1.5,
     borderColor: "rgba(255, 255, 255, 0.1)",
     borderRadius: 14,
     paddingVertical: 11,
+    paddingHorizontal: 4,
     alignItems: "center",
     justifyContent: "center",
   },

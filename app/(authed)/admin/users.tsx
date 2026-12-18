@@ -12,7 +12,7 @@ import { useRouter } from 'expo-router';
 import { useAdminTheme } from '../../../constants/adminTheme';
 import { useAdminNotifications } from '../../../context/AdminNotificationContext';
 import {
-  AdminPanel, AdminPill, AdminPager, AdminMeter, AdminButton,
+  AdminPanel, AdminPill, AdminPager, AdminMeter, AdminButton, alpha, darkenHex,
 } from '../../../components/admin/ui';
 import Avatar from '../../../components/ui/Avatar';
 
@@ -59,7 +59,8 @@ const timeSince = (d?: string) => {
 };
 
 export default function AdminUsers() {
-  const { theme: C } = useAdminTheme();
+  const { theme: C, isDark } = useAdminTheme();
+  const goldFg = isDark ? C.accentGold : darkenHex(C.accentGold, 0.38);
   const { token } = useAuth();
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
@@ -188,7 +189,7 @@ export default function AdminUsers() {
               <Ionicons name="flame" size={16} color={C.accentGold} />
             </View>
           </View>
-          <Text style={[st.kpiValue, { color: C.accentGold }]}>{fmtCompact(aggregates.totalWagered)} ETB</Text>
+          <Text style={[st.kpiValue, { color: goldFg }]}>{fmtCompact(aggregates.totalWagered)} ETB</Text>
           <Text style={{ fontSize: 11, color: C.onSurfaceVariant, marginTop: 4 }}>
             Cumulative stakes recorded
           </Text>
@@ -225,6 +226,7 @@ export default function AdminUsers() {
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
               {Platform.OS === 'web' ? (
                 <select
+                  aria-label="Sort players"
                   value={sort}
                   onChange={(e: any) => setSort(e.target.value)}
                   style={{
@@ -234,10 +236,10 @@ export default function AdminUsers() {
                     cursor: 'pointer',
                   } as any}
                 >
-                  <option value="wagered">Sort: Total Wagered</option>
-                  <option value="balance">Sort: Wallet Balance</option>
-                  <option value="winrate">Sort: Win Rate</option>
-                  <option value="recent">Sort: Recently Joined</option>
+                  <option value="wagered" style={{ backgroundColor: C.surface, color: C.onSurface }}>Sort: Total Wagered</option>
+                  <option value="balance" style={{ backgroundColor: C.surface, color: C.onSurface }}>Sort: Wallet Balance</option>
+                  <option value="winrate" style={{ backgroundColor: C.surface, color: C.onSurface }}>Sort: Win Rate</option>
+                  <option value="recent" style={{ backgroundColor: C.surface, color: C.onSurface }}>Sort: Recently Joined</option>
                 </select>
               ) : null}
 
@@ -269,7 +271,12 @@ export default function AdminUsers() {
               {...(Platform.OS === 'web' ? { outlineStyle: 'none' } as any : {})}
             />
             {query.length > 0 && (
-              <TouchableOpacity onPress={() => setQuery('')}>
+              <TouchableOpacity
+                onPress={() => setQuery('')}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                accessibilityRole="button"
+                accessibilityLabel="Clear search"
+              >
                 <Ionicons name="close-circle" size={16} color={C.onSurfaceVariant} />
               </TouchableOpacity>
             )}
@@ -306,15 +313,15 @@ export default function AdminUsers() {
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
                       <View style={{ position: 'relative', flexShrink: 0 }}>
                         <Avatar uri={u.avatar} name={u.display_name || u.username} size="sm" />
-                        <View style={[st.onlineDot, { backgroundColor: isOnline ? C.success : 'rgba(255,255,255,0.2)' }]} />
+                        <View style={[st.onlineDot, { borderColor: C.surfaceContainerLow, backgroundColor: isOnline ? C.success : C.tertiaryDim }]} />
                       </View>
                       <View style={{ flex: 1, minWidth: 0 }}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                          <Text style={{ fontWeight: '800', color: C.onSurface, fontSize: 13.5 }} numberOfLines={1}>
+                          <Text style={{ fontWeight: '800', color: C.onSurface, fontSize: 13.5, flexShrink: 1 }} numberOfLines={1}>
                             {u.display_name || u.username || 'Anonymous'}
                           </Text>
                           {u.role && u.role !== 'user' && (
-                            <View style={[st.roleBadge, { backgroundColor: 'rgba(0, 218, 243, 0.15)', borderColor: 'rgba(0, 218, 243, 0.4)' }]}>
+                            <View style={[st.roleBadge, { backgroundColor: C.primaryContainer, borderColor: alpha(C.primary, 0.35) }]}>
                               <Text style={{ color: C.primary, fontSize: 8, fontWeight: '800' }}>{u.role.toUpperCase()}</Text>
                             </View>
                           )}
@@ -330,21 +337,21 @@ export default function AdminUsers() {
                   </View>
 
                   <View style={{ flexDirection: 'row', gap: 8 }}>
-                    <View style={{ flex: 1, backgroundColor: C.surface, borderRadius: 10, padding: 9, borderWidth: 1, borderColor: C.border }}>
+                    <View style={{ flex: 1, minWidth: 0, backgroundColor: C.surface, borderRadius: 10, padding: 9, borderWidth: 1, borderColor: C.border }}>
                       <Text style={{ fontSize: 9.5, color: C.onSurfaceVariant, fontWeight: '700' }}>WALLET</Text>
-                      <Text style={{ fontSize: 12.5, fontWeight: '800', color: totalBalance > 0 ? C.success : C.onSurface, marginTop: 2 }}>
+                      <Text style={{ fontSize: 12.5, fontWeight: '800', color: totalBalance > 0 ? C.success : C.onSurface, marginTop: 2 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
                         {fmt(totalBalance)} ETB
                       </Text>
                     </View>
-                    <View style={{ flex: 1, backgroundColor: C.surface, borderRadius: 10, padding: 9, borderWidth: 1, borderColor: C.border }}>
+                    <View style={{ flex: 1, minWidth: 0, backgroundColor: C.surface, borderRadius: 10, padding: 9, borderWidth: 1, borderColor: C.border }}>
                       <Text style={{ fontSize: 9.5, color: C.onSurfaceVariant, fontWeight: '700' }}>WAGERED</Text>
-                      <Text style={{ fontSize: 12.5, fontWeight: '800', color: C.onSurface, marginTop: 2 }}>
+                      <Text style={{ fontSize: 12.5, fontWeight: '800', color: C.onSurface, marginTop: 2 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
                         {fmtCompact(u.total_wagered || 0)} ETB
                       </Text>
                     </View>
-                    <View style={{ flex: 0.85, backgroundColor: C.surface, borderRadius: 10, padding: 9, borderWidth: 1, borderColor: C.border }}>
+                    <View style={{ flex: 0.85, minWidth: 0, backgroundColor: C.surface, borderRadius: 10, padding: 9, borderWidth: 1, borderColor: C.border }}>
                       <Text style={{ fontSize: 9.5, color: C.onSurfaceVariant, fontWeight: '700' }}>WIN RATE</Text>
-                      <Text style={{ fontSize: 12.5, fontWeight: '800', color: wr >= 50 ? C.accentGold : C.onSurface, marginTop: 2 }}>
+                      <Text style={{ fontSize: 12.5, fontWeight: '800', color: wr >= 50 ? goldFg : C.onSurface, marginTop: 2 }} numberOfLines={1}>
                         {wr}%
                       </Text>
                     </View>
@@ -407,7 +414,7 @@ export default function AdminUsers() {
                     <View style={[st.tableCell, { flex: 2.3, minWidth: 190, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 12 }]}>
                       <View style={{ position: 'relative', flexShrink: 0 }}>
                         <Avatar uri={u.avatar} name={u.display_name || u.username} size="sm" />
-                        <View style={[st.onlineDot, { backgroundColor: isOnline ? C.success : 'rgba(255,255,255,0.2)' }]} />
+                        <View style={[st.onlineDot, { borderColor: C.surface, backgroundColor: isOnline ? C.success : C.tertiaryDim }]} />
                       </View>
                       <View style={{ flex: 1, minWidth: 0 }}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -415,7 +422,7 @@ export default function AdminUsers() {
                             {u.display_name || u.username || 'Anonymous'}
                           </Text>
                           {u.role && u.role !== 'user' && (
-                            <View style={[st.roleBadge, { backgroundColor: 'rgba(0, 218, 243, 0.15)', borderColor: 'rgba(0, 218, 243, 0.4)' }]}>
+                            <View style={[st.roleBadge, { backgroundColor: C.primaryContainer, borderColor: alpha(C.primary, 0.35) }]}>
                               <Text style={{ color: C.primary, fontSize: 8, fontWeight: '800' }}>{u.role.toUpperCase()}</Text>
                             </View>
                           )}
@@ -459,11 +466,11 @@ export default function AdminUsers() {
                     {/* Win Rate */}
                     <View style={[st.tableCell, { flex: 1.1, minWidth: 105, flexDirection: 'column', justifyContent: 'center', alignItems: 'flex-end', paddingHorizontal: 12, paddingVertical: 12 }]}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <Text style={{ color: wr >= 50 ? C.accentGold : C.onSurfaceVariant, fontSize: 12, fontWeight: '800' }}>
+                        <Text style={{ color: wr >= 50 ? goldFg : C.onSurfaceVariant, fontSize: 12, fontWeight: '800' }}>
                           {wr}%
                         </Text>
-                        <View style={{ width: 34, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.1)', overflow: 'hidden' }}>
-                          <View style={{ width: `${Math.min(100, wr)}%`, height: '100%', backgroundColor: wr >= 50 ? C.accentGold : C.primary }} />
+                        <View style={{ width: 34, height: 4, borderRadius: 2, backgroundColor: C.surfaceContainerHighest, overflow: 'hidden' }}>
+                          <View style={{ width: `${Math.min(100, wr)}%`, height: '100%', backgroundColor: wr >= 50 ? goldFg : C.primary }} />
                         </View>
                       </View>
                       <Text style={{ fontSize: 10, color: C.onSurfaceVariant, marginTop: 3 }}>
@@ -480,7 +487,7 @@ export default function AdminUsers() {
 
                     {/* Action */}
                     <View style={[st.tableCell, { flex: 0.95, minWidth: 96, paddingHorizontal: 14, paddingVertical: 12, justifyContent: 'center' }]}>
-                      <View style={[st.actionPill, { backgroundColor: 'rgba(0, 218, 243, 0.1)', borderColor: 'rgba(0, 218, 243, 0.3)' }]}>
+                      <View style={[st.actionPill, { backgroundColor: C.primaryContainer, borderColor: alpha(C.primary, 0.3) }]}>
                         <Text style={{ color: C.primary, fontSize: 10.5, fontWeight: '700' }}>Inspect</Text>
                         <Ionicons name="chevron-forward" size={12} color={C.primary} />
                       </View>
@@ -491,7 +498,7 @@ export default function AdminUsers() {
 
               {sorted.length === 0 && (
                 <View style={{ padding: 48, alignItems: 'center' }}>
-                  <Ionicons name="people-outline" size={40} color="rgba(255,255,255,0.15)" />
+                  <Ionicons name="people-outline" size={40} color={C.tertiaryDim} />
                   <Text style={{ fontSize: 13, color: C.onSurfaceVariant, marginTop: 12, fontWeight: '600' }}>
                     No players found matching your search.
                   </Text>
@@ -547,7 +554,7 @@ const st = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tabGroup: { flexDirection: 'row', borderRadius: 8, padding: 3 },
+  tabGroup: { flexDirection: 'row', flexWrap: 'wrap', borderRadius: 8, padding: 3 },
   tabBtn: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6 },
   tabBtnText: { fontSize: 10.5, fontWeight: '700' },
   searchRow: { paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1 },

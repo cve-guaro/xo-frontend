@@ -1,5 +1,5 @@
 import { API_URL } from "../../../config";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import React, { memo, useCallback, useEffect, useMemo, useState } from "react";
@@ -25,13 +25,14 @@ import DesktopSidebar from "../../../components/game/DesktopSidebar";
 import DesktopPageShell from "../../../components/game/DesktopPageShell";
 import ReferralModal from "../../../components/ReferralModal";
 import ProfileEditModal from "../../../components/ProfileEditModal";
+import FriendsSection from "../../../components/profile/FriendsSection";
 import PwaInstallModal from "../../../components/game/PwaInstallModal";
 import { useBackgroundMusic } from "../../../context/BackgroundMusicProvider";
 import LogoutConfirmation from "../../../components/LogoutConfirmation";
 import { SlidingNumber } from "../../../components/game/SlidingNumber";
 import Avatar from "../../../components/ui/Avatar";
 import NotificationsPopover from "../../../components/NotificationsPopover";
-import { SkeletonBox, SkeletonRow } from "../../../components/SkeletonLoading";
+import { ProfileSkeleton, SkeletonBox, SkeletonRow } from "../../../components/SkeletonLoading";
 import { haptics } from "../../../lib/haptcs";
 import { playTickSound } from "../../../lib/pinTickAudio";
 import { isAccountBanned } from "../../../components/BannedAccountBanner";
@@ -124,7 +125,7 @@ export default function ProfileScreen() {
     if (isMissing) {
       toast.warning(
         isEN ? "Profile Required" : "መገለጫ መሙላት ግዴታ ነው",
-        isEN ? "Please fill in your Username and Display Name to complete your profile." : "እባክዎን የተጠቃሚ ስም እና የሚታይ ስም ይሙሉ"
+        isEN ? "Please fill in your username, display name, age, and gender to complete your profile." : "እባክዎን የተጠቃሚ ስም፣ የሚታይ ስም፣ ዕድሜ እና ጾታ ይሙሉ"
       );
       return;
     }
@@ -256,12 +257,12 @@ export default function ProfileScreen() {
     return (
       <View style={s.rootContainer}>
         {/* Dark background */}
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: "#060613" }]} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: "#0A0D14" }]} />
 
         {/* Modals */}
-        <WebDepositModal visible={depositVisible} onClose={() => setDepositVisible(false)} user={user} token={token || undefined} onSuccess={refreshProfile} />
-        <WebWithdrawModal visible={withdrawVisible} onClose={() => setWithdrawVisible(false)} user={user} token={token || undefined} onSuccess={refreshProfile} />
-        <ReferralModal visible={showReferralModal} onClose={() => setShowReferralModal(false)} token={token || null} isEN={isEN} toast={undefined} />
+        <WebDepositModal visible={depositVisible} onClose={() => setDepositVisible(false)} user={user} token={token || undefined} onSuccess={refreshProfile} language={language} />
+        <WebWithdrawModal visible={withdrawVisible} onClose={() => setWithdrawVisible(false)} user={user} token={token || undefined} onSuccess={refreshProfile} language={language} />
+        <ReferralModal visible={showReferralModal} onClose={() => setShowReferralModal(false)} token={token || null} isEN={isEN} toast={toast} />
         <PwaInstallModal visible={pwaModalVisible} onClose={() => setPwaModalVisible(false)} />
         <LogoutConfirmation visible={exitModalVisible} onCancel={() => setExitModalVisible(false)} onConfirm={confirmExit} />
         <NotificationsPopover visible={notificationsVisible} onClose={() => setNotificationsVisible(false)} onUnreadCountChange={setUnreadCount} />
@@ -269,10 +270,13 @@ export default function ProfileScreen() {
         {/* Profile Edit & Avatar Upload Modal */}
         <ProfileEditModal
           visible={editModalVisible}
-          onClose={() => setEditModalVisible(false)}
+          onClose={handleAttemptCloseEditModal}
           initialUsername={user?.username}
           initialDisplayName={user?.display_name}
           initialAvatar={user?.avatar}
+          initialAge={(user as any)?.age}
+          initialGender={(user as any)?.gender}
+          isNewUser={Boolean(!user?.username || !user?.display_name || user?.new_user)}
           language={language}
           onSaved={() => {
             refreshProfile?.(true);
@@ -331,10 +335,10 @@ export default function ProfileScreen() {
                     </TouchableOpacity>
 
                     {/* Meta details */}
-                    <View style={{ flex: 1 }}>
+                    <View style={{ flex: 1, minWidth: 0 }}>
                       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
-                        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-                          <Text style={s.profileUsernameText}>{user?.username || (user?.number ? `User ${user.number.slice(-4)}` : "Set Your Name")}</Text>
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1, minWidth: 0 }}>
+                          <Text style={s.profileUsernameText} numberOfLines={1}>{user?.username || (user?.number ? `User ${user.number.slice(-4)}` : "Set Your Name")}</Text>
                           <TouchableOpacity
                             onPress={() => {
                               if (accountBanned) return;
@@ -343,14 +347,13 @@ export default function ProfileScreen() {
                               setEditModalVisible(true);
                             }}
                             disabled={accountBanned}
-                            activeOpacity={0.8}
-                            style={[s.editProfileChip, accountBanned && { opacity: 0.45 }]}
+                            activeOpacity={0.75}
+                            style={[s.editIconOnlyBtn, accountBanned && { opacity: 0.45 }]}
                             accessibilityRole="button"
-                            accessibilityLabel="Change profile photo"
+                            accessibilityLabel={isEN ? "Edit profile" : "መገለጫ አስተካክል"}
                             accessibilityState={{ disabled: accountBanned }}
                           >
-                            <Ionicons name="camera-outline" size={14} color="#00daf3" />
-                            <Text style={s.editProfileChipText}>{isEN ? "Change photo" : "ፎቶ ቀይር"}</Text>
+                            <Ionicons name="create-outline" size={18} color="#94A3B8" />
                           </TouchableOpacity>
                         </View>
 
@@ -363,49 +366,31 @@ export default function ProfileScreen() {
                               haptics.impact();
                               router.push("/(authed)/admin");
                             }}
+                            accessibilityRole="button"
+                            accessibilityLabel={isEN ? "Open admin control panel" : "የአስተዳዳሪ ገጽ ክፈት"}
                             style={s.adminControlPill}
                           >
                             <Ionicons name="shield-checkmark" size={15} color="#ffffff" />
-                            <Text style={s.adminControlPillText}>ADMIN CONTROL PANEL</Text>
+                            <Text style={s.adminControlPillText}>{isEN ? "ADMIN CONTROL PANEL" : "የአስተዳዳሪ ገጽ"}</Text>
                             <Ionicons name="arrow-forward" size={13} color="#ffffff" />
                           </TouchableOpacity>
                         )}
                       </View>
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6 }}>
-                        <Text style={s.profileMemberSinceText}>Member since {memberSince}</Text>
+                        <Text style={s.profileMemberSinceText}>{isEN ? `Member since ${memberSince}` : `አባል ከ ${memberSince}`}</Text>
                       </View>
                     </View>
                   </View>
                 </View>
 
-                {/* 2. Stat Cards Grid (Restrained Monochrome + Gold Money Only) */}
+                {/* 2. Stat Cards Grid (Financial Summary Only) */}
                 <View style={s.statsGrid}>
-                  <View style={s.statCard}>
-                    <View style={s.statIconCircle}>
-                      <Ionicons name="layers-outline" size={18} color="#94A3B8" />
-                    </View>
-                    <View style={{ marginLeft: 12 }}>
-                      <Text style={s.statCardLabel}>Total games</Text>
-                      <Text style={s.statCardVal}>{stats.total}</Text>
-                    </View>
-                  </View>
-
-                  <View style={s.statCard}>
-                    <View style={s.statIconCircle}>
-                      <Ionicons name="trending-up-outline" size={18} color="#94A3B8" />
-                    </View>
-                    <View style={{ marginLeft: 12 }}>
-                      <Text style={s.statCardLabel}>Win rate</Text>
-                      <Text style={s.statCardVal}>{stats.winRate}%</Text>
-                    </View>
-                  </View>
-
                   <View style={s.statCard}>
                     <View style={s.statIconCircle}>
                       <Ionicons name="trophy-outline" size={18} color="#94A3B8" />
                     </View>
-                    <View style={{ marginLeft: 12 }}>
-                      <Text style={s.statCardLabel}>Total winnings</Text>
+                    <View style={{ marginLeft: 12, flex: 1, minWidth: 0 }}>
+                      <Text style={s.statCardLabel}>{isEN ? "Total winnings" : "ጠቅላላ ሽልማት"}</Text>
                       <Text style={[s.statCardVal, { color: "#F5B642" }]}>{stats.winnings}</Text>
                     </View>
                   </View>
@@ -414,8 +399,8 @@ export default function ProfileScreen() {
                     <View style={s.statIconCircle}>
                       <Ionicons name="wallet-outline" size={18} color="#94A3B8" />
                     </View>
-                    <View style={{ marginLeft: 12 }}>
-                      <Text style={s.statCardLabel}>Current balance</Text>
+                    <View style={{ marginLeft: 12, flex: 1, minWidth: 0 }}>
+                      <Text style={s.statCardLabel}>{isEN ? "Current balance" : "አሁን ያለ ቀሪ ሂሳብ"}</Text>
                       <Text style={[s.statCardVal, { color: "#F5B642" }]}>
                         {user?.available_balance ? Number(user.available_balance).toLocaleString() : "0"} ETB
                       </Text>
@@ -425,39 +410,70 @@ export default function ProfileScreen() {
 
                 {/* 3. Account Details Card */}
                 <View style={s.card}>
-                  <Text style={s.cardHeaderTitle}>Account details</Text>
+                  <Text style={s.cardHeaderTitle}>{isEN ? "Account details" : "የመለያ ዝርዝሮች"}</Text>
                   
                   <View style={s.detailRowsGroup}>
                     {/* Masked Phone */}
                     <View style={s.accountDetailRow}>
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flex: 1, minWidth: 0 }}>
                         <Ionicons name="call-outline" size={16} color="#8b93a7" />
-                        <Text style={s.accountDetailLabel}>Phone number</Text>
+                        <Text style={s.accountDetailLabel}>{isEN ? "Phone number" : "ስልክ ቁጥር"}</Text>
                       </View>
                       <Text style={s.accountDetailVal}>{maskedPhone}</Text>
                     </View>
 
+                    {/* Age & Gender */}
+                    {(((user as any)?.age !== null && (user as any)?.age !== undefined) || (user as any)?.gender) && (
+                      <View style={s.accountDetailRow}>
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flex: 1, minWidth: 0 }}>
+                          <Ionicons name="person-outline" size={16} color="#8b93a7" />
+                          <Text style={s.accountDetailLabel}>{isEN ? "Age & gender" : "ዕድሜ እና ጾታ"}</Text>
+                        </View>
+                        <Text style={s.accountDetailVal}>
+                          {[
+                            (user as any)?.age ? `${(user as any).age}` : null,
+                            (user as any)?.gender
+                              ? ((user as any).gender === "male"
+                                ? (isEN ? "Male" : "ወንድ")
+                                : (user as any).gender === "female"
+                                  ? (isEN ? "Female" : "ሴት")
+                                  : (isEN ? "Other" : "ሌላ"))
+                              : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" / ")}
+                        </Text>
+                      </View>
+                    )}
+
                     {/* Verification Status */}
                     <View style={s.accountDetailRow}>
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flex: 1, minWidth: 0 }}>
                         <Ionicons name="shield-checkmark-outline" size={16} color="#8b93a7" />
-                        <Text style={s.accountDetailLabel}>Verification status</Text>
+                        <Text style={s.accountDetailLabel}>{isEN ? "Verification status" : "የማረጋገጫ ሁኔታ"}</Text>
                       </View>
-                      <Text style={[s.accountDetailVal, { color: "#00DAF3" }]}>Verified (Level 2)</Text>
+                      <Text style={[s.accountDetailVal, { color: "#00DAF3" }]}>{isEN ? "Verified (Level 2)" : "የተረጋገጠ (ደረጃ 2)"}</Text>
                     </View>
 
                     {/* Referral Code */}
                     {referralEnabled && (
                       <View style={s.accountDetailRow}>
-                        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flex: 1, minWidth: 0 }}>
                           <Ionicons name="gift-outline" size={16} color="#8b93a7" />
-                          <Text style={s.accountDetailLabel}>Referral code</Text>
+                          <Text style={s.accountDetailLabel}>{isEN ? "Referral code" : "የማጋሪያ ኮድ"}</Text>
                         </View>
-                        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 0 }}>
                           <Text style={s.accountDetailVal}>{referralCode || "XO-ETH"}</Text>
-                          <TouchableOpacity onPress={handleCopyReferral} style={s.copyCodeBtn} activeOpacity={0.8}>
+                          <TouchableOpacity
+                            onPress={handleCopyReferral}
+                            style={s.copyCodeBtn}
+                            activeOpacity={0.8}
+                            hitSlop={6}
+                            accessibilityRole="button"
+                            accessibilityLabel={isEN ? "Copy referral code" : "የማጋሪያ ኮድ ቅዳ"}
+                          >
                             <Ionicons name="copy-outline" size={13} color="#CBD5E1" />
-                            <Text style={s.copyCodeBtnText}>Copy</Text>
+                            <Text style={s.copyCodeBtnText}>{isEN ? "Copy" : "ቅዳ"}</Text>
                           </TouchableOpacity>
                         </View>
                       </View>
@@ -465,9 +481,9 @@ export default function ProfileScreen() {
                   </View>
                 </View>
 
-                {/* 4. Settings List Card (Consistent Monochrome Icons) */}
+                {/* 4. Settings List Card (Deduplicated — Preferences & Fairness Only) */}
                 <View style={s.card}>
-                  <Text style={s.cardHeaderTitle}>Settings & preferences</Text>
+                  <Text style={s.cardHeaderTitle}>{isEN ? "Settings & preferences" : "ቅንጅቶች እና ምርጫዎች"}</Text>
 
                   <View style={{ marginTop: 6 }}>
                     {/* Row 0: Install XO App (PWA) */}
@@ -479,8 +495,9 @@ export default function ProfileScreen() {
                       }}
                       style={s.settingsListRow}
                       activeOpacity={0.8}
+                      accessibilityRole="button"
                     >
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1, minWidth: 0, paddingRight: 8 }}>
                         <View style={s.settingsIconWrap}>
                           <Ionicons name="download-outline" size={17} color="#94A3B8" />
                         </View>
@@ -489,33 +506,13 @@ export default function ProfileScreen() {
                       <Ionicons name="chevron-forward" size={16} color="#64748B" />
                     </TouchableOpacity>
 
-                    {/* Row 1: Edit Profile */}
-                    <TouchableOpacity
-                      onPress={() => {
-                        if (accountBanned) return;
-                        setEditModalVisible(true);
-                      }}
-                      disabled={accountBanned}
-                      style={[s.settingsListRow, accountBanned && { opacity: 0.45 }]}
-                      activeOpacity={0.8}
-                      accessibilityState={{ disabled: accountBanned }}
-                    >
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-                        <View style={s.settingsIconWrap}>
-                          <Ionicons name="create-outline" size={17} color="#94A3B8" />
-                        </View>
-                        <Text style={s.settingsRowLabel}>Edit profile details</Text>
-                      </View>
-                      <Ionicons name="chevron-forward" size={16} color="#64748B" />
-                    </TouchableOpacity>
-
-                    {/* Row 3: Notification Preference */}
+                    {/* Row 1: Notification & Sound Preference */}
                     <View style={s.settingsListRow}>
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1, minWidth: 0, paddingRight: 8 }}>
                         <View style={s.settingsIconWrap}>
                           <Ionicons name="notifications-outline" size={17} color="#94A3B8" />
                         </View>
-                        <Text style={s.settingsRowLabel}>Mute sound & notifications</Text>
+                        <Text style={s.settingsRowLabel}>{isEN ? "Mute sound & notifications" : "ድምጽ እና ማሳወቂያ ዝጋ"}</Text>
                       </View>
                       <Switch value={notisMuted} onValueChange={(val) => {
                         setNotisMuted(val);
@@ -523,7 +520,7 @@ export default function ProfileScreen() {
                       }} trackColor={{ false: "#1E293B", true: "#00DAF3" }} thumbColor="#ffffff" />
                     </View>
 
-                    {/* Row 4: Provable Fairness & Rules */}
+                    {/* Row 2: Provable Fairness & Rules */}
                     <TouchableOpacity
                       onPress={() => {
                         playTickSound();
@@ -533,10 +530,11 @@ export default function ProfileScreen() {
                           isEN ? "Tic-Tac-Toe, Spin & RPS outcomes are verified server-side." : "የጨዋታ ውጤቶች ፍትሃዊ እና በቴክኖሎጂ የተረጋገጡ ናቸው።"
                         );
                       }}
-                      style={[s.settingsListRow, !(user?.role === "admin" || user?.role === "superadmin" || (user as any)?.is_superadmin || isSuperAdmin) && { borderBottomWidth: 0 }]}
+                      style={[s.settingsListRow, { borderBottomWidth: 0 }]}
                       activeOpacity={0.8}
+                      accessibilityRole="button"
                     >
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1, minWidth: 0, paddingRight: 8 }}>
                         <View style={s.settingsIconWrap}>
                           <Ionicons name="shield-checkmark-outline" size={17} color="#94A3B8" />
                         </View>
@@ -544,65 +542,60 @@ export default function ProfileScreen() {
                       </View>
                       <Ionicons name="chevron-forward" size={16} color="#64748B" />
                     </TouchableOpacity>
-
-                    {/* Row 5: Admin Panel (if admin) */}
-                    {(user?.role === "admin" || user?.role === "superadmin" || (user as any)?.is_superadmin || isSuperAdmin) && (
-                      <TouchableOpacity
-                        onPress={() => {
-                          playTickSound();
-                          haptics.tap();
-                          router.push("/admin" as any);
-                        }}
-                        style={[s.settingsListRow, { borderBottomWidth: 0 }]}
-                        activeOpacity={0.8}
-                      >
-                        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-                          <View style={[s.settingsIconWrap, { backgroundColor: "rgba(0, 218, 243, 0.1)", borderColor: "rgba(0, 218, 243, 0.25)" }]}>
-                            <Ionicons name="shield-checkmark-outline" size={17} color="#00DAF3" />
-                          </View>
-                          <Text style={[s.settingsRowLabel, { color: "#00DAF3" }]}>
-                            {isEN ? "Open admin control panel" : "የአስተዳዳሪ ገጽ"}
-                          </Text>
-                        </View>
-                        <Ionicons name="chevron-forward" size={16} color="#00DAF3" />
-                      </TouchableOpacity>
-                    )}
                   </View>
                 </View>
 
                 {/* 5. Restrained Sign Out Action */}
-                <TouchableOpacity onPress={() => setExitModalVisible(true)} style={s.profileLogoutBtn} activeOpacity={0.85}>
+                <TouchableOpacity
+                  onPress={() => setExitModalVisible(true)}
+                  style={s.profileLogoutBtn}
+                  activeOpacity={0.85}
+                  accessibilityRole="button"
+                  accessibilityLabel={isEN ? "Sign out of account" : "ውጣ"}
+                >
                   <Ionicons name="log-out-outline" size={18} color="#F87171" style={{ marginRight: 8 }} />
-                  <Text style={s.profileLogoutBtnText}>Sign out of account</Text>
+                  <Text style={s.profileLogoutBtnText}>{isEN ? "Sign out of account" : "ከመለያ ውጣ"}</Text>
                 </TouchableOpacity>
               </View>
 
-              {/* 3. RIGHT SIDEBAR — Clean Monochrome Action Cards (No Multi-Color Rainbow Buttons) */}
-              <View style={s.rightSidebar}>
+              {/* 3. RIGHT SIDEBAR — Friends & Followers ABOVE Referral Rewards + Support */}
+              <View style={[s.rightSidebar, isTablet && { width: "100%" }]}>
+                <View style={{ marginBottom: 16 }}>
+                  <FriendsSection token={token || null} isEN={isEN} disabled={accountBanned} />
+                </View>
+
                 {referralEnabled && (
                   <View style={[s.card, { marginBottom: 16 }]}>
-                    <Text style={s.sectionTitleSmall}>Referral rewards</Text>
-                    <Text style={s.supportCardDesc}>Invite friends to XO Ethiopia and receive bonuses when they join and play.</Text>
-                    <TouchableOpacity onPress={() => setShowReferralModal(true)} style={s.primarySideBtn} activeOpacity={0.85}>
+                    <Text style={s.sectionTitleSmall}>{isEN ? "Referral rewards" : "የማጋሪያ ሽልማቶች"}</Text>
+                    <Text style={s.supportCardDesc}>
+                      {isEN
+                        ? "Invite friends to XO Ethiopia and receive bonuses when they join and play."
+                        : "ጓደኞችዎን ወደ XO Ethiopia ይጋብዙ፤ ሲቀላቀሉ እና ሲጫወቱ ጉርሻ ያግኙ።"}
+                    </Text>
+                    <TouchableOpacity onPress={() => setShowReferralModal(true)} style={s.primarySideBtn} activeOpacity={0.85} accessibilityRole="button">
                       <Ionicons name="gift-outline" size={15} color="#07070E" />
-                      <Text style={s.primarySideBtnText}>View referrals</Text>
+                      <Text style={s.primarySideBtnText}>{isEN ? "View referrals" : "ማጋሪያዎችን እይ"}</Text>
                     </TouchableOpacity>
                   </View>
                 )}
 
                 <View style={s.card}>
-                  <Text style={s.sectionTitleSmall}>Support & protection</Text>
-                  <Text style={s.supportCardDesc}>Need verification help, deposit limits, or a short break? Contact our support team on Telegram.</Text>
+                  <Text style={s.sectionTitleSmall}>{isEN ? "Support & protection" : "ድጋፍ እና ጥበቃ"}</Text>
+                  <Text style={s.supportCardDesc}>
+                    {isEN
+                      ? "Need verification help, deposit limits, or a short break? Contact our support team on Telegram."
+                      : "የማረጋገጫ እርዳታ ወይም የድጋፍ አገልግሎት ይፈልጋሉ? የድጋፍ ቡድናችንን በቴሌግራም ያግኙ።"}
+                  </Text>
 
                   <View style={{ gap: 10 }}>
-                    <TouchableOpacity onPress={() => router.push('https://t.me/xoetsupport' as any)} style={s.outlineSideBtn} activeOpacity={0.85}>
+                    <TouchableOpacity onPress={() => router.push('https://t.me/xoetsupport' as any)} style={s.outlineSideBtn} activeOpacity={0.85} accessibilityRole="button">
                       <Ionicons name="paper-plane-outline" size={15} color="#CBD5E1" />
-                      <Text style={s.outlineSideBtnText}>Contact support</Text>
+                      <Text style={s.outlineSideBtnText}>{isEN ? "Contact support" : "ድጋፍ አግኝ"}</Text>
                     </TouchableOpacity>
 
-                    <TouchableOpacity onPress={() => router.push('https://t.me/xoetsupport' as any)} style={s.outlineSideBtn} activeOpacity={0.85}>
+                    <TouchableOpacity onPress={() => router.push('https://t.me/xoetsupport' as any)} style={s.outlineSideBtn} activeOpacity={0.85} accessibilityRole="button">
                       <Ionicons name="shield-outline" size={15} color="#CBD5E1" />
-                      <Text style={s.outlineSideBtnText}>Player protection</Text>
+                      <Text style={s.outlineSideBtnText}>{isEN ? "Player protection" : "የተጫዋች ጥበቃ"}</Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -615,13 +608,21 @@ export default function ProfileScreen() {
     );
   }
 
+  if (!user && !isLargeScreen) {
+    return (
+      <View style={{ flex: 1, backgroundColor: "#0A0D14" }}>
+        <ProfileSkeleton />
+      </View>
+    );
+  }
+
   // ─── MOBILE VIEW LAYOUT (XOET Brand Theme & Real Gaming Features) ───
   return (
-    <View style={{ flex: 1, backgroundColor: "#060613" }}>
+    <View style={{ flex: 1, backgroundColor: "#0A0D14" }}>
       {/* Modals */}
-      <WebDepositModal visible={depositVisible} onClose={() => setDepositVisible(false)} user={user} token={token || undefined} onSuccess={refreshProfile} />
-      <WebWithdrawModal visible={withdrawVisible} onClose={() => setWithdrawVisible(false)} user={user} token={token || undefined} onSuccess={refreshProfile} />
-      <ReferralModal visible={showReferralModal} onClose={() => setShowReferralModal(false)} token={token || null} isEN={isEN} toast={undefined} />
+      <WebDepositModal visible={depositVisible} onClose={() => setDepositVisible(false)} user={user} token={token || undefined} onSuccess={refreshProfile} language={language} />
+      <WebWithdrawModal visible={withdrawVisible} onClose={() => setWithdrawVisible(false)} user={user} token={token || undefined} onSuccess={refreshProfile} language={language} />
+      <ReferralModal visible={showReferralModal} onClose={() => setShowReferralModal(false)} token={token || null} isEN={isEN} toast={toast} />
       <PwaInstallModal visible={pwaModalVisible} onClose={() => setPwaModalVisible(false)} />
       <NotificationsPopover visible={notificationsVisible} onClose={() => setNotificationsVisible(false)} onUnreadCountChange={setUnreadCount} />
 
@@ -631,11 +632,9 @@ export default function ProfileScreen() {
         alignItems: "center",
         justifyContent: "space-between",
         paddingHorizontal: 16,
-        paddingTop: Platform.OS === "ios" ? 52 : 16,
-        paddingBottom: 14,
-        borderBottomWidth: 1,
-        borderBottomColor: "rgba(255, 255, 255, 0.06)",
-        backgroundColor: "rgba(7, 9, 14, 0.95)",
+        paddingTop: Platform.OS === "ios" ? 52 : 14,
+        paddingBottom: 12,
+        backgroundColor: "#0A0D14",
       }}>
         <TouchableOpacity
           onPress={() => {
@@ -643,28 +642,32 @@ export default function ProfileScreen() {
             haptics.tap();
             router.back();
           }}
+          hitSlop={4}
           activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel={isEN ? "Go back" : "ተመለስ"}
           style={{
-            width: 38,
-            height: 38,
-            borderRadius: 19,
-            backgroundColor: "#111625",
+            width: 40,
+            height: 40,
+            borderRadius: 12,
+            backgroundColor: "#141926",
             borderWidth: 1,
-            borderColor: "rgba(255, 255, 255, 0.08)",
+            borderColor: "#202738",
             alignItems: "center",
             justifyContent: "center",
           }}
         >
-          <Ionicons name="chevron-back" size={20} color="#ffffff" />
+          <MaterialIcons name="arrow-back" size={19} color="#F8FAFC" />
         </TouchableOpacity>
 
         <Text style={{
-          color: "#ffffff",
+          color: "#F8FAFC",
           fontSize: 18,
-          fontWeight: "800",
-          fontFamily: "Inter, sans-serif",
+          fontWeight: "700",
           letterSpacing: -0.2,
-        }}>
+          flexShrink: 1,
+          marginHorizontal: 8,
+        }} numberOfLines={1}>
           {isEN ? "My Profile" : "የእኔ መገለጫ"}
         </Text>
 
@@ -674,21 +677,24 @@ export default function ProfileScreen() {
             haptics.tap();
             handleLanguageToggle();
           }}
+          hitSlop={4}
           activeOpacity={0.75}
+          accessibilityRole="button"
+          accessibilityLabel={isEN ? "Switch language" : "ቋንቋ ቀይር"}
           style={{
             flexDirection: "row",
             alignItems: "center",
             gap: 5,
-            height: 34,
-            paddingHorizontal: 10,
-            borderRadius: 17,
-            backgroundColor: "#111625",
+            height: 40,
+            paddingHorizontal: 12,
+            borderRadius: 12,
+            backgroundColor: "#141926",
             borderWidth: 1,
-            borderColor: "rgba(255, 255, 255, 0.08)",
+            borderColor: "#202738",
           }}
         >
-          <Ionicons name="globe-outline" size={14} color="#00daf3" />
-          <Text style={{ color: "#ffffff", fontSize: 11.5, fontWeight: "800" }}>
+          <Ionicons name="globe-outline" size={14} color="#00E5FF" />
+          <Text style={{ color: "#F8FAFC", fontSize: 11.5, fontWeight: "700" }}>
             {language.toUpperCase()}
           </Text>
         </TouchableOpacity>
@@ -711,8 +717,8 @@ export default function ProfileScreen() {
           shadowRadius: 14,
           elevation: 6,
         }}>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 14, flex: 1, minWidth: 0 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 14, flex: 1, minWidth: 160 }}>
               {/* Circular Avatar with Camera overlay */}
               <TouchableOpacity
                 activeOpacity={0.85}
@@ -779,44 +785,34 @@ export default function ProfileScreen() {
                   {maskedPhone || user?.number || "XOET Player"}
                 </Text>
               </View>
-            </View>
 
-            {/* Change Photo Button */}
-            <TouchableOpacity
-              disabled={accountBanned}
-              accessibilityState={{ disabled: accountBanned }}
-              onPress={() => {
-                if (accountBanned) return;
-                playTickSound();
-                haptics.tap();
-                setEditUsername(user?.username || "");
-                setEditDisplayName(user?.display_name || user?.username || "");
-                setEditModalVisible(true);
-              }}
-              activeOpacity={0.75}
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 6,
-                paddingHorizontal: 12,
-                paddingVertical: 7,
-                borderRadius: 12,
-                backgroundColor: "rgba(0, 218, 243, 0.1)",
-                borderWidth: 1,
-                borderColor: "rgba(0, 218, 243, 0.3)",
-                opacity: accountBanned ? 0.45 : 1,
-              }}
-              accessibilityRole="button"
-              accessibilityLabel="Change profile photo"
-            >
-              <Ionicons name="camera-outline" size={15} color="#00daf3" />
-              <Text style={{ color: "#00daf3", fontSize: 12, fontWeight: "700" }}>
-                {isEN ? "Change photo" : "ፎቶ ቀይር"}
-              </Text>
-            </TouchableOpacity>
+              <TouchableOpacity
+                disabled={accountBanned}
+                accessibilityState={{ disabled: accountBanned }}
+                onPress={() => {
+                  if (accountBanned) return;
+                  playTickSound();
+                  haptics.tap();
+                  setEditModalVisible(true);
+                }}
+                activeOpacity={0.75}
+                accessibilityRole="button"
+                accessibilityLabel={isEN ? "Edit profile" : "መገለጫ አስተካክል"}
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: 22,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  opacity: accountBanned ? 0.45 : 1,
+                }}
+              >
+                <Ionicons name="create-outline" size={18} color="#94a3b8" />
+              </TouchableOpacity>
+            </View>
           </View>
 
-          {/* Balance Row */}
+          {/* Balance Row + Compact Icon Quick Actions (replaces duplicate list links) */}
           <View style={{
             flexDirection: "row",
             alignItems: "center",
@@ -825,13 +821,56 @@ export default function ProfileScreen() {
             paddingTop: 12,
             borderTopWidth: 1,
             borderTopColor: "rgba(255, 255, 255, 0.06)",
+            gap: 8,
           }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1, minWidth: 0 }}>
               <Ionicons name="wallet-outline" size={15} color="#10b981" />
-              <Text style={{ color: "#8b93a7", fontSize: 12, fontWeight: "600" }}>{isEN ? "Balance:" : "ሂሳብ:"}</Text>
-              <Text style={{ color: "#10b981", fontSize: 13.5, fontWeight: "900" }}>
-                ETB {Number(user?.available_balance ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              <Text style={{ color: "#10b981", fontSize: 14, fontWeight: "800" }} numberOfLines={1}>
+                {Number(user?.available_balance ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB
               </Text>
+            </View>
+
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 0 }}>
+              <TouchableOpacity
+                disabled={accountBanned}
+                onPress={() => {
+                  if (accountBanned) return;
+                  playTickSound();
+                  haptics.tap();
+                  setDepositVisible(true);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={isEN ? "Deposit funds" : "ገንዘብ አስገባ"}
+                style={s.mobileQuickIconBtn}
+              >
+                <Ionicons name="add-circle-outline" size={19} color="#00daf3" />
+              </TouchableOpacity>
+              <TouchableOpacity
+                disabled={accountBanned}
+                onPress={() => {
+                  if (accountBanned) return;
+                  playTickSound();
+                  haptics.tap();
+                  setWithdrawVisible(true);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={isEN ? "Withdraw earnings" : "ገንዘብ አውጣ"}
+                style={s.mobileQuickIconBtn}
+              >
+                <Ionicons name="arrow-up-circle-outline" size={19} color="#94a3b8" />
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => {
+                  playTickSound();
+                  haptics.tap();
+                  setShowReferralModal(true);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={isEN ? "Invite friends" : "ጓደኞችን ጋብዝ"}
+                style={s.mobileQuickIconBtn}
+              >
+                <Ionicons name="gift-outline" size={18} color="#f5b642" />
+              </TouchableOpacity>
             </View>
           </View>
 
@@ -867,271 +906,19 @@ export default function ProfileScreen() {
           )}
         </View>
 
-        {/* 2. Gaming Performance Stats Bar */}
-        <View style={{
-          flexDirection: "row",
-          backgroundColor: "#111625",
-          borderRadius: 18,
-          paddingVertical: 12,
-          paddingHorizontal: 8,
-          borderWidth: 1,
-          borderColor: "rgba(255, 255, 255, 0.06)",
-          alignItems: "center",
-          justifyContent: "space-around",
-        }}>
-          <View style={{ alignItems: "center" }}>
-            <Text style={{ color: "#8b93a7", fontSize: 10.5, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.5 }}>
-              {isEN ? "Games" : "ጨዋታዎች"}
-            </Text>
-            <Text style={{ color: "#ffffff", fontSize: 17, fontWeight: "900", marginTop: 2 }}>
-              {stats.total}
-            </Text>
-          </View>
+        {/* Mobile Friends & Followers Sideways Strip */}
+        <FriendsSection token={token || null} isEN={isEN} disabled={accountBanned} />
 
-          <View style={{ width: 1, height: 26, backgroundColor: "rgba(255, 255, 255, 0.08)" }} />
-
-          <View style={{ alignItems: "center" }}>
-            <Text style={{ color: "#8b93a7", fontSize: 10.5, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.5 }}>
-              {isEN ? "Victories" : "ድሎች"}
-            </Text>
-            <Text style={{ color: "#10b981", fontSize: 17, fontWeight: "900", marginTop: 2 }}>
-              {stats.wins}
-            </Text>
-          </View>
-
-          <View style={{ width: 1, height: 26, backgroundColor: "rgba(255, 255, 255, 0.08)" }} />
-
-          <View style={{ alignItems: "center" }}>
-            <Text style={{ color: "#8b93a7", fontSize: 10.5, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.5 }}>
-              {isEN ? "Win Rate" : "የማሸነፍ መጠን"}
-            </Text>
-            <Text style={{ color: "#00daf3", fontSize: 17, fontWeight: "900", marginTop: 2 }}>
-              {stats.winRate}%
-            </Text>
-          </View>
-        </View>
-
-        {/* 3. Section: "Gaming & Activities" */}
+        {/* Preferences, App & Support (Deduplicated) */}
         <View>
           <Text style={{
             color: "#8b93a7",
             fontSize: 12,
-            fontWeight: "800",
-            textTransform: "uppercase",
-            letterSpacing: 0.8,
+            fontWeight: "700",
             marginBottom: 8,
             paddingHorizontal: 4,
           }}>
-            {isEN ? "Gaming & Ledger" : "ጨዋታ እና ሂሳብ"}
-          </Text>
-
-          <View style={{
-            backgroundColor: "#111625",
-            borderRadius: 20,
-            borderWidth: 1,
-            borderColor: "rgba(255, 255, 255, 0.08)",
-            overflow: "hidden",
-          }}>
-            {/* Match & Game History */}
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={() => {
-                playTickSound();
-                haptics.tap();
-                router.push("/(authed)/home/history");
-              }}
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-                paddingVertical: 14,
-                paddingHorizontal: 16,
-                borderBottomWidth: 1,
-                borderBottomColor: "rgba(255, 255, 255, 0.05)",
-              }}
-            >
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-                <View style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 18,
-                  backgroundColor: "rgba(148, 163, 184, 0.10)",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}>
-                  <Ionicons name="game-controller-outline" size={19} color="#94a3b8" />
-                </View>
-                <Text style={{ color: "#ffffff", fontSize: 14.5, fontWeight: "700" }}>
-                  {isEN ? "Match & Game History" : "የጨዋታ ታሪክ"}
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={17} color="#64748b" />
-            </TouchableOpacity>
-
-            {/* Transactions & Financial Ledger */}
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={() => {
-                playTickSound();
-                haptics.tap();
-                router.push("/(authed)/home/transactions");
-              }}
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-                paddingVertical: 14,
-                paddingHorizontal: 16,
-                borderBottomWidth: 1,
-                borderBottomColor: "rgba(255, 255, 255, 0.05)",
-              }}
-            >
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-                <View style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 18,
-                  backgroundColor: "rgba(148, 163, 184, 0.10)",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}>
-                  <Ionicons name="receipt-outline" size={19} color="#94a3b8" />
-                </View>
-                <Text style={{ color: "#ffffff", fontSize: 14.5, fontWeight: "700" }}>
-                  {isEN ? "Transactions & Receipts" : "የግብይት እና ደረሰኝ ዝርዝር"}
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={17} color="#64748b" />
-            </TouchableOpacity>
-
-            {/* Deposit Funds */}
-            <TouchableOpacity
-              activeOpacity={0.7}
-              disabled={accountBanned}
-              accessibilityState={{ disabled: accountBanned }}
-              onPress={() => {
-                if (accountBanned) return;
-                playTickSound();
-                haptics.tap();
-                setDepositVisible(true);
-              }}
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-                paddingVertical: 14,
-                paddingHorizontal: 16,
-                borderBottomWidth: 1,
-                borderBottomColor: "rgba(255, 255, 255, 0.05)",
-                opacity: accountBanned ? 0.45 : 1,
-              }}
-            >
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-                <View style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 18,
-                  backgroundColor: "rgba(148, 163, 184, 0.10)",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}>
-                  <Ionicons name="add-circle-outline" size={19} color="#94a3b8" />
-                </View>
-                <Text style={{ color: "#ffffff", fontSize: 14.5, fontWeight: "700" }}>
-                  {isEN ? "Deposit Funds (Chapa / Telebirr)" : "ገንዘብ አስገባ (ቻፓ / ቴሌብር)"}
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={17} color="#64748b" />
-            </TouchableOpacity>
-
-            {/* Withdraw Earnings */}
-            <TouchableOpacity
-              activeOpacity={0.7}
-              disabled={accountBanned}
-              accessibilityState={{ disabled: accountBanned }}
-              onPress={() => {
-                if (accountBanned) return;
-                playTickSound();
-                haptics.tap();
-                setWithdrawVisible(true);
-              }}
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-                paddingVertical: 14,
-                paddingHorizontal: 16,
-                borderBottomWidth: 1,
-                borderBottomColor: "rgba(255, 255, 255, 0.05)",
-                opacity: accountBanned ? 0.45 : 1,
-              }}
-            >
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-                <View style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 18,
-                  backgroundColor: "rgba(148, 163, 184, 0.10)",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}>
-                  <Ionicons name="arrow-up-circle-outline" size={19} color="#94a3b8" />
-                </View>
-                <Text style={{ color: "#ffffff", fontSize: 14.5, fontWeight: "700" }}>
-                  {isEN ? "Withdraw Earnings" : "ያሸነፉትን ገንዘብ አውጣ"}
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={17} color="#64748b" />
-            </TouchableOpacity>
-
-            {/* Invite Friends & Referral Rewards */}
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={() => {
-                playTickSound();
-                haptics.tap();
-                setShowReferralModal(true);
-              }}
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-                paddingVertical: 14,
-                paddingHorizontal: 16,
-              }}
-            >
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-                <View style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 18,
-                  backgroundColor: "rgba(148, 163, 184, 0.10)",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}>
-                  <Ionicons name="gift-outline" size={19} color="#94a3b8" />
-                </View>
-                <Text style={{ color: "#ffffff", fontSize: 14.5, fontWeight: "700" }}>
-                  {isEN ? "Invite Friends & Earn Rewards" : "ጓደኞችን ጋብዝ እና ቦነስ አግኝ"}
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={17} color="#64748b" />
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* 4. Section: "Preferences & Audio" */}
-        <View>
-          <Text style={{
-            color: "#8b93a7",
-            fontSize: 12,
-            fontWeight: "800",
-            textTransform: "uppercase",
-            letterSpacing: 0.8,
-            marginBottom: 8,
-            paddingHorizontal: 4,
-          }}>
-            {isEN ? "Preferences & Security" : "ምርጫዎች እና ደህንነት"}
+            {isEN ? "Preferences & support" : "ምርጫዎች እና ድጋፍ"}
           </Text>
 
           <View style={{
@@ -1159,7 +946,7 @@ export default function ProfileScreen() {
                 borderBottomColor: "rgba(255, 255, 255, 0.05)",
               }}
             >
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 14, flex: 1, minWidth: 0, paddingRight: 10 }}>
                 <View style={{
                   width: 36,
                   height: 36,
@@ -1167,52 +954,17 @@ export default function ProfileScreen() {
                   backgroundColor: "rgba(148, 163, 184, 0.10)",
                   alignItems: "center",
                   justifyContent: "center",
+                  flexShrink: 0,
                 }}>
                   <Ionicons name={isPlaying ? "volume-high-outline" : "volume-mute-outline"} size={19} color="#94a3b8" />
                 </View>
-                <Text style={{ color: "#ffffff", fontSize: 14.5, fontWeight: "700" }}>
-                  {isEN ? (isPlaying ? "Sound Effects (Enabled)" : "Sound Effects (Muted)") : (isPlaying ? "ድምጽ (በርቷል)" : "ድምጽ (ጠፍቷል)")}
+                <Text style={{ color: "#ffffff", fontSize: 14.5, fontWeight: "700", flexShrink: 1 }}>
+                  {isEN ? (isPlaying ? "Sound effects (Enabled)" : "Sound effects (Muted)") : (isPlaying ? "ድምጽ (በርቷል)" : "ድምጽ (ጠፍቷል)")}
                 </Text>
               </View>
-              <Text style={{ color: isPlaying ? "#cbd5e1" : "#64748b", fontSize: 13, fontWeight: "800" }}>
+              <Text style={{ color: isPlaying ? "#00daf3" : "#64748b", fontSize: 13, fontWeight: "800", flexShrink: 0 }}>
                 {isPlaying ? "ON" : "OFF"}
               </Text>
-            </TouchableOpacity>
-
-            {/* Change Profile & PIN / Password */}
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={() => {
-                playTickSound();
-                haptics.tap();
-                setEditUsername(user?.username || "");
-                setEditDisplayName(user?.display_name || user?.username || "");
-                setEditModalVisible(true);
-              }}
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-                paddingVertical: 14,
-                paddingHorizontal: 16,
-              }}
-            >
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-                <View style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 18,
-                  backgroundColor: "rgba(148, 163, 184, 0.10)",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}>
-                  <Ionicons name="lock-closed-outline" size={19} color="#94a3b8" />
-                </View>
-                <Text style={{ color: "#ffffff", fontSize: 14.5, fontWeight: "700" }}>
-                  {isEN ? "Edit Profile & Security PIN" : "መገለጫ እና የይለፍ ቃል ቀይር"}
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={17} color="#64748b" />
             </TouchableOpacity>
 
             {/* Install XO App (PWA) */}
@@ -1229,11 +981,11 @@ export default function ProfileScreen() {
                 justifyContent: "space-between",
                 paddingVertical: 14,
                 paddingHorizontal: 16,
-                borderTopWidth: 1,
-                borderTopColor: "rgba(255, 255, 255, 0.05)",
+                borderBottomWidth: 1,
+                borderBottomColor: "rgba(255, 255, 255, 0.05)",
               }}
             >
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 14, flex: 1, minWidth: 0, paddingRight: 10 }}>
                 <View style={{
                   width: 36,
                   height: 36,
@@ -1241,39 +993,17 @@ export default function ProfileScreen() {
                   backgroundColor: "rgba(148, 163, 184, 0.10)",
                   alignItems: "center",
                   justifyContent: "center",
+                  flexShrink: 0,
                 }}>
                   <Ionicons name="download-outline" size={19} color="#94a3b8" />
                 </View>
-                <Text style={{ color: "#ffffff", fontSize: 14.5, fontWeight: "700" }}>
-                  {isEN ? "Install XO App (PWA)" : "የ XO መተግበሪያ ጫን"}
+                <Text style={{ color: "#ffffff", fontSize: 14.5, fontWeight: "700", flexShrink: 1 }}>
+                  {isEN ? "Install XO app" : "የ XO መተግበሪያ ጫን"}
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={17} color="#64748b" />
             </TouchableOpacity>
-          </View>
-        </View>
 
-        {/* 5. Section: "Support & Community" */}
-        <View>
-          <Text style={{
-            color: "#8b93a7",
-            fontSize: 12,
-            fontWeight: "800",
-            textTransform: "uppercase",
-            letterSpacing: 0.8,
-            marginBottom: 8,
-            paddingHorizontal: 4,
-          }}>
-            {isEN ? "Support & Community" : "ድጋፍ እና ማህበረሰብ"}
-          </Text>
-
-          <View style={{
-            backgroundColor: "#111625",
-            borderRadius: 20,
-            borderWidth: 1,
-            borderColor: "rgba(255, 255, 255, 0.08)",
-            overflow: "hidden",
-          }}>
             {/* Telegram Support Channel */}
             <TouchableOpacity
               activeOpacity={0.7}
@@ -1291,7 +1021,7 @@ export default function ProfileScreen() {
                 borderBottomColor: "rgba(255, 255, 255, 0.05)",
               }}
             >
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 14, flex: 1, minWidth: 0, paddingRight: 10 }}>
                 <View style={{
                   width: 36,
                   height: 36,
@@ -1299,11 +1029,12 @@ export default function ProfileScreen() {
                   backgroundColor: "rgba(148, 163, 184, 0.10)",
                   alignItems: "center",
                   justifyContent: "center",
+                  flexShrink: 0,
                 }}>
                   <Ionicons name="paper-plane-outline" size={18} color="#94a3b8" />
                 </View>
-                <Text style={{ color: "#ffffff", fontSize: 14.5, fontWeight: "700" }}>
-                  {isEN ? "Official Telegram Support" : "የቴሌግራም የቀጥታ ድጋፍ"}
+                <Text style={{ color: "#ffffff", fontSize: 14.5, fontWeight: "700", flexShrink: 1 }}>
+                  {isEN ? "Telegram support" : "የቴሌግራም ድጋፍ"}
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={17} color="#64748b" />
@@ -1316,8 +1047,8 @@ export default function ProfileScreen() {
                 playTickSound();
                 haptics.tap();
                 toast.info(
-                  isEN ? "Game Rules & Fairness" : "የጨዋታ ህጎች",
-                  isEN ? "Tic-Tac-Toe & Spin outcomes are cryptographically verified and fair." : "የጨዋታ ውጤቶች ፍትሃዊ እና በቴክኖሎጂ የተረጋገጡ ናቸው።"
+                  isEN ? "Game rules & fairness" : "የጨዋታ ህጎች",
+                  isEN ? "Tic-Tac-Toe, Spin & RPS outcomes are verified server-side." : "የጨዋታ ውጤቶች ፍትሃዊ እና በቴክኖሎጂ የተረጋገጡ ናቸው።"
                 );
               }}
               style={{
@@ -1328,7 +1059,7 @@ export default function ProfileScreen() {
                 paddingHorizontal: 16,
               }}
             >
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 14, flex: 1, minWidth: 0, paddingRight: 10 }}>
                 <View style={{
                   width: 36,
                   height: 36,
@@ -1336,11 +1067,12 @@ export default function ProfileScreen() {
                   backgroundColor: "rgba(148, 163, 184, 0.10)",
                   alignItems: "center",
                   justifyContent: "center",
+                  flexShrink: 0,
                 }}>
                   <Ionicons name="shield-checkmark-outline" size={19} color="#94a3b8" />
                 </View>
-                <Text style={{ color: "#ffffff", fontSize: 14.5, fontWeight: "700" }}>
-                  {isEN ? "Game Rules & Provable Fairness" : "የጨዋታ ህጎች እና ፍትሃዊነት"}
+                <Text style={{ color: "#ffffff", fontSize: 14.5, fontWeight: "700", flexShrink: 1 }}>
+                  {isEN ? "Game rules & fairness" : "የጨዋታ ህጎች እና ፍትሃዊነት"}
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={17} color="#64748b" />
@@ -1348,38 +1080,7 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-        {/* Admin Panel Button (if admin) */}
-        {(user?.role === "admin" || user?.role === "superadmin" || (user as any)?.is_superadmin || isSuperAdmin) && (
-          <TouchableOpacity
-            onPress={() => {
-              playTickSound();
-              haptics.tap();
-              router.push("/admin" as any);
-            }}
-            activeOpacity={0.8}
-            style={{
-              backgroundColor: "#111625",
-              borderRadius: 18,
-              paddingVertical: 14,
-              paddingHorizontal: 16,
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              borderWidth: 1.2,
-              borderColor: "#00daf3",
-            }}
-          >
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-              <Ionicons name="shield-checkmark" size={20} color="#00daf3" />
-              <Text style={{ color: "#00daf3", fontSize: 14.5, fontWeight: "800" }}>
-                {isEN ? "Open Admin Control Panel" : "የአስተዳዳሪ ገጽ ክፈት"}
-              </Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color="#00daf3" />
-          </TouchableOpacity>
-        )}
-
-        {/* 6. Bottom Button: [ ⇥ Log Out ] */}
+        {/* Bottom Log Out Button */}
         <TouchableOpacity
           activeOpacity={0.85}
           onPress={() => {
@@ -1416,10 +1117,13 @@ export default function ProfileScreen() {
       {/* Profile Edit & Avatar Upload Modal */}
       <ProfileEditModal
         visible={editModalVisible}
-        onClose={() => setEditModalVisible(false)}
+        onClose={handleAttemptCloseEditModal}
         initialUsername={user?.username}
         initialDisplayName={user?.display_name}
         initialAvatar={user?.avatar}
+        initialAge={(user as any)?.age}
+        initialGender={(user as any)?.gender}
+        isNewUser={Boolean(!user?.username || !user?.display_name || user?.new_user)}
         language={language}
         onSaved={() => {
           refreshProfile?.(true);
@@ -1434,7 +1138,7 @@ export default function ProfileScreen() {
 }
 
 const s = StyleSheet.create({
-  rootContainer: { flex: 1, backgroundColor: "#060613" },
+  rootContainer: { flex: 1, backgroundColor: "#0A0D14" },
 
   // Header Style (Same as gameplay & history headers)
   header: {
@@ -1731,10 +1435,29 @@ const s = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: "rgba(255, 255, 255, 0.3)",
   },
+  editIconOnlyBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+    ...(Platform.OS === "web" ? ({ cursor: "pointer" } as any) : {}),
+  },
+  mobileQuickIconBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "#16162A",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.08)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   editProfileChip: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
+    minHeight: 40,
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 10,
@@ -1752,6 +1475,7 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
+    minHeight: 40,
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 10,
@@ -1775,6 +1499,7 @@ const s = StyleSheet.create({
     fontSize: 26,
     fontWeight: "900",
     fontFamily: "Space Grotesk, sans-serif",
+    flexShrink: 1,
   },
   vipLevelBadge: {
     backgroundColor: "rgba(245, 182, 66, 0.15)",
@@ -1870,18 +1595,22 @@ const s = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+    gap: 12,
     paddingVertical: 4,
   },
   accountDetailLabel: {
     color: "#8893A7",
     fontSize: 13.5,
     fontWeight: "600",
+    flexShrink: 1,
   },
   accountDetailVal: {
     color: "#FFFFFF",
     fontSize: 14,
     fontWeight: "800",
     fontFamily: "Space Grotesk, sans-serif",
+    flexShrink: 1,
+    textAlign: "right",
   },
   copyCodeBtn: {
     flexDirection: "row",
@@ -1890,6 +1619,7 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(255, 255, 255, 0.14)",
     borderRadius: 8,
+    minHeight: 36,
     paddingHorizontal: 10,
     paddingVertical: 5,
     gap: 5,
@@ -1923,6 +1653,7 @@ const s = StyleSheet.create({
     color: "#EDEEF4",
     fontSize: 14,
     fontWeight: "600",
+    flexShrink: 1,
   },
 
   // Logout Button (Restrained Outline Semantic Red)
@@ -2065,7 +1796,7 @@ const s = StyleSheet.create({
   },
 
   // ── RIGHT SIDEBAR ──
-  rightSidebar: { width: 320 },
+  rightSidebar: { width: 340 },
   supportCardDesc: {
     color: "#8B8FA8",
     fontSize: 12.5,

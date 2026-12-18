@@ -43,6 +43,8 @@ type AuthUser = {
   username: string | null;
   number: string; // "251980808080"
   avatar: string | null;
+  age?: number | null;
+  gender?: 'male' | 'female' | 'other' | null;
   new_user: boolean;
   display_name: string | null;
   role: 'user' | 'admin' | 'superadmin' | 'maintenance' | 'maintenance_admin';
@@ -670,17 +672,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const methodsFetchingRef = useRef<Promise<PaymentMethod[]> | null>(null);
 
   // Sound effects methods: silent on auth/login/logout/boot per user specification
-  const playSuccessSound = async () => {};
-  const playErrorSound = async () => {
+  const playSuccessSound = useCallback(async () => {}, []);
+  const playErrorSound = useCallback(async () => {
     if (!user || !user.sound_muted) {
       try {
         playLoseSound();
       } catch (_) {}
     }
-  };
-  const playClickSound = async () => {
+  }, [user]);
+  const playClickSound = useCallback(async () => {
     // Audio reserved strictly for incoming notifications and match events; generic clicks remain silent
-  };
+  }, []);
 
   // Load saved language on boot
   useEffect(() => {
@@ -1051,7 +1053,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                    //   due to paymentMethod.length, causing an infinite boot loop.
 
   // ---- public methods ----
-  const requestOtp = async (rawNumber: string) => {
+  const requestOtp = useCallback(async (rawNumber: string) => {
     const number = normalizeTo251(rawNumber);
     setRequestingOtp(true);
     try {
@@ -1085,9 +1087,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } finally {
       setRequestingOtp(false);
     }
-  };
+  }, [playClickSound, playErrorSound, playSuccessSound]);
 
-  const verifyOtp = async (rawNumber: string, code: string, ref?: string, promo?: string) => {
+  const verifyOtp = useCallback(async (rawNumber: string, code: string, ref?: string, promo?: string) => {
     const number = normalizeTo251(rawNumber);
     if (!/^\d{4,8}$/.test(code)) {
       await playErrorSound();
@@ -1132,7 +1134,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } finally {
       setVerifyingOtp(false);
     }
-  };
+  }, [playErrorSound, playClickSound, fetchPaymentMethods, playSuccessSound]);
 
   // Direct token login handler for deep links and URL params
   const loginWithToken = useCallback(async (newToken: string, newRefreshToken?: string) => {
@@ -1223,13 +1225,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // 2) Open Telegram
       try {
         if (Platform.OS === 'web' && typeof window !== 'undefined') {
-          window.open(deepLink, '_blank');
+          window.open(deepLink, '_blank', 'noopener,noreferrer');
         } else {
           await Linking.openURL(deepLink);
         }
       } catch (openErr) {
         if (Platform.OS === 'web') {
-          window.open(deepLink, '_blank');
+          window.open(deepLink, '_blank', 'noopener,noreferrer');
         } else {
           await Linking.openURL(deepLink).catch(() => {});
         }
@@ -1308,7 +1310,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const isSuperAdmin = user?.role === 'superadmin' || user?.role === 'maintenance' || user?.role === 'maintenance_admin';
 
-  const showAlert = (title: string, message: string) => {
+  const showAlert = useCallback((title: string, message: string) => {
     const isError = title.toLowerCase().includes('error') || message.toLowerCase().includes('invalid') || message.toLowerCase().includes('failed');
     
     setAlertConfig({
@@ -1317,9 +1319,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       message,
       type: isError ? 'error' : 'success'
     });
-  };
+  }, []);
 
-  const closeAlert = () => setAlertConfig(prev => ({ ...prev, visible: false }));
+  const closeAlert = useCallback(() => setAlertConfig(prev => ({ ...prev, visible: false })), []);
 
   const updateAvatar = useCallback((newAvatar: string | null) => {
     setUser((prev) => {
@@ -1384,13 +1386,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
           // After profile loads, spawn a background check to rescue any dropped webhooks
           fetch(`${API_URL}/payments/verify-pending`, {
-            headers: { Authorization: `Bearer ${token}` }
+            headers: { Authorization: `Bearer ${activeToken}` }
           })
             .then(res => res.json())
             .then(async data => {
                if (data && data.completedCount > 0) {
                   try {
-                    const updatedProfile = await fetchMe(token);
+                    const updatedProfile = await fetchMe(activeToken);
                     setUser(updatedProfile);
                     await storage.setItemAsync(USER_KEY, JSON.stringify(updatedProfile));
                   } catch (_) {}
@@ -1412,7 +1414,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return refreshingRef.current;
   }, [token]);
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
     await playClickSound();
     
     // Attempt backend revocation
@@ -1435,7 +1437,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setToken(null);
     setUser(null);
     setPendingNumber(null);
-  };
+  }, [playClickSound]);
 
   const value = useMemo(
     () => ({
@@ -1490,6 +1492,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       requestingOtp,
       verifyingOtp,
       pendingNumber,
+      requestOtp,
+      verifyOtp,
+      refreshProfile,
+      logout,
       telegramLoading,
       loginWithTelegram,
       loginWithToken,
@@ -1501,6 +1507,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setLanguage,
       t,
       switchLanguage,
+      playErrorSound,
+      playSuccessSound,
+      playClickSound,
       activeGameMode,
       setActiveGameMode,
       isSuperAdmin,

@@ -4,7 +4,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, TextInput,
-  ActivityIndicator, Platform,
+  ActivityIndicator, Platform, useWindowDimensions, Modal,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../../context/authContext';
@@ -89,10 +89,11 @@ function ScopePicker({
 
 /* ── Mini-app card component ─────────────────────────── */
 function MiniAppCard({
-  app, theme: C, isSuperAdmin, headers, onRefresh,
+  app, theme: C, isSuperAdmin, headers, onRefresh, isMobile, isDark,
 }: {
   app: MiniApp; theme: any; isSuperAdmin: boolean;
   headers: Record<string, string>; onRefresh: () => void;
+  isMobile: boolean; isDark: boolean;
 }) {
   const [webhook, setWebhook] = useState(app.webhook_url || '');
   const [ipInput, setIpInput] = useState((app.ip_whitelist || []).join(', '));
@@ -131,9 +132,9 @@ function MiniAppCard({
   return (
     <View style={{ borderRadius: 12, borderWidth: 1, borderColor: C.border, padding: 16, marginBottom: 12 }}>
       {/* Header */}
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <View style={{ flex: 1 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
             <Text style={{ fontSize: 13, fontWeight: '800', color: C.onSurface }}>{app.name}</Text>
             <AdminPill tone={app.is_active ? 'positive' : 'gold'}>{app.is_active ? 'Active' : 'Paused'}</AdminPill>
           </View>
@@ -153,7 +154,7 @@ function MiniAppCard({
       </View>
 
       {/* Fields */}
-      <View style={Platform.OS === 'web' ? { flexDirection: 'row', gap: 12, marginTop: 16 } : { gap: 12, marginTop: 16 }}>
+      <View style={isMobile ? { gap: 12, marginTop: 16 } : { flexDirection: 'row', gap: 12, marginTop: 16 }}>
         <View style={{ flex: 1 }}>
           <Text style={sLabel}>Webhook destination</Text>
           <TextInput
@@ -183,18 +184,21 @@ function MiniAppCard({
       </View>
 
       {/* Rate limit + save */}
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 16 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginTop: 16 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
           <Text style={{ fontSize: 11, fontWeight: '700', color: C.onSurfaceVariant }}>Rate limit</Text>
           {Platform.OS === 'web' ? (
             <select
+              aria-label="Client rate limit"
               value={rateLimit}
               onChange={(e: any) => setRateLimit(Number(e.target.value))}
               disabled={!isSuperAdmin}
               style={{
                 height: 32, borderRadius: 8, border: `1px solid ${C.border}`,
                 backgroundColor: C.surface, paddingLeft: 8, fontSize: 11,
-                color: C.onSurface, outline: 'none', opacity: isSuperAdmin ? 1 : 0.55,
+                color: C.onSurface, outline: 'none', cursor: 'pointer',
+                colorScheme: isDark ? 'dark' : 'light',
+                opacity: isSuperAdmin ? 1 : 0.55,
               } as any}
             >
               {RATE_LIMIT_PRESETS.map(r => <option key={r} value={r}>{r} req/min</option>)}
@@ -229,7 +233,10 @@ function MiniAppCard({
 
 /* ════════════════════════════════════════════════════════════════════ */
 export default function AdminMiniApps() {
-  const { theme: C } = useAdminTheme();
+  const { width } = useWindowDimensions();
+  const isMobile = width < 768;
+  const isWide = width >= 1024;
+  const { theme: C, isDark } = useAdminTheme();
   const { token, isSuperAdmin } = useAuth();
   const toast = useToast();
   const toastRef = useRef(toast);
@@ -341,7 +348,7 @@ export default function AdminMiniApps() {
   /* ── Security gate view ────────────────────────────── */
   if (!isGateUnlocked) {
     return (
-      <View style={{ flex: 1, backgroundColor: C.background, justifyContent: 'center', alignItems: 'center', padding: 24 }}>
+      <View style={{ flex: 1, backgroundColor: C.background, justifyContent: 'center', alignItems: 'center', padding: isMobile ? 14 : 24 }}>
         <View style={{ width: 400, maxWidth: '100%' as any }}>
           <AdminPanel title="Security gate" kicker="Enter the maintenance security password to access mini-app management">
             <View style={{ gap: 12 }}>
@@ -370,10 +377,10 @@ export default function AdminMiniApps() {
   /* ═══════════════════════════════════════════════════════════════ */
   return (
     <View style={{ flex: 1, backgroundColor: C.background }}>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 24, gap: 16 }} showsVerticalScrollIndicator={false}>
-        <View style={Platform.OS === 'web' ? { flexDirection: 'row', gap: 16, alignItems: 'flex-start' } : { gap: 16 }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: isMobile ? 14 : 24, gap: 16 }} showsVerticalScrollIndicator={false}>
+        <View style={isWide ? { flexDirection: 'row', gap: 16, alignItems: 'flex-start' } : { gap: 16 }}>
           {/* ── Left: create form ── */}
-          <View style={Platform.OS === 'web' ? { width: 360 } : {}}>
+          <View style={isWide ? { width: 360 } : {}}>
             <AdminPanel title="Create mini-app client" kicker="Telegram webviews and partner API launchers">
               <View style={{ gap: 12 }}>
                 <View>
@@ -412,12 +419,14 @@ export default function AdminMiniApps() {
                   <Text style={sLabel}>Rate limit</Text>
                   {Platform.OS === 'web' ? (
                     <select
+                      aria-label="New client rate limit"
                       value={rateLimit}
                       onChange={(e: any) => setRateLimit(Number(e.target.value))}
                       style={{
                         height: 36, borderRadius: 8, border: `1px solid ${C.border}`,
                         backgroundColor: C.surface, paddingLeft: 12, fontSize: 12,
-                        color: C.onSurface, outline: 'none',
+                        color: C.onSurface, outline: 'none', cursor: 'pointer',
+                        colorScheme: isDark ? 'dark' : 'light',
                       } as any}
                     >
                       {RATE_LIMIT_PRESETS.map(r => <option key={r} value={r}>{r} requests/minute</option>)}
@@ -472,6 +481,8 @@ export default function AdminMiniApps() {
                     isSuperAdmin={isSuperAdmin}
                     headers={headers}
                     onRefresh={fetchApps}
+                    isMobile={isMobile}
+                    isDark={isDark}
                   />
                 ))
               )}
@@ -479,15 +490,15 @@ export default function AdminMiniApps() {
           </View>
         </View>
 
-        {/* ── Credentials modal (inline, no Modal import needed since it's one-time) ── */}
-        {credentials && (
+        {/* ── Credentials modal ── */}
+        <Modal visible={!!credentials} transparent animationType="fade" onRequestClose={() => setCredentials(null)}>
           <View style={{
-            position: 'absolute' as any, top: 0, left: 0, right: 0, bottom: 0,
+            flex: 1,
             justifyContent: 'center', alignItems: 'center',
             backgroundColor: 'rgba(0,0,0,0.5)',
-            zIndex: 100,
+            padding: 20,
           }}>
-            <View style={{ width: 440, maxWidth: '90%' as any, borderRadius: 16, backgroundColor: C.surface, padding: 24 }}>
+            <View style={{ width: 440, maxWidth: '100%' as any, borderRadius: 16, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, padding: 24 }}>
               <Text style={{ fontSize: 17, fontWeight: '800', color: C.onSurface }}>API credentials created</Text>
               <Text style={{ fontSize: 11, color: C.error, fontWeight: '700', marginTop: 8 }}>
                 Save these now. The secret will not be shown again.
@@ -496,7 +507,7 @@ export default function AdminMiniApps() {
                 <View>
                   <Text style={sLabel}>API key</Text>
                   <TextInput
-                    value={credentials.api_key}
+                    value={credentials?.api_key || ''}
                     editable={false}
                     style={[sInput, { fontFamily: Platform.OS === 'web' ? 'monospace' : 'Courier', fontSize: 11 }]}
                   />
@@ -504,7 +515,7 @@ export default function AdminMiniApps() {
                 <View>
                   <Text style={sLabel}>API secret</Text>
                   <TextInput
-                    value={credentials.api_secret}
+                    value={credentials?.api_secret || ''}
                     editable={false}
                     style={[sInput, { fontFamily: Platform.OS === 'web' ? 'monospace' : 'Courier', fontSize: 11 }]}
                   />
@@ -517,7 +528,7 @@ export default function AdminMiniApps() {
               </View>
             </View>
           </View>
-        )}
+        </Modal>
 
         <View style={{ height: 40 }} />
       </ScrollView>

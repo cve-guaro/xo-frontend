@@ -80,7 +80,7 @@ export default function Avatar({
       s = SIZE_MAP[size].size;
       fs = SIZE_MAP[size].fontSize;
     }
-    const ds = Math.max(7, Math.round(s * 0.25));
+    const ds = Math.max(9, Math.round(s * 0.27));
     return { dimension: s, fontSize: fs, dotSize: ds };
   }, [size]);
 
@@ -197,8 +197,9 @@ const styles = StyleSheet.create({
   },
   onlineDot: {
     position: 'absolute',
-    backgroundColor: '#10b981',
-    borderWidth: 1.5,
-    borderColor: '#05070e',
+    backgroundColor: '#14C38E',
+    borderWidth: 2,
+    borderColor: '#0A0D14',
+    zIndex: 10,
   },
 });

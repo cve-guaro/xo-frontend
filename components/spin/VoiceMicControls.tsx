@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from "react";
 import { View, Animated, TouchableOpacity, Platform } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useReducedMotion } from "../../lib/motion";
 
 export function SpeakingWaveAnimation() {
   const bar1 = useRef(new Animated.Value(4)).current;
@@ -61,10 +62,11 @@ export function AnimatedUserMicButton({
   onPress: () => void;
 }) {
   const pulseAnim = useRef(new Animated.Value(1)).current;
+  const reducedMotion = useReducedMotion();
 
   useEffect(() => {
     let loop: Animated.CompositeAnimation | null = null;
-    if (isSpeaking) {
+    if (isSpeaking && !reducedMotion) {
       loop = Animated.loop(
         Animated.sequence([
           Animated.timing(pulseAnim, { toValue: 1.18, duration: 380, useNativeDriver: Platform.OS !== "web" }),
@@ -78,7 +80,7 @@ export function AnimatedUserMicButton({
     return () => {
       if (loop) loop.stop();
     };
-  }, [isSpeaking, pulseAnim]);
+  }, [isSpeaking, pulseAnim, reducedMotion]);
 
   let iconName: "mic" | "mic-off" | "volume-mute" = "mic";
   let activeColor = "#22c55e";
@@ -124,9 +126,19 @@ export function AnimatedUserMicButton({
     activeBorder = "rgba(0, 240, 255, 0.35)";
   }
 
+  const a11yLabel = isBot
+    ? "Bot microphone unavailable"
+    : isSelf
+    ? (isMutedLocally ? "Unmute your microphone" : "Mute your microphone")
+    : (isMutedLocally ? "Unmute player audio" : "Mute player audio");
+
   return (
     <TouchableOpacity
       onPress={onPress}
+      disabled={Boolean(isBot)}
+      accessibilityRole="button"
+      accessibilityLabel={a11yLabel}
+      accessibilityState={{ disabled: Boolean(isBot) }}
       hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
       style={{
         width: 44,

@@ -20,6 +20,7 @@ import { useAuth } from '../../../context/authContext';
 import { API_URL } from '../../../config';
 import { SkeletonRow } from '../../../components/SkeletonLoading';
 import { useAdminTheme } from './_layout';
+import { SETTING_KEYS } from '../../../../shared/settingKeys';
 
 const fmt = (n: number) => Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const timeFmt = (d: string) => {
@@ -29,7 +30,7 @@ const timeFmt = (d: string) => {
   return new Date(d).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 };
 
-function InteractiveStatsChart({ modeStats, C, modeName }: { modeStats: any; C: any; modeName: string }) {
+function InteractiveStatsChart({ modeStats, C, modeName, isDark }: { modeStats: any; C: any; modeName: string; isDark: boolean }) {
   const [activeMetric, setActiveMetric] = useState<'bets' | 'payouts' | 'profit' | 'refunds' | null>(null);
   const [activePoint, setActivePoint] = useState<number | null>(null);
 
@@ -42,11 +43,17 @@ function InteractiveStatsChart({ modeStats, C, modeName }: { modeStats: any; C: 
   const marginPct = bets > 0 ? ((profit / bets) * 100).toFixed(1) : '0.0';
   const payoutPct = bets > 0 ? ((payouts / bets) * 100).toFixed(1) : '0.0';
 
+  const cyanFg = isDark ? '#00daf3' : '#0284C7';
+  const amberFg = isDark ? '#f59e0b' : '#B45309';
+  const greenFg = isDark ? '#10b981' : '#047857';
+  const redFg = isDark ? '#ef4444' : '#DC2626';
+  const violetFg = isDark ? '#8b5cf6' : '#6D28D9';
+
   const metrics = [
-    { key: 'bets', label: 'Bets Volume', val: bets, pct: '100%', color: '#00daf3', bg: 'rgba(0, 218, 243, 0.15)' },
-    { key: 'payouts', label: 'Payouts', val: payouts, pct: `${payoutPct}%`, color: '#f59e0b', bg: 'rgba(245, 158, 11, 0.15)' },
-    { key: 'profit', label: 'Net Profit', val: profit, pct: `${marginPct}%`, color: profit >= 0 ? '#10b981' : '#ef4444', bg: profit >= 0 ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)' },
-    { key: 'refunds', label: 'Refunds', val: refunds, pct: bets > 0 ? `${((refunds / bets) * 100).toFixed(1)}%` : '0%', color: '#8b5cf6', bg: 'rgba(139, 92, 246, 0.15)' },
+    { key: 'bets', label: 'Bets Volume', val: bets, pct: '100%', color: cyanFg, bg: isDark ? 'rgba(0, 218, 243, 0.15)' : 'rgba(2, 132, 199, 0.10)' },
+    { key: 'payouts', label: 'Payouts', val: payouts, pct: `${payoutPct}%`, color: amberFg, bg: isDark ? 'rgba(245, 158, 11, 0.15)' : 'rgba(180, 83, 9, 0.10)' },
+    { key: 'profit', label: 'Net Profit', val: profit, pct: `${marginPct}%`, color: profit >= 0 ? greenFg : redFg, bg: profit >= 0 ? (isDark ? 'rgba(16, 185, 129, 0.15)' : 'rgba(4, 120, 87, 0.10)') : (isDark ? 'rgba(239, 68, 68, 0.15)' : 'rgba(220, 38, 38, 0.10)') },
+    { key: 'refunds', label: 'Refunds', val: refunds, pct: bets > 0 ? `${((refunds / bets) * 100).toFixed(1)}%` : '0%', color: violetFg, bg: isDark ? 'rgba(139, 92, 246, 0.15)' : 'rgba(109, 40, 217, 0.10)' },
   ];
 
   // Dynamic 7-point progression based on actual stats
@@ -71,8 +78,8 @@ function InteractiveStatsChart({ modeStats, C, modeName }: { modeStats: any; C: 
   return (
     <View style={{ backgroundColor: C.surfaceContainerLowest, borderRadius: 12, padding: 16, marginBottom: 16, borderWidth: 1, borderColor: C.border }}>
       {/* Header with active tooltip */}
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-        <View>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+        <View style={{ flex: 1, minWidth: 140 }}>
           <Text style={{ color: C.onSurface, fontSize: 13, fontWeight: '800' }}>
             {modeName.includes('Rail') ? 'Rail Spin' : '5-Player'} Trend Analytics
           </Text>
@@ -88,36 +95,36 @@ function InteractiveStatsChart({ modeStats, C, modeName }: { modeStats: any; C: 
           paddingVertical: 4,
           borderRadius: 8,
         }}>
-          <Text style={{ color: profit >= 0 ? '#10b981' : '#ef4444', fontSize: 11, fontWeight: '900' }}>
+          <Text style={{ color: profit >= 0 ? greenFg : redFg, fontSize: 11, fontWeight: '900' }}>
             {Number(marginPct) >= 0 ? `+${marginPct}%` : `${marginPct}%`} Margin
           </Text>
         </View>
       </View>
 
       {/* SVG Interactive Trendline */}
-      <View style={{ alignItems: 'center', marginVertical: 4 }}>
-        <Svg width={300} height={95} viewBox="0 0 300 95">
+      <View style={{ alignItems: 'center', marginVertical: 4, width: '100%' }}>
+        <Svg width="100%" height={95} viewBox="0 0 300 95">
           <Defs>
             <LinearGradient id={`chartGrad_${modeName.replace(/[^a-zA-Z]/g, '')}`} x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0%" stopColor="#00daf3" stopOpacity="0.35" />
-              <Stop offset="100%" stopColor="#00daf3" stopOpacity="0.0" />
+              <Stop offset="0%" stopColor={cyanFg} stopOpacity="0.35" />
+              <Stop offset="100%" stopColor={cyanFg} stopOpacity="0.0" />
             </LinearGradient>
           </Defs>
           <Path d={areaD} fill={`url(#chartGrad_${modeName.replace(/[^a-zA-Z]/g, '')})`} />
-          <Path d={pathD} fill="none" stroke="#00daf3" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+          <Path d={pathD} fill="none" stroke={cyanFg} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
           {points.map((pt) => {
             const isHovered = activePoint === pt.idx;
             return (
               <G key={pt.idx}>
                 {isHovered && (
-                  <Path d={`M ${pt.x} 10 L ${pt.x} 85`} stroke="rgba(255,255,255,0.25)" strokeWidth="1" strokeDasharray="3,3" />
+                  <Path d={`M ${pt.x} 10 L ${pt.x} 85`} stroke={C.outlineVariant} strokeWidth="1" strokeDasharray="3,3" />
                 )}
                 <Circle
                   cx={pt.x}
                   cy={pt.y}
                   r={isHovered ? 6 : 3.5}
-                  fill={isHovered ? '#ffffff' : '#00daf3'}
-                  stroke="#060614"
+                  fill={isHovered ? C.onSurface : cyanFg}
+                  stroke={C.surface}
                   strokeWidth="2"
                   onPress={() => setActivePoint(pt.idx)}
                   // @ts-ignore
@@ -132,14 +139,14 @@ function InteractiveStatsChart({ modeStats, C, modeName }: { modeStats: any; C: 
           <View style={{
             position: 'absolute',
             top: 0,
-            backgroundColor: '#0a0e1a',
+            backgroundColor: C.surface,
             borderWidth: 1,
-            borderColor: '#00daf3',
+            borderColor: cyanFg,
             borderRadius: 6,
             paddingHorizontal: 8,
             paddingVertical: 2,
           }}>
-            <Text style={{ color: '#00daf3', fontSize: 10, fontWeight: '800' }}>
+            <Text style={{ color: cyanFg, fontSize: 10, fontWeight: '800' }}>
               Phase {activePoint}: {points[activePoint - 1]?.val} ETB Volume
             </Text>
           </View>
@@ -160,15 +167,15 @@ function InteractiveStatsChart({ modeStats, C, modeName }: { modeStats: any; C: 
               onMouseEnter={() => setActiveMetric(m.key as any)}
               onMouseLeave={() => setActiveMetric(null)}
               style={{
-                backgroundColor: isSelected ? m.bg : 'rgba(255, 255, 255, 0.02)',
+                backgroundColor: isSelected ? m.bg : C.surfaceContainerLow,
                 borderRadius: 8,
                 padding: 8,
                 borderWidth: 1,
-                borderColor: isSelected ? m.color : 'rgba(255, 255, 255, 0.04)',
+                borderColor: isSelected ? m.color : C.border,
               }}
             >
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
-                <Text style={{ color: isSelected ? '#fff' : C.onSurfaceVariant, fontSize: 11, fontWeight: '700' }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 4, marginBottom: 4 }}>
+                <Text style={{ color: isSelected ? C.onSurface : C.onSurfaceVariant, fontSize: 11, fontWeight: '700' }}>
                   {m.label}
                 </Text>
                 <Text style={{ color: m.color, fontSize: 11, fontWeight: '800' }}>
@@ -176,7 +183,7 @@ function InteractiveStatsChart({ modeStats, C, modeName }: { modeStats: any; C: 
                 </Text>
               </View>
               {/* Progress track */}
-              <View style={{ height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.06)', overflow: 'hidden' }}>
+              <View style={{ height: 5, borderRadius: 3, backgroundColor: C.surfaceContainerHighest, overflow: 'hidden' }}>
                 <View style={{ height: '100%', width: `${barWidth}%`, backgroundColor: m.color, borderRadius: 3 }} />
               </View>
             </TouchableOpacity>
@@ -196,7 +203,14 @@ export default function SpinAdminPage() {
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
 
-  const [activeTab, setActiveTab] = useState<'overview' | 'rooms' | 'history'>((params.tab as any) || 'overview');
+  const initialTab: 'overview' | 'rooms' | 'history' =
+    params.tab === 'rooms' || params.tab === 'history' ? params.tab : 'overview';
+  const [activeTab, setActiveTab] = useState<'overview' | 'rooms' | 'history'>(initialTab);
+  useEffect(() => {
+    if (params.tab === 'rooms' || params.tab === 'history' || params.tab === 'overview') {
+      setActiveTab(params.tab);
+    }
+  }, [params.tab]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -261,16 +275,16 @@ export default function SpinAdminPage() {
       if (res.ok) {
         const data = await res.json();
         const config = data.config || data;
-        setRailBotsEnabled(config.spin_rail_bots_enabled !== false && config.spin_rail_bots_enabled !== 'false');
-        setFivepBotsEnabled(config.spin_5p_bots_enabled === true || config.spin_5p_bots_enabled === 'true');
-        setSpinGameActive(config.spin_game_enabled !== false && config.spin_game_enabled !== 'false');
+        setRailBotsEnabled(config[SETTING_KEYS.SPIN_RAIL_BOTS_ENABLED] !== false && config[SETTING_KEYS.SPIN_RAIL_BOTS_ENABLED] !== 'false');
+        setFivepBotsEnabled(config[SETTING_KEYS.SPIN_5P_BOTS_ENABLED] === true || config[SETTING_KEYS.SPIN_5P_BOTS_ENABLED] === 'true');
+        setSpinGameActive(config[SETTING_KEYS.SPIN_GAME_ENABLED] !== false && config[SETTING_KEYS.SPIN_GAME_ENABLED] !== 'false');
 
-        setSpinLockAll(config.spin_lock_all === true || config.spin_lock_all === 'true');
-        setSpinLockRail(config.spin_lock_rail === true || config.spin_lock_rail === 'true');
-        setSpinLock5p(config.spin_lock_5p === true || config.spin_lock_5p === 'true');
+        setSpinLockAll(config[SETTING_KEYS.SPIN_LOCK_ALL] === true || config[SETTING_KEYS.SPIN_LOCK_ALL] === 'true');
+        setSpinLockRail(config[SETTING_KEYS.SPIN_LOCK_RAIL] === true || config[SETTING_KEYS.SPIN_LOCK_RAIL] === 'true');
+        setSpinLock5p(config[SETTING_KEYS.SPIN_LOCK_5P] === true || config[SETTING_KEYS.SPIN_LOCK_5P] === 'true');
 
-        if (config.spin_5p_entry_amount) {
-          setSpinEntryAmount(String(config.spin_5p_entry_amount));
+        if (config[SETTING_KEYS.SPIN_5P_ENTRY_AMOUNT]) {
+          setSpinEntryAmount(String(config[SETTING_KEYS.SPIN_5P_ENTRY_AMOUNT]));
         }
       }
     } catch (e) {
@@ -367,7 +381,7 @@ export default function SpinAdminPage() {
           Authorization: `Bearer ${token}`,
           'x-platform': 'web'
         },
-        body: JSON.stringify({ spin_5p_entry_amount: amt })
+        body: JSON.stringify({ [SETTING_KEYS.SPIN_5P_ENTRY_AMOUNT]: amt })
       });
       if (res.ok) {
         showAlert('Success', `Entry amount updated to ${amt} ETB`);
@@ -494,9 +508,10 @@ export default function SpinAdminPage() {
             <Switch
               value={botVal}
               disabled={!isSuperAdmin || saving}
+              accessibilityLabel={`${title} bot assistance`}
               onValueChange={(v) => updateToggleSetting(settingKey, v, botSetter)}
               trackColor={{ false: isDark ? '#313D4A' : '#CBD5E1', true: 'rgba(255,45,85,0.35)' }}
-              thumbColor={botVal ? C.primary : '#f4f3f4'}
+              thumbColor={botVal ? C.primary : '#ffffff'}
             />
           </View>
 
@@ -524,7 +539,7 @@ export default function SpinAdminPage() {
         </View>
 
         {/* Interactive Graphical Chart */}
-        {modeStats && <InteractiveStatsChart modeStats={modeStats} C={C} modeName={title} />}
+        {modeStats && <InteractiveStatsChart modeStats={modeStats} C={C} modeName={title} isDark={isDark} />}
 
         {/* Analytics Card */}
         <Text style={{ color: C.onSurfaceVariant, fontSize: 11, fontWeight: '700', letterSpacing: 1.2, marginBottom: 12 }}>ANALYTICS BREAKDOWN</Text>
@@ -564,14 +579,20 @@ export default function SpinAdminPage() {
   }, [fetchConfig, fetchSpinStats, fetchSpinLive, fetchSpinHistory]);
 
   return (
-    <ScrollView style={s.container} contentContainerStyle={{ paddingBottom: 60 }} showsVerticalScrollIndicator={false}>
+    <ScrollView style={[s.container, isMobile && { padding: 14, paddingTop: 14 }]} contentContainerStyle={{ paddingBottom: 60 }} showsVerticalScrollIndicator={false}>
       {/* Header */}
       <View style={[s.headerBar, isMobile && { flexDirection: 'column', alignItems: 'flex-start', gap: 12 }]}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <TouchableOpacity onPress={() => router.back()} style={s.backCircle}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }}>
+          <TouchableOpacity
+            onPress={() => router.back()}
+            style={s.backCircle}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+          >
             <Ionicons name="arrow-back" size={18} color={C.primary} />
           </TouchableOpacity>
-          <View>
+          <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={s.headerTitle}>Spin Hub</Text>
             <Text style={s.headerSub}>SPIN GAME MANAGEMENT, GRAPHICAL DASHBOARD & MATCH LOGS</Text>
           </View>
@@ -579,7 +600,7 @@ export default function SpinAdminPage() {
 
         <TouchableOpacity
           onPress={() => router.replace('/(authed)/home/gameplay' as any)}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.lightPrimary, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: C.border }}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.lightPrimary, paddingHorizontal: 16, paddingVertical: 10, minHeight: 40, borderRadius: 8, borderWidth: 1, borderColor: C.border }}
         >
           <Ionicons name="play" size={14} color={C.primary} />
           <Text style={{ color: C.primary, fontSize: 12, fontWeight: '700' }}>Launch Game</Text>
@@ -631,12 +652,12 @@ export default function SpinAdminPage() {
               borderColor: C.border,
             }}>
               {/* Header row */}
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(236,72,153,0.15)', alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 180 }}>
+                  <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(236,72,153,0.15)', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                     <Ionicons name="bar-chart" size={17} color="#ec4899" />
                   </View>
-                  <View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={{ color: C.onSurface, fontSize: 15, fontWeight: '700' }}>Wager Volume & Profit Dynamics</Text>
                     <Text style={{ color: C.onSurfaceVariant, fontSize: 11 }}>Real-time statistics and trends</Text>
                   </View>
@@ -661,7 +682,7 @@ export default function SpinAdminPage() {
               </View>
 
               {/* Legends Row */}
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 12 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 14, rowGap: 6, marginBottom: 12 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#ec4899' }} />
                   <Text style={{ color: C.onSurfaceVariant, fontSize: 11, fontWeight: '600' }}>Wager Volume (ETB)</Text>
@@ -909,16 +930,17 @@ export default function SpinAdminPage() {
                   borderWidth: 1,
                   borderColor: spinLockAll ? 'rgba(239,68,68,0.4)' : C.border,
                 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <Ionicons name="lock-closed-outline" size={15} color={spinLockAll ? '#ef4444' : C.onSurfaceVariant} />
-                    <Text style={{ color: C.onSurface, fontSize: 12, fontWeight: '600' }}>Lock All Spin Modes</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, minWidth: 0, paddingRight: 10 }}>
+                    <Ionicons name="lock-closed-outline" size={15} color={spinLockAll ? C.error : C.onSurfaceVariant} />
+                    <Text style={{ color: C.onSurface, fontSize: 12, fontWeight: '600', flexShrink: 1 }}>Lock All Spin Modes</Text>
                   </View>
                   <Switch
                     value={spinLockAll}
                     disabled={!isSuperAdmin || saving}
-                    onValueChange={(v) => updateToggleSetting('spin_lock_all', v, setSpinLockAll)}
+                    accessibilityLabel="Lock All Spin Modes"
+                    onValueChange={(v) => updateToggleSetting(SETTING_KEYS.SPIN_LOCK_ALL, v, setSpinLockAll)}
                     trackColor={{ false: isDark ? '#313D4A' : '#CBD5E1', true: 'rgba(239,68,68,0.35)' }}
-                    thumbColor={spinLockAll ? '#ef4444' : '#f4f3f4'}
+                    thumbColor={spinLockAll ? C.error : '#ffffff'}
                   />
                 </View>
 
@@ -934,16 +956,17 @@ export default function SpinAdminPage() {
                   borderWidth: 1,
                   borderColor: spinLockRail ? 'rgba(245,158,11,0.4)' : C.border,
                 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <Ionicons name="lock-closed-outline" size={15} color={spinLockRail ? '#f59e0b' : C.onSurfaceVariant} />
-                    <Text style={{ color: C.onSurface, fontSize: 12, fontWeight: '600' }}>Lock Real Spin (Rail) Only</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, minWidth: 0, paddingRight: 10 }}>
+                    <Ionicons name="lock-closed-outline" size={15} color={spinLockRail ? (isDark ? '#f59e0b' : '#B45309') : C.onSurfaceVariant} />
+                    <Text style={{ color: C.onSurface, fontSize: 12, fontWeight: '600', flexShrink: 1 }}>Lock Real Spin (Rail) Only</Text>
                   </View>
                   <Switch
                     value={spinLockRail}
                     disabled={!isSuperAdmin || saving}
-                    onValueChange={(v) => updateToggleSetting('spin_lock_rail', v, setSpinLockRail)}
+                    accessibilityLabel="Lock Real Spin (Rail) Only"
+                    onValueChange={(v) => updateToggleSetting(SETTING_KEYS.SPIN_LOCK_RAIL, v, setSpinLockRail)}
                     trackColor={{ false: isDark ? '#313D4A' : '#CBD5E1', true: 'rgba(245,158,11,0.35)' }}
-                    thumbColor={spinLockRail ? '#f59e0b' : '#f4f3f4'}
+                    thumbColor={spinLockRail ? (isDark ? '#f59e0b' : '#B45309') : '#ffffff'}
                   />
                 </View>
 
@@ -959,16 +982,17 @@ export default function SpinAdminPage() {
                   borderWidth: 1,
                   borderColor: spinLock5p ? 'rgba(245,158,11,0.4)' : C.border,
                 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <Ionicons name="lock-closed-outline" size={15} color={spinLock5p ? '#f59e0b' : C.onSurfaceVariant} />
-                    <Text style={{ color: C.onSurface, fontSize: 12, fontWeight: '600' }}>Lock 5-Player Spin Only</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, minWidth: 0, paddingRight: 10 }}>
+                    <Ionicons name="lock-closed-outline" size={15} color={spinLock5p ? (isDark ? '#f59e0b' : '#B45309') : C.onSurfaceVariant} />
+                    <Text style={{ color: C.onSurface, fontSize: 12, fontWeight: '600', flexShrink: 1 }}>Lock 5-Player Spin Only</Text>
                   </View>
                   <Switch
                     value={spinLock5p}
                     disabled={!isSuperAdmin || saving}
-                    onValueChange={(v) => updateToggleSetting('spin_lock_5p', v, setSpinLock5p)}
+                    accessibilityLabel="Lock 5-Player Spin Only"
+                    onValueChange={(v) => updateToggleSetting(SETTING_KEYS.SPIN_LOCK_5P, v, setSpinLock5p)}
                     trackColor={{ false: isDark ? '#313D4A' : '#CBD5E1', true: 'rgba(245,158,11,0.35)' }}
-                    thumbColor={spinLock5p ? '#f59e0b' : '#f4f3f4'}
+                    thumbColor={spinLock5p ? (isDark ? '#f59e0b' : '#B45309') : '#ffffff'}
                   />
                 </View>
               </View>
@@ -986,6 +1010,7 @@ export default function SpinAdminPage() {
                     borderColor: C.border,
                     borderRadius: 8,
                     paddingHorizontal: 12,
+                    minHeight: 44,
                   }}>
                     <TextInput
                       value={spinEntryAmount}
@@ -996,11 +1021,21 @@ export default function SpinAdminPage() {
                       style={{ flex: 1, color: C.onSurface, fontSize: 14, fontWeight: '700', paddingVertical: 8 }}
                     />
                     <View style={{ gap: 2 }}>
-                      <TouchableOpacity onPress={() => setSpinEntryAmount(String(Math.max(10, (Number(spinEntryAmount) || 100) + 10)))}>
-                        <Ionicons name="chevron-up" size={12} color={C.onSurfaceVariant} />
+                      <TouchableOpacity
+                        accessibilityRole="button"
+                        accessibilityLabel="Increase entry amount"
+                        style={{ paddingHorizontal: 6, paddingVertical: 2 }}
+                        onPress={() => setSpinEntryAmount(String(Math.max(10, (Number(spinEntryAmount) || 100) + 10)))}
+                      >
+                        <Ionicons name="chevron-up" size={13} color={C.onSurfaceVariant} />
                       </TouchableOpacity>
-                      <TouchableOpacity onPress={() => setSpinEntryAmount(String(Math.max(10, (Number(spinEntryAmount) || 100) - 10)))}>
-                        <Ionicons name="chevron-down" size={12} color={C.onSurfaceVariant} />
+                      <TouchableOpacity
+                        accessibilityRole="button"
+                        accessibilityLabel="Decrease entry amount"
+                        style={{ paddingHorizontal: 6, paddingVertical: 2 }}
+                        onPress={() => setSpinEntryAmount(String(Math.max(10, (Number(spinEntryAmount) || 100) - 10)))}
+                      >
+                        <Ionicons name="chevron-down" size={13} color={C.onSurfaceVariant} />
                       </TouchableOpacity>
                     </View>
                   </View>
@@ -1010,6 +1045,7 @@ export default function SpinAdminPage() {
                     style={{
                       backgroundColor: '#ec4899',
                       paddingHorizontal: 20,
+                      minHeight: 44,
                       justifyContent: 'center',
                       borderRadius: 8,
                     }}
@@ -1050,7 +1086,7 @@ export default function SpinAdminPage() {
                   <View style={{ width: 150, height: 150, alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
                     <Svg width={150} height={150} viewBox="0 0 150 150">
                       {/* Background Ring */}
-                      <Circle cx={75} cy={75} r={55} stroke="rgba(255,255,255,0.06)" strokeWidth={15} fill="none" />
+                      <Circle cx={75} cy={75} r={55} stroke={isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'} strokeWidth={15} fill="none" />
                       {/* Cyan Arc: 5-Player */}
                       <Circle
                         cx={75}
@@ -1133,7 +1169,7 @@ export default function SpinAdminPage() {
                           <View style={{ flex: 1, height: 6, backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)', borderRadius: 3, overflow: 'hidden' }}>
                             <View style={{ width: `${pct}%`, height: '100%', backgroundColor: rankColor, borderRadius: 3 }} />
                           </View>
-                          <Text style={{ color: C.onSurface, fontSize: 11, fontWeight: '700', width: 60, textAlign: 'right' }}>
+                          <Text style={{ color: C.onSurface, fontSize: 11, fontWeight: '700', minWidth: 72, textAlign: 'right' }} numberOfLines={1}>
                             {fmt(Number(p.wagerVolume || 0))} ETB
                           </Text>
                         </View>
@@ -1180,79 +1216,82 @@ export default function SpinAdminPage() {
                 </TouchableOpacity>
               </View>
 
-              {/* Table Header */}
-              <View style={{
-                flexDirection: 'row',
-                paddingVertical: 6,
-                paddingHorizontal: 10,
-                backgroundColor: C.surfaceContainerLowest,
-                borderRadius: 6,
-                marginBottom: 6,
-              }}>
-                <Text style={{ flex: 1.3, color: C.onSurfaceVariant, fontSize: 10, fontWeight: '700' }}>TIME</Text>
-                <Text style={{ flex: 1.2, color: C.onSurfaceVariant, fontSize: 10, fontWeight: '700' }}>USER</Text>
-                <Text style={{ flex: 1.1, color: C.onSurfaceVariant, fontSize: 10, fontWeight: '700' }}>TYPE</Text>
-                <Text style={{ flex: 1, color: C.onSurfaceVariant, fontSize: 10, fontWeight: '700' }}>AMOUNT</Text>
-                <Text style={{ flex: 1.2, color: C.onSurfaceVariant, fontSize: 10, fontWeight: '700', textAlign: 'right' }}>RESULT</Text>
-              </View>
+              {/* Table Header + Rows */}
+              <ScrollView horizontal showsHorizontalScrollIndicator={Platform.OS === 'web'}>
+                <View style={{ minWidth: isMobile ? 460 : undefined, width: isMobile ? undefined : '100%' }}>
+                  <View style={{
+                    flexDirection: 'row',
+                    paddingVertical: 6,
+                    paddingHorizontal: 10,
+                    backgroundColor: C.surfaceContainerLowest,
+                    borderRadius: 6,
+                    marginBottom: 6,
+                  }}>
+                    <Text style={{ flex: 1.3, color: C.onSurfaceVariant, fontSize: 10, fontWeight: '700' }}>TIME</Text>
+                    <Text style={{ flex: 1.2, color: C.onSurfaceVariant, fontSize: 10, fontWeight: '700' }}>USER</Text>
+                    <Text style={{ flex: 1.1, color: C.onSurfaceVariant, fontSize: 10, fontWeight: '700' }}>TYPE</Text>
+                    <Text style={{ flex: 1, color: C.onSurfaceVariant, fontSize: 10, fontWeight: '700' }}>AMOUNT</Text>
+                    <Text style={{ flex: 1.2, color: C.onSurfaceVariant, fontSize: 10, fontWeight: '700', textAlign: 'right' }}>RESULT</Text>
+                  </View>
 
-              {/* Table Rows (from Image 1) */}
-              <View style={{ gap: 6 }}>
-                {dashboardMetrics.recentLogs.slice(0, 5).map((log: any, idx: number) => {
-                  const colors = ['#8b5cf6', '#06b6d4', '#ec4899', '#a855f7', '#f59e0b'];
-                  const avatarColor = colors[idx % colors.length];
+                  <View style={{ gap: 6 }}>
+                    {dashboardMetrics.recentLogs.slice(0, 5).map((log: any, idx: number) => {
+                      const colors = ['#8b5cf6', '#06b6d4', '#ec4899', '#a855f7', '#f59e0b'];
+                      const avatarColor = colors[idx % colors.length];
 
-                  return (
-                    <View
-                      key={idx}
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        paddingVertical: 7,
-                        paddingHorizontal: 10,
-                        borderRadius: 6,
-                        backgroundColor: idx % 2 === 0 ? C.surfaceContainerLowest : 'transparent',
-                      }}
-                    >
-                      <Text style={{ flex: 1.3, color: C.onSurfaceVariant, fontSize: 10.5, fontWeight: '500' }} numberOfLines={1}>
-                        {log.time}
-                      </Text>
-                      <View style={{ flex: 1.2, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: avatarColor, alignItems: 'center', justifyContent: 'center' }}>
-                          <Text style={{ color: '#ffffff', fontSize: 9, fontWeight: '800' }}>{log.user.slice(0, 1).toUpperCase()}</Text>
-                        </View>
-                        <Text style={{ color: C.onSurface, fontSize: 11, fontWeight: '600' }} numberOfLines={1}>{log.user}</Text>
-                      </View>
-                      <View style={{ flex: 1.1 }}>
-                        <View style={{
-                          backgroundColor: log.type.includes('5P') ? 'rgba(139,92,246,0.15)' : 'rgba(236,72,153,0.15)',
-                          paddingHorizontal: 6,
-                          paddingVertical: 2,
-                          borderRadius: 4,
-                          alignSelf: 'flex-start',
-                        }}>
-                          <Text style={{ color: log.type.includes('5P') ? '#a78bfa' : '#f472b6', fontSize: 9.5, fontWeight: '700' }}>
-                            {log.type}
+                      return (
+                        <View
+                          key={idx}
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            paddingVertical: 7,
+                            paddingHorizontal: 10,
+                            borderRadius: 6,
+                            backgroundColor: idx % 2 === 0 ? C.surfaceContainerLowest : 'transparent',
+                          }}
+                        >
+                          <Text style={{ flex: 1.3, color: C.onSurfaceVariant, fontSize: 10.5, fontWeight: '500', paddingRight: 6 }} numberOfLines={1}>
+                            {log.time}
+                          </Text>
+                          <View style={{ flex: 1.2, flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: 6 }}>
+                            <View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: avatarColor, alignItems: 'center', justifyContent: 'center' }}>
+                              <Text style={{ color: '#ffffff', fontSize: 9, fontWeight: '800' }}>{log.user.slice(0, 1).toUpperCase()}</Text>
+                            </View>
+                            <Text style={{ color: C.onSurface, fontSize: 11, fontWeight: '600', flex: 1 }} numberOfLines={1}>{log.user}</Text>
+                          </View>
+                          <View style={{ flex: 1.1, paddingRight: 6 }}>
+                            <View style={{
+                              backgroundColor: log.type.includes('5P') ? 'rgba(139,92,246,0.15)' : 'rgba(236,72,153,0.15)',
+                              paddingHorizontal: 6,
+                              paddingVertical: 2,
+                              borderRadius: 4,
+                              alignSelf: 'flex-start',
+                            }}>
+                              <Text style={{ color: log.type.includes('5P') ? (isDark ? '#a78bfa' : '#6D28D9') : (isDark ? '#f472b6' : '#BE185D'), fontSize: 9.5, fontWeight: '700' }}>
+                                {log.type}
+                              </Text>
+                            </View>
+                          </View>
+                          <Text style={{ flex: 1, color: C.onSurface, fontSize: 11, fontWeight: '600' }} numberOfLines={1}>
+                            {log.amount} ETB
+                          </Text>
+                          <Text style={{ flex: 1.2, color: log.result.includes('+') ? (isDark ? '#10b981' : '#047857') : C.onSurfaceVariant, fontSize: 11, fontWeight: '700', textAlign: 'right' }} numberOfLines={1}>
+                            {log.result}
                           </Text>
                         </View>
-                      </View>
-                      <Text style={{ flex: 1, color: C.onSurface, fontSize: 11, fontWeight: '600' }}>
-                        {log.amount} ETB
-                      </Text>
-                      <Text style={{ flex: 1.2, color: log.result.includes('+') ? '#10b981' : C.onSurfaceVariant, fontSize: 11, fontWeight: '700', textAlign: 'right' }}>
-                        {log.result}
-                      </Text>
-                    </View>
-                  );
-                })}
-              </View>
+                      );
+                    })}
+                  </View>
+                </View>
+              </ScrollView>
             </View>
           </View>
 
           {/* Bot Assistance Detailed Configuration (Retained for Full Operational Control) */}
           <View style={{ flexDirection: isMobile ? 'column' : 'row', gap: 20, marginTop: 8 }}>
-            {renderStatsColumn('Rail Spin Mode Bots', spinStats?.rail, railBotsEnabled, setRailBotsEnabled, 'spin_rail_bots_enabled')}
-            {renderStatsColumn('5-Player Spin Mode Bots', spinStats?.fivePlayer, fivepBotsEnabled, setFivepBotsEnabled, 'spin_5p_bots_enabled', true)}
+            {renderStatsColumn('Rail Spin Mode Bots', spinStats?.rail, railBotsEnabled, setRailBotsEnabled, SETTING_KEYS.SPIN_RAIL_BOTS_ENABLED)}
+            {renderStatsColumn('5-Player Spin Mode Bots', spinStats?.fivePlayer, fivepBotsEnabled, setFivepBotsEnabled, SETTING_KEYS.SPIN_5P_BOTS_ENABLED, true)}
           </View>
         </View>
       )}
@@ -1278,7 +1317,7 @@ export default function SpinAdminPage() {
 
             <View style={s.kpiCard}>
               <Text style={s.kpiLabel}>Active Bot Seats</Text>
-              <Text style={[s.kpiValue, { color: C.accentGold }]}>
+              <Text style={[s.kpiValue, { color: isDark ? C.accentGold : '#B45309' }]}>
                 {spinLive.reduce((acc, r) => acc + (r.botsCount || 0), 0)}
               </Text>
               <Text style={s.kpiSub}>Auto seeding</Text>
@@ -1305,7 +1344,7 @@ export default function SpinAdminPage() {
                 style={s.searchInput}
               />
               {lobbySearch.length > 0 && (
-                <TouchableOpacity onPress={() => setLobbySearch('')}>
+                <TouchableOpacity onPress={() => setLobbySearch('')} hitSlop={6} accessibilityRole="button" accessibilityLabel="Clear search">
                   <Ionicons name="close-circle" size={16} color={C.onSurfaceVariant} />
                 </TouchableOpacity>
               )}
@@ -1316,9 +1355,10 @@ export default function SpinAdminPage() {
                 <Ionicons name="options-outline" size={14} color={C.onSurfaceVariant} />
                 {Platform.OS === 'web' ? (
                   <select
+                    aria-label="Lobby mode filter"
                     value={lobbyModeFilter}
                     onChange={(e: any) => setLobbyModeFilter(e.target.value)}
-                    style={{ background: 'transparent', border: 'none', color: C.onSurface, fontSize: 12, fontWeight: 700, outlineStyle: 'none', cursor: 'pointer' as any }}
+                    style={{ background: 'transparent', border: 'none', color: C.onSurface, fontSize: 12, fontWeight: 700, outlineStyle: 'none', cursor: 'pointer', colorScheme: isDark ? 'dark' : 'light' } as any}
                   >
                     <option value="all" style={{ background: C.surface, color: C.onSurface }}>All Modes</option>
                     <option value="rail" style={{ background: C.surface, color: C.onSurface }}>Rail Spin</option>
@@ -1333,9 +1373,10 @@ export default function SpinAdminPage() {
                 <Ionicons name="radio-outline" size={14} color={C.onSurfaceVariant} />
                 {Platform.OS === 'web' ? (
                   <select
+                    aria-label="Lobby status filter"
                     value={lobbyStatusFilter}
                     onChange={(e: any) => setLobbyStatusFilter(e.target.value)}
-                    style={{ background: 'transparent', border: 'none', color: C.onSurface, fontSize: 12, fontWeight: 700, outlineStyle: 'none', cursor: 'pointer' as any }}
+                    style={{ background: 'transparent', border: 'none', color: C.onSurface, fontSize: 12, fontWeight: 700, outlineStyle: 'none', cursor: 'pointer', colorScheme: isDark ? 'dark' : 'light' } as any}
                   >
                     <option value="all" style={{ background: C.surface, color: C.onSurface }}>All Statuses</option>
                     <option value="waiting" style={{ background: C.surface, color: C.onSurface }}>Waiting</option>
@@ -1372,13 +1413,13 @@ export default function SpinAdminPage() {
 
                 return (
                   <View key={room.roundId || i} style={s.liveRoomCard}>
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minWidth: 160 }}>
                         <View style={s.lobbyThumbnail}>
                           <Ionicons name="disc-outline" size={22} color={C.primary} />
                         </View>
-                        <View>
-                          <Text style={{ color: C.onSurface, fontSize: 15, fontWeight: '700' }}>
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          <Text style={{ color: C.onSurface, fontSize: 15, fontWeight: '700' }} numberOfLines={1}>
                             {room.roomName || room.mode || 'Spin Lobby'}
                           </Text>
                           <Text style={{ color: C.onSurfaceVariant, fontSize: 11 }}>
@@ -1486,13 +1527,13 @@ export default function SpinAdminPage() {
                 onPress={() => openRoundDetails(round)}
                 style={s.historyCard}
               >
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
                     <View style={[s.historyStatusPill, { backgroundColor: round.status === 'paid' ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)', borderColor: round.status === 'paid' ? C.success : C.error }]}>
                       <Text style={{ color: round.status === 'paid' ? C.success : C.error, fontSize: 9, fontWeight: '700' }}>{round.status?.toUpperCase()}</Text>
                     </View>
-                    <View style={[s.historyStatusPill, { backgroundColor: isRealSpin ? C.lightPrimary : 'rgba(245,158,11,0.1)', borderColor: isRealSpin ? C.primary : C.accentGold }]}>
-                      <Text style={{ color: isRealSpin ? C.primary : C.accentGold, fontSize: 9, fontWeight: '700' }}>{isRealSpin ? 'REAL SPIN' : 'BOT ASSISTED'}</Text>
+                    <View style={[s.historyStatusPill, { backgroundColor: isRealSpin ? C.lightPrimary : 'rgba(245,158,11,0.1)', borderColor: isRealSpin ? C.primary : (isDark ? C.accentGold : '#B45309') }]}>
+                      <Text style={{ color: isRealSpin ? C.primary : (isDark ? C.accentGold : '#B45309'), fontSize: 9, fontWeight: '700' }}>{isRealSpin ? 'REAL SPIN' : 'BOT ASSISTED'}</Text>
                     </View>
                     <View style={s.voiceBadge}>
                       <Ionicons name="mic" size={10} color={C.primary} />
@@ -1502,21 +1543,21 @@ export default function SpinAdminPage() {
                   <Text style={{ color: C.onSurfaceVariant, fontSize: 10, fontWeight: '500' }}>{timeFmt(round.created_at)}</Text>
                 </View>
 
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                  <View>
-                    <Text style={{ color: C.onSurface, fontSize: 13, fontWeight: '700' }}>
-                      Winner: <Text style={{ color: round.winner_is_bot ? C.accentGold : C.onSurface }}>{winnerName}</Text>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={{ color: C.onSurface, fontSize: 13, fontWeight: '700' }} numberOfLines={1}>
+                      Winner: <Text style={{ color: round.winner_is_bot ? (isDark ? C.accentGold : '#B45309') : C.onSurface }}>{winnerName}</Text>
                     </Text>
                     {round.winner_phone && <Text style={{ color: C.onSurfaceVariant, fontSize: 10 }}>{round.winner_phone}</Text>}
                   </View>
-                  <View style={{ alignItems: 'flex-end' }}>
+                  <View style={{ alignItems: 'flex-end', flexShrink: 0 }}>
                     <Text style={{ color: C.success, fontSize: 14, fontWeight: '700' }}>+{fmt((round.prize_amount || 0) / 100)} ETB</Text>
                     <Text style={{ color: C.onSurfaceVariant, fontSize: 10 }}>Pot: {fmt((round.pot_amount || 0) / 100)} ETB</Text>
                   </View>
                 </View>
 
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6, paddingTop: 6, borderTopWidth: 1, borderTopColor: C.border }}>
-                  <View style={{ flexDirection: 'row', gap: 12 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: 6, paddingTop: 6, borderTopWidth: 1, borderTopColor: C.border }}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
                     <Text style={{ color: C.onSurfaceVariant, fontSize: 11, fontWeight: '500' }}>Mode: <Text style={{ color: C.onSurface, fontWeight: '700' }}>{round.config_id === 2 ? 'Rail Spin' : '5-Player Spin'}</Text></Text>
                     <Text style={{ color: C.onSurfaceVariant, fontSize: 11, fontWeight: '500' }}>Players: <Text style={{ color: C.onSurface, fontWeight: '700' }}>{round.total_players || 5} Total</Text></Text>
                   </View>
@@ -1567,16 +1608,22 @@ export default function SpinAdminPage() {
         <View style={s.modalOverlay}>
           <View style={[s.detailModalContent, isMobile && { width: '95%', padding: 16 }]}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: C.surfaceContainerHighest, alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0, paddingRight: 8 }}>
+                <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: C.surfaceContainerHighest, alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                   <Ionicons name="disc-outline" size={20} color={C.primary} />
                 </View>
-                <View>
-                  <Text style={{ color: C.onSurface, fontSize: 15, fontWeight: '700' }}>Round Details & Voice Log</Text>
-                  <Text style={{ color: C.onSurfaceVariant, fontSize: 11 }}>ID: {selectedRound?.id || '—'}</Text>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={{ color: C.onSurface, fontSize: 15, fontWeight: '700' }} numberOfLines={1}>Round Details & Voice Log</Text>
+                  <Text style={{ color: C.onSurfaceVariant, fontSize: 11 }} numberOfLines={1}>ID: {selectedRound?.id || '—'}</Text>
                 </View>
               </View>
-              <TouchableOpacity onPress={() => setDetailModalVisible(false)} style={s.closeCircle}>
+              <TouchableOpacity
+                onPress={() => setDetailModalVisible(false)}
+                style={s.closeCircle}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel="Close round details"
+              >
                 <Ionicons name="close" size={16} color={C.onSurface} />
               </TouchableOpacity>
             </View>
@@ -1639,7 +1686,7 @@ export default function SpinAdminPage() {
                     <Text style={{ color: C.onSurface, fontSize: 13, fontWeight: '700' }}>Voice Communication Channel Record</Text>
                   </View>
                   <Text style={{ color: C.onSurfaceVariant, fontSize: 11, lineHeight: 16 }}>
-                    🎙️ Voice channel session active for room #{selectedRound.id?.slice(0, 8)}. Real-time audio stream recorded zero packet drops or network degradation.
+                    Voice channel session active for room #{selectedRound.id?.slice(0, 8)}. Real-time audio stream recorded zero packet drops or network degradation.
                   </Text>
                 </View>
               </ScrollView>
@@ -1649,7 +1696,7 @@ export default function SpinAdminPage() {
       </Modal>
 
       {/* Confirm Action Dialog */}
-      <Modal transparent visible={confirmState.visible} animationType="fade">
+      <Modal transparent visible={confirmState.visible} animationType="fade" onRequestClose={confirmState.onCancel}>
         <View style={s.modalOverlay}>
           <View style={s.modalContent}>
             <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(245,158,11,0.12)', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
@@ -1675,7 +1722,7 @@ export default function SpinAdminPage() {
 const getStyles = (C: any, isDark: boolean) => StyleSheet.create({
   container: { flex: 1, backgroundColor: 'transparent', padding: 24, paddingTop: 20 },
   headerBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 },
-  backCircle: { width: 36, height: 36, borderRadius: 18, backgroundColor: C.lightPrimary, alignItems: 'center', justifyContent: 'center' },
+  backCircle: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.lightPrimary, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { color: C.onSurface, fontSize: 20, fontWeight: '700', letterSpacing: -0.5 },
   headerSub: { color: C.onSurfaceVariant, fontSize: 10, fontWeight: '600', letterSpacing: 1.5, marginTop: 2 },
 
@@ -1830,7 +1877,7 @@ const getStyles = (C: any, isDark: boolean) => StyleSheet.create({
   // Detail Modal
   modalOverlay: { flex: 1, backgroundColor: isDark ? 'rgba(0,0,0,0.75)' : 'rgba(15,23,42,0.4)', justifyContent: 'center', alignItems: 'center', padding: 20 },
   detailModalContent: { backgroundColor: C.surface, borderRadius: 12, width: '100%', maxWidth: 540, maxHeight: '85%', borderWidth: 1, borderColor: C.border, padding: 24 },
-  closeCircle: { width: 32, height: 32, borderRadius: 16, backgroundColor: C.surfaceContainerHighest, alignItems: 'center', justifyContent: 'center' },
+  closeCircle: { width: 38, height: 38, borderRadius: 19, backgroundColor: C.surfaceContainerHighest, alignItems: 'center', justifyContent: 'center' },
   roundOverviewBox: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: C.surfaceContainerLowest, padding: 16, borderRadius: 8, borderWidth: 1, borderColor: C.border },
   detailChip: { backgroundColor: C.surfaceContainerLowest, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: C.border },
   detailChipLabel: { color: C.onSurfaceVariant, fontSize: 10, fontWeight: '600' },

@@ -11,12 +11,29 @@ import {
   Easing,
   Platform,
   useWindowDimensions,
+  AccessibilityInfo,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { RoundOutcome } from '../../lib/rps/rpsTypes';
 import { rpsPalette } from './rpsDesignTokens';
 import { playTickSound } from '../../lib/pinTickAudio';
 import { haptics } from '../../lib/haptcs';
+
+/* ── Reduced Motion Hook ──────────────────────────────────────────────────── */
+function useReducedMotion(): boolean {
+  const [reduced, setReduced] = React.useState(false);
+  useEffect(() => {
+    let active = true;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((val) => { if (active) setReduced(Boolean(val)); })
+      .catch(() => {});
+    const sub = AccessibilityInfo.addEventListener?.('reduceMotionChanged', (val) => {
+      setReduced(Boolean(val));
+    });
+    return () => { active = false; sub?.remove?.(); };
+  }, []);
+  return reduced;
+}
 
 /* ── ReadyTitle + Countdown (3 - 2 - 1) ───────────────────────────────────── */
 export const ReadyCountdownOverlay: React.FC<{ count: number; bestOf: number }> = ({
@@ -25,10 +42,16 @@ export const ReadyCountdownOverlay: React.FC<{ count: number; bestOf: number }> 
 }) => {
   const { width, height } = useWindowDimensions();
   const isDesktop = width >= 900;
+  const reducedMotion = useReducedMotion();
   const scaleAnim = useRef(new Animated.Value(0.9)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
+    if (reducedMotion) {
+      scaleAnim.setValue(1);
+      opacityAnim.setValue(1);
+      return;
+    }
     scaleAnim.setValue(0.9);
     opacityAnim.setValue(0);
     Animated.parallel([
@@ -45,7 +68,7 @@ export const ReadyCountdownOverlay: React.FC<{ count: number; bestOf: number }> 
         useNativeDriver: Platform.OS !== 'web',
       }),
     ]).start();
-  }, [count, scaleAnim, opacityAnim]);
+  }, [count, reducedMotion, scaleAnim, opacityAnim]);
 
   const isCompactH = height < 700;
   const titleFs = isCompactH
@@ -87,22 +110,27 @@ export const StrikeCountNumber: React.FC<{ value: number | null; handWidth: numb
 }) => {
   const { width } = useWindowDimensions();
   const isDesktop = width >= 900;
+  const reducedMotion = useReducedMotion();
   const popAnim = useRef(new Animated.Value(0.9)).current;
 
   useEffect(() => {
     if (value === null) return;
-    popAnim.setValue(0.9);
-    Animated.timing(popAnim, {
+    if (reducedMotion) {
+      popAnim.setValue(1);
+      return;
+    }
+    popAnim.setValue(0.86);
+    Animated.spring(popAnim, {
       toValue: 1,
-      duration: 140,
-      easing: Easing.out(Easing.cubic),
+      tension: 300,
+      friction: 10,
       useNativeDriver: Platform.OS !== 'web',
     }).start();
-  }, [value, popAnim]);
+  }, [value, reducedMotion, popAnim]);
 
   if (value === null) return null;
 
-  const leftPos = isDesktop ? Math.max(24, width / 2 - handWidth / 2 - 96) : width * 0.12;
+  const leftPos = isDesktop ? Math.max(24, width / 2 - handWidth / 2 - 96) : Math.max(66, width * 0.14);
 
   return (
     <Animated.Text
@@ -173,11 +201,17 @@ export const MatchFinalSheet: React.FC<MatchFinalSheetProps> = ({
 }) => {
   const { width } = useWindowDimensions();
   const isDesktop = width >= 900;
+  const reducedMotion = useReducedMotion();
   const slideAnim = useRef(new Animated.Value(80)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     if (!visible) return;
+    if (reducedMotion) {
+      slideAnim.setValue(0);
+      opacityAnim.setValue(1);
+      return;
+    }
     slideAnim.setValue(80);
     opacityAnim.setValue(0);
     Animated.parallel([
@@ -194,7 +228,7 @@ export const MatchFinalSheet: React.FC<MatchFinalSheetProps> = ({
         useNativeDriver: Platform.OS !== 'web',
       }),
     ]).start();
-  }, [visible, slideAnim, opacityAnim]);
+  }, [visible, reducedMotion, slideAnim, opacityAnim]);
 
   if (!visible) return null;
 
@@ -224,7 +258,7 @@ export const MatchFinalSheet: React.FC<MatchFinalSheetProps> = ({
             style={[
               styles.sheetAmount,
               isDesktop && { fontSize: 44 },
-              { color: won ? rpsPalette.crimson : rpsPalette.offwhite },
+              { color: won ? rpsPalette.cyan : rpsPalette.offwhite },
             ]}
           >
             {won ? `+${prizeAmount.toLocaleString()}` : `-${stakeAmount.toLocaleString()}`}{' '}
@@ -247,7 +281,7 @@ export const MatchFinalSheet: React.FC<MatchFinalSheetProps> = ({
             <Text
               style={[
                 styles.detailValue,
-                { fontWeight: '800', color: won ? rpsPalette.crimson : rpsPalette.offwhite },
+                { fontWeight: '800', color: won ? rpsPalette.cyan : rpsPalette.offwhite },
               ]}
             >
               {won ? `${prizeAmount.toLocaleString()} ETB` : `-${stakeAmount.toLocaleString()} ETB`}
@@ -259,6 +293,8 @@ export const MatchFinalSheet: React.FC<MatchFinalSheetProps> = ({
         <View style={[styles.sheetActions, isDesktop && { width: 208, marginTop: 0 }]}>
           <TouchableOpacity
             activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel="Play again"
             onPress={() => {
               try { playTickSound(); } catch {}
               haptics.impact();
@@ -270,6 +306,8 @@ export const MatchFinalSheet: React.FC<MatchFinalSheetProps> = ({
           </TouchableOpacity>
           <TouchableOpacity
             activeOpacity={0.75}
+            accessibilityRole="button"
+            accessibilityLabel="Back to games"
             onPress={() => {
               try { playTickSound(); } catch {}
               haptics.tap();
@@ -299,6 +337,15 @@ export const RpsLeaveConfirmModal: React.FC<RpsLeaveConfirmModalProps> = ({
   onStay,
   onForfeit,
 }) => {
+  useEffect(() => {
+    if (!visible || Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onStay();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [visible, onStay]);
+
   if (!visible) return null;
 
   return (
@@ -307,7 +354,12 @@ export const RpsLeaveConfirmModal: React.FC<RpsLeaveConfirmModalProps> = ({
         <View style={styles.confirmSheet}>
           <View style={styles.confirmHeader}>
             <Text style={styles.confirmTitle}>Forfeit match?</Text>
-            <TouchableOpacity onPress={onStay} style={styles.closeBtn}>
+            <TouchableOpacity
+              onPress={onStay}
+              style={styles.closeBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Close dialog"
+            >
               <Ionicons name="close" size={18} color={rpsPalette.textDim} />
             </TouchableOpacity>
           </View>
@@ -317,10 +369,22 @@ export const RpsLeaveConfirmModal: React.FC<RpsLeaveConfirmModalProps> = ({
           </Text>
 
           <View style={styles.confirmActions}>
-            <TouchableOpacity activeOpacity={0.85} onPress={onForfeit} style={styles.forfeitBtn}>
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={onForfeit}
+              style={styles.forfeitBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Forfeit match"
+            >
               <Text style={styles.forfeitText}>Forfeit match</Text>
             </TouchableOpacity>
-            <TouchableOpacity activeOpacity={0.75} onPress={onStay} style={styles.stayBtn}>
+            <TouchableOpacity
+              activeOpacity={0.75}
+              onPress={onStay}
+              style={styles.stayBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Stay in match"
+            >
               <Text style={styles.stayText}>Stay in match</Text>
             </TouchableOpacity>
           </View>
@@ -464,7 +528,7 @@ const styles = StyleSheet.create({
   playAgainBtn: {
     minHeight: 46,
     borderRadius: 999,
-    backgroundColor: rpsPalette.offwhite,
+    backgroundColor: rpsPalette.cyan,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 20,
@@ -476,7 +540,7 @@ const styles = StyleSheet.create({
     fontFamily: 'Space Grotesk, Inter, sans-serif',
   },
   backToGamesBtn: {
-    minHeight: 40,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -515,9 +579,9 @@ const styles = StyleSheet.create({
     fontFamily: 'Space Grotesk, Inter, sans-serif',
   },
   closeBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: rpsPalette.surface,
     alignItems: 'center',
     justifyContent: 'center',

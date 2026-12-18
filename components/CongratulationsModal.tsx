@@ -4,11 +4,16 @@ import React, { useEffect, useRef } from "react";
 import {
   Animated,
   Modal,
+  Platform,
+  Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
+  useWindowDimensions,
 } from "react-native";
+import { useReducedMotion } from "../lib/motion/useReducedMotion";
 
 type PreviousWeekWin = {
   snapshotId: string;
@@ -31,26 +36,45 @@ export default function CongratulationsModal({
 }) {
   const scaleAnim = useRef(new Animated.Value(0)).current;
   const glowAnim = useRef(new Animated.Value(0)).current;
+  const reduceMotion = useReducedMotion();
+  const { width } = useWindowDimensions();
+  const isCompact = width < 380;
+
+  useEffect(() => {
+    if (!visible || Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onDismiss();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [visible, onDismiss]);
 
   useEffect(() => {
     if (visible) {
+      if (reduceMotion) {
+        scaleAnim.setValue(1);
+        glowAnim.setValue(0.5);
+        return;
+      }
       Animated.spring(scaleAnim, {
         toValue: 1,
         friction: 6,
         tension: 60,
         useNativeDriver: true,
       }).start();
-      Animated.loop(
+      const loop = Animated.loop(
         Animated.sequence([
           Animated.timing(glowAnim, { toValue: 1, duration: 1500, useNativeDriver: false }),
           Animated.timing(glowAnim, { toValue: 0, duration: 1500, useNativeDriver: false }),
         ])
-      ).start();
+      );
+      loop.start();
+      return () => loop.stop();
     } else {
       scaleAnim.setValue(0);
       glowAnim.setValue(0);
     }
-  }, [visible]);
+  }, [visible, reduceMotion]);
 
   if (!previousWeekWin) return null;
 
@@ -106,10 +130,17 @@ export default function CongratulationsModal({
       statusBarTranslucent
       onRequestClose={onDismiss}
     >
-      <View style={congratsStyles.overlay}>
+      <View style={[congratsStyles.overlay, isCompact && { padding: 16 }]}>
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={onDismiss}
+          accessibilityRole="button"
+          accessibilityLabel={isEN ? "Close congratulations" : "ዝጋ"}
+        />
         <Animated.View
           style={[
             congratsStyles.card,
+            isCompact && { padding: 22 },
             { transform: [{ scale: scaleAnim }] },
           ]}
         >
@@ -120,67 +151,89 @@ export default function CongratulationsModal({
             end={{ x: 0.5, y: 1 }}
           />
 
-          {/* Decorative XO watermarks */}
-          <View style={StyleSheet.absoluteFill} pointerEvents="none">
-            <Text style={{ position: 'absolute', top: -30, left: -20, fontSize: 200, fontWeight: '900', color: theme.accent, opacity: 0.04, transform: [{ rotate: '-20deg' }] }}>X</Text>
-            <Text style={{ position: 'absolute', bottom: -40, right: -20, fontSize: 180, fontWeight: '900', color: theme.accent, opacity: 0.03, transform: [{ rotate: '15deg' }] }}>O</Text>
-          </View>
-
-          {/* Top badge */}
-          <View style={[congratsStyles.topBadge, { borderColor: `${theme.accent}30` }]}>
-            <Text style={{ fontSize: 48 }}>{theme.icon}</Text>
-          </View>
-
-          {/* Badge emoji */}
-          <Text style={{ fontSize: 32, marginBottom: 8 }}>{theme.badgeEmoji}</Text>
-
-          {/* Title */}
-          <Text style={[congratsStyles.title, { color: theme.titleColor }]}>
-            {isEN ? "CONGRATULATIONS!" : "እንኳን ደስ አለዎት!"}
-          </Text>
-
-          {/* Rank label */}
-          <View style={[congratsStyles.rankPill, { borderColor: `${theme.accent}40`, backgroundColor: `${theme.accent}15` }]}>
-            <Text style={[congratsStyles.rankPillText, { color: theme.accent }]}>
-              {isEN ? theme.labelEN : theme.label}
-            </Text>
-          </View>
-
-          {/* Prize amount */}
-          <View style={congratsStyles.prizeContainer}>
-            <Text style={congratsStyles.prizeLabel}>
-              {isEN ? "YOUR PRIZE" : "ሽልማትዎ"}
-            </Text>
-            <Text style={[congratsStyles.prizeAmount, { color: theme.titleColor }]}>
-              {prize} ETB
-            </Text>
-          </View>
-
-          {/* Description */}
-          <Text style={congratsStyles.description}>
-            {isEN
-              ? `You finished #${rank} on the weekly leaderboard! Your prize of ${prize} Birr has been credited to your account. Keep playing to win more!`
-              : `በሳምንታዊ ደረጃ #${rank} ደርሰዋል! ${prize} ብር ሽልማትዎ ወደ ሂሳብዎ ተላልፏል። የበለጠ ለማሸነፍ መጫወትዎን ይቀጥሉ!`}
-          </Text>
-
-          {/* X and O decorations on sides */}
-          <View style={congratsStyles.xoRow}>
-            <Text style={[congratsStyles.xoChar, { color: `${theme.accent}25` }]}>X</Text>
-            <View style={[congratsStyles.dividerLine, { backgroundColor: `${theme.accent}15` }]} />
-            <Text style={[congratsStyles.xoChar, { color: `${theme.accent}25` }]}>O</Text>
-          </View>
-
-          {/* Claim button */}
           <TouchableOpacity
-            style={[congratsStyles.claimBtn, { backgroundColor: theme.accent }]}
             onPress={onDismiss}
-            activeOpacity={0.85}
+            style={congratsStyles.closeBtn}
+            activeOpacity={0.75}
+            accessibilityRole="button"
+            accessibilityLabel={isEN ? "Close" : "ዝጋ"}
           >
-            <Ionicons name="checkmark-circle" size={18} color="#000" style={{ marginRight: 6 }} />
-            <Text style={congratsStyles.claimBtnText}>
-              {isEN ? "AWESOME!" : "አስገራሚ!"}
-            </Text>
+            <Ionicons name="close" size={18} color="rgba(255,255,255,0.75)" />
           </TouchableOpacity>
+
+          <ScrollView
+            style={{ width: '100%' }}
+            contentContainerStyle={{ alignItems: 'center' }}
+            showsVerticalScrollIndicator={false}
+          >
+            {/* Decorative XO watermarks */}
+            <View style={StyleSheet.absoluteFill} pointerEvents="none">
+              <Text style={{ position: 'absolute', top: -30, left: -20, fontSize: 200, fontWeight: '900', color: theme.accent, opacity: 0.04, transform: [{ rotate: '-20deg' }] }}>X</Text>
+              <Text style={{ position: 'absolute', bottom: -40, right: -20, fontSize: 180, fontWeight: '900', color: theme.accent, opacity: 0.03, transform: [{ rotate: '15deg' }] }}>O</Text>
+            </View>
+
+            {/* Top badge */}
+            <View style={[congratsStyles.topBadge, { borderColor: `${theme.accent}30` }]}>
+              <Text style={{ fontSize: 48 }}>{theme.icon}</Text>
+            </View>
+
+            {/* Badge emoji */}
+            <Text style={{ fontSize: 32, marginBottom: 8 }}>{theme.badgeEmoji}</Text>
+
+            {/* Title */}
+            <Text style={[congratsStyles.title, isCompact && { fontSize: 20 }, { color: theme.titleColor }]}>
+              {isEN ? "CONGRATULATIONS!" : "እንኳን ደስ አለዎት!"}
+            </Text>
+
+            {/* Rank label */}
+            <View style={[congratsStyles.rankPill, { borderColor: `${theme.accent}40`, backgroundColor: `${theme.accent}15` }]}>
+              <Text style={[congratsStyles.rankPillText, { color: theme.accent }]}>
+                {isEN ? theme.labelEN : theme.label}
+              </Text>
+            </View>
+
+            {/* Prize amount */}
+            <View style={congratsStyles.prizeContainer}>
+              <Text style={congratsStyles.prizeLabel}>
+                {isEN ? "YOUR PRIZE" : "ሽልማትዎ"}
+              </Text>
+              <Text
+                style={[congratsStyles.prizeAmount, isCompact && { fontSize: 32 }, { color: theme.titleColor }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {prize} ETB
+              </Text>
+            </View>
+
+            {/* Description */}
+            <Text style={congratsStyles.description}>
+              {isEN
+                ? `You finished #${rank} on the weekly leaderboard! Your prize of ${prize} Birr has been credited to your account. Keep playing to win more!`
+                : `በሳምንታዊ ደረጃ #${rank} ደርሰዋል! ${prize} ብር ሽልማትዎ ወደ ሂሳብዎ ተላልፏል። የበለጠ ለማሸነፍ መጫወትዎን ይቀጥሉ!`}
+            </Text>
+
+            {/* X and O decorations on sides */}
+            <View style={congratsStyles.xoRow}>
+              <Text style={[congratsStyles.xoChar, { color: `${theme.accent}25` }]}>X</Text>
+              <View style={[congratsStyles.dividerLine, { backgroundColor: `${theme.accent}15` }]} />
+              <Text style={[congratsStyles.xoChar, { color: `${theme.accent}25` }]}>O</Text>
+            </View>
+
+            {/* Claim button */}
+            <TouchableOpacity
+              style={[congratsStyles.claimBtn, { backgroundColor: theme.accent }]}
+              onPress={onDismiss}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel={isEN ? "Dismiss congratulations" : "ዝጋ"}
+            >
+              <Ionicons name="checkmark-circle" size={18} color="#000" style={{ marginRight: 6 }} />
+              <Text style={congratsStyles.claimBtnText}>
+                {isEN ? "AWESOME!" : "አስገራሚ!"}
+              </Text>
+            </TouchableOpacity>
+          </ScrollView>
         </Animated.View>
       </View>
     </Modal>
@@ -198,12 +251,25 @@ const congratsStyles = StyleSheet.create({
   card: {
     width: '100%',
     maxWidth: 380,
+    maxHeight: '90%',
     borderRadius: 28,
-    padding: 32,
+    padding: 28,
     alignItems: 'center',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.08)',
     overflow: 'hidden',
+  },
+  closeBtn: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 10,
   },
   topBadge: {
     width: 90,

@@ -7,6 +7,7 @@ import React, { useRef, useEffect, useState, memo } from "react";
 import { View, Animated, Easing, StyleSheet, Text, Platform } from "react-native";
 import Svg, { Circle, Path, G, Rect, Text as SvgText, Defs, RadialGradient, Stop, LinearGradient } from "react-native-svg";
 import { initPinTickAudio, playPinTick, playWhooshSound, startSpinSoundLoop, stopSpinSoundLoop } from "../../lib/pinTickAudio";
+import { useReducedMotion } from "../../lib/motion";
 
 export const SPIN_PALETTE = [
   { name: 'Bitcoin Gold',     light: '#F59E0B', mid: '#D97706', dark: '#78350F', hex: '#F59E0B', accent: '#FEF08A' },
@@ -159,6 +160,7 @@ const SpinWheel = memo(function SpinWheel({
   const targetAngleRef = useRef<number>(0);
   const resolvedSliceIdxRef = useRef<number>(-1);
   const [winningSliceFinal, setWinningSliceFinal] = useState<number | null>(null);
+  const reducedMotion = useReducedMotion();
 
   useEffect(() => {
     initPinTickAudio();
@@ -288,26 +290,33 @@ const SpinWheel = memo(function SpinWheel({
       // Start seamlessly from current idle drift position
       const curAngle = currentAngleRef.current;
       const baseRevs = Math.ceil(curAngle / 360) * 360;
-      const fullRotations = 8; // fast, satisfying spin
+      const fullRotations = reducedMotion ? 1 : 8; // calm settle under reduced motion
       const finalStopAngle = ((360 - sliceCenterAngle) % 360 + 360) % 360;
       const targetAngle = baseRevs + fullRotations * 360 + finalStopAngle;
       targetAngleRef.current = targetAngle;
       resolvedSliceIdxRef.current = resolvedSliceIdx;
 
-      const anim = Animated.sequence([
-        Animated.timing(rotation, {
-          toValue: curAngle - 6,
-          duration: 200,
-          easing: Easing.bezier(0.4, 0, 0.2, 1),
-          useNativeDriver: Platform.OS !== "web",
-        }),
-        Animated.timing(rotation, {
-          toValue: targetAngle,
-          duration: Math.max(spinDuration - 200, 2000),
-          easing: Easing.bezier(0.12, 0.9, 0.2, 1),
-          useNativeDriver: Platform.OS !== "web",
-        }),
-      ]);
+      const anim = reducedMotion
+        ? Animated.timing(rotation, {
+            toValue: targetAngle,
+            duration: 320,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: Platform.OS !== "web",
+          })
+        : Animated.sequence([
+            Animated.timing(rotation, {
+              toValue: curAngle - 6,
+              duration: 200,
+              easing: Easing.bezier(0.4, 0, 0.2, 1),
+              useNativeDriver: Platform.OS !== "web",
+            }),
+            Animated.timing(rotation, {
+              toValue: targetAngle,
+              duration: Math.max(spinDuration - 200, 2000),
+              easing: Easing.bezier(0.12, 0.9, 0.2, 1),
+              useNativeDriver: Platform.OS !== "web",
+            }),
+          ]);
       spinAnimRef.current = anim;
 
       anim.start(({ finished }) => {
@@ -330,7 +339,7 @@ const SpinWheel = memo(function SpinWheel({
         listenerIdRef.current = null;
       }
     };
-  }, [isSpinning, winningSlice, winnerId, status, players, hasStakes, totalStake, angleStep, is5Player, spinDuration, onSpinComplete, slices, rotation]);
+  }, [isSpinning, winningSlice, winnerId, status, players, hasStakes, totalStake, angleStep, is5Player, spinDuration, onSpinComplete, slices, rotation, reducedMotion]);
 
   // Tab-switch / background recovery: immediate catch-up when browser returns to tab
   useEffect(() => {
@@ -367,11 +376,16 @@ const SpinWheel = memo(function SpinWheel({
     };
   }, [status, isSpinning, onSpinComplete, rotation]);
 
-  // Active winner state: true when spin has completed or status is resolved/paid
-  const hasWinner = status === "resolved" || status === "paid" || winningSliceFinal !== null;
-  const activeWinningSlice = (typeof winningSliceFinal === "number" && winningSliceFinal >= 0)
-    ? winningSliceFinal
-    : (typeof winningSlice === "number" && winningSlice >= 0 ? winningSlice : null);
+  // Active winner state: NEVER reveal/highlight winner while the wheel is still spinning!
+  const wheelStillSpinning = Boolean(isSpinning || (status === "spinning" && winningSliceFinal === null));
+  const hasWinner = !wheelStillSpinning && (winningSliceFinal !== null || status === "resolved" || status === "paid");
+  const activeWinningSlice = hasWinner
+    ? (typeof winningSliceFinal === "number" && winningSliceFinal >= 0
+        ? winningSliceFinal
+        : typeof winningSlice === "number" && winningSlice >= 0
+        ? winningSlice
+        : null)
+    : null;
 
   const winningPlayer = (typeof activeWinningSlice === "number" && activeWinningSlice >= 0 && activeWinningSlice < activePlayers.length)
     ? activePlayers[activeWinningSlice]
@@ -596,7 +610,10 @@ const SpinWheel = memo(function SpinWheel({
                     </G>
                   ) : is5Player ? (
                     (() => {
-                      const pillW = Math.min(Math.max(cleanUsername.length * 6.8 + 16, 56), 86);
+                      const wedgeScale = Math.min(1, size / 310);
+                      const maxPillW = Math.round(86 * wedgeScale);
+                      const minPillW = Math.round(48 * wedgeScale);
+                      const pillW = Math.min(Math.max(cleanUsername.length * 6.4 * wedgeScale + 14, minPillW), maxPillW);
                       const badgeFs = Math.min(size * 0.032, 10.5);
                       const stakeFs = Math.min(size * 0.034, 11);
                       return (
@@ -681,7 +698,8 @@ const SpinWheel = memo(function SpinWheel({
                   ) : (
                     /* Rail Mode Clean Geometric Pill & Shadow Typography */
                     (() => {
-                      const pillW = Math.min(Math.max(cleanUsername.length * 7.2 + 20, 62), 98);
+                      const wedgeScale = Math.min(1, size / 300);
+                      const pillW = Math.min(Math.max(cleanUsername.length * 6.8 * wedgeScale + 16, Math.round(52 * wedgeScale)), Math.round(98 * wedgeScale));
                       const stakeFs = Math.min(size * 0.046, 15);
                       const nameFs = Math.min(size * 0.034, 11.5);
                       const pctFs = Math.min(size * 0.032, 11);

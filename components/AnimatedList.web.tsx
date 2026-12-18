@@ -20,13 +20,23 @@ const AnimatedItem = ({ children, delay = 0, index, onMouseEnter, onClick }: Ani
   // Use once: true so scrolled items stay mounted and never re-toggle visibility mid-list update
   const inView = useInView(ref, { amount: 0.1, once: true });
 
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onClick?.();
+    }
+  };
+
   if (prefersReducedMotion) {
     return (
       <div
         ref={ref}
+        role="button"
+        tabIndex={0}
         data-index={index}
         onMouseEnter={onMouseEnter}
         onClick={onClick}
+        onKeyDown={handleKeyDown}
         className="item-wrapper"
         style={{ cursor: 'pointer' }}
       >
@@ -38,9 +48,12 @@ const AnimatedItem = ({ children, delay = 0, index, onMouseEnter, onClick }: Ani
   return (
     <motion.div
       ref={ref}
+      role="button"
+      tabIndex={0}
       data-index={index}
       onMouseEnter={onMouseEnter}
       onClick={onClick}
+      onKeyDown={handleKeyDown}
       initial={{ opacity: 0 }}
       animate={inView ? { opacity: 1 } : { opacity: 0 }}
       transition={{

@@ -100,7 +100,7 @@ const Notice = memo(function Notice({ type, text, onClose }: { type: "error" | "
       <Ionicons name={isErr ? "warning" : "information-circle"} size={16} color="#E5E7EB" />
       <Text style={styles.noticeText}>{text}</Text>
       {!!onClose && (
-        <Pressable onPress={onClose} hitSlop={10} style={styles.noticeClose}>
+        <Pressable onPress={onClose} hitSlop={12} style={styles.noticeClose} accessibilityRole="button" accessibilityLabel="Dismiss notice">
           <Ionicons name="close" size={16} color="#E5E7EB" />
         </Pressable>
       )}
@@ -111,6 +111,8 @@ const Notice = memo(function Notice({ type, text, onClose }: { type: "error" | "
 const MethodCard = memo(function MethodCard({ item, selected, onPress }: { item: any; selected: boolean; onPress: () => void; }) {
   const { language } = useAuth();
   const isEN = language === "en";
+  const [imgFailed, setImgFailed] = useState(false);
+  const imgSource = item.imageSource ? item.imageSource : item.imageUrl ? { uri: item.imageUrl } : null;
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.methodOuter, pressed && { opacity: 0.92 }]}>
       <LinearGradient colors={item.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.methodGradient}>
@@ -118,16 +120,28 @@ const MethodCard = memo(function MethodCard({ item, selected, onPress }: { item:
           <View style={styles.methodIcon}>
             <Ionicons name={item.icon} size={18} color="#0B0B0F" />
           </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.methodTitle}>{item.label}</Text>
-            <Text style={styles.methodSubtitle}>{item.subtitle}</Text>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.methodTitle} numberOfLines={1}>{item.label}</Text>
+            <Text style={styles.methodSubtitle} numberOfLines={2}>{item.subtitle}</Text>
           </View>
           <View style={[styles.methodCheck, selected && styles.methodCheckOn]}>
             {selected ? <Ionicons name="checkmark" size={16} color="#0B0B0F" /> : null}
           </View>
         </View>
         <View style={styles.methodImageWrap}>
-          <Image source={{ uri: item.imageUrl }} style={styles.methodImage} resizeMode="contain" />
+          {imgSource && !imgFailed ? (
+            <Image
+              source={imgSource}
+              style={styles.methodImage}
+              resizeMode="contain"
+              onError={() => setImgFailed(true)}
+            />
+          ) : (
+            <View style={styles.methodFallbackRow}>
+              <Ionicons name={item.icon} size={22} color="#FFFFFF" />
+              <Text style={styles.methodFallbackText}>{item.label}</Text>
+            </View>
+          )}
         </View>
         <View style={styles.methodHintRow}>
           <Ionicons name="shield-checkmark" size={14} color="rgba(255,255,255,0.9)" />
@@ -154,7 +168,7 @@ export default function WithdrawScreen() {
       subtitle: isEN ? "Instant mobile payout" : "ፈጣን ሞባይል ክፍያ",
       colors: ["#E91E63", "#FF5722"] as const,
       icon: "phone-portrait" as const,
-      imageUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/3/39/Telebirr_Logo.png/320px-Telebirr_Logo.png",
+      imageSource: require("../../assets/images/telebirr.png"),
     },
     {
       key: "CBE_BIRR",
@@ -162,7 +176,7 @@ export default function WithdrawScreen() {
       subtitle: isEN ? "CBEBirr mobile wallet (phone number)" : "ሲቢኢ ብር ሞባይል ኪስ ቦረሳ",
       colors: ["#1565C0", "#42A5F5"] as const,
       icon: "business" as const,
-      imageUrl: "https://upload.wikimedia.org/wikipedia/en/thumb/b/b8/CBE_logo.png/120px-CBE_logo.png",
+      imageSource: require("../../assets/images/cbe.png"),
     },
     {
       key: "MPESA",
@@ -170,7 +184,7 @@ export default function WithdrawScreen() {
       subtitle: isEN ? "Safaricom mobile payout" : "ሳፋሪኮም ሞባይል ክፍያ",
       colors: ["#00897B", "#26C6DA"] as const,
       icon: "cellular" as const,
-      imageUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/15/M-PESA_LOGO-01.svg/200px-M-PESA_LOGO-01.svg.png",
+      imageSource: require("../../assets/images/mpasaa.png"),
     },
   ], [isEN]);
 
@@ -310,10 +324,15 @@ export default function WithdrawScreen() {
             <ScrollView contentContainerStyle={[styles.bg, isDesktop && { padding: 32 }]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
               {!isDesktop && (
                 <View style={styles.header}>
-                  <TouchableOpacity onPress={() => router.replace('/(authed)/home/gameplay')} style={styles.headerBtn}>
+                  <TouchableOpacity
+                    onPress={() => router.replace('/(authed)/home/gameplay')}
+                    style={styles.headerBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel={isEN ? "Back to lobby" : "ተመለስ"}
+                  >
                     <Ionicons name="chevron-back" size={22} color="#E5E7EB" />
                   </TouchableOpacity>
-                  <View style={{ flex: 1 }}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={styles.headerTitle}>{isEN ? "Withdraw" : "ማውጫ"}</Text>
                     <Text style={styles.headerSub}>{isEN ? "Send money to your wallet" : "ገንዘብ ወደ አካውንትዎ ያስተላልፉ"}</Text>
                   </View>
@@ -390,7 +409,7 @@ export default function WithdrawScreen() {
                     keyboardType="numeric"
                     placeholder="2519..."
                     placeholderTextColor="rgba(0,218,243,0.4)"
-                    style={[styles.amountInput, { fontSize: 22 }]}
+                    style={[styles.amountInput, { fontSize: 22, width: "100%" }]}
                     selectionColor="#00daf3"
                   />
                 </View>
@@ -414,7 +433,9 @@ export default function WithdrawScreen() {
                   {busy ? <ActivityIndicator color="#0B0B0F" /> : (
                     <>
                       <Ionicons name="arrow-forward" size={20} color="#0B0B0F" />
-                      <Text style={styles.ctaText}>Withdraw {amountNumber > 0 ? `ETB ${amountNumber}` : ""}</Text>
+                      <Text style={styles.ctaText}>
+                        {isEN ? "Withdraw" : "አውጣ"}{amountNumber > 0 ? ` • ETB ${amountNumber}` : ""}
+                      </Text>
                     </>
                   )}
                 </LinearGradient>
@@ -423,13 +444,18 @@ export default function WithdrawScreen() {
             </View>
 
             {!isWeb && (
-              <Modal visible={!!checkoutUrl} animationType="slide" transparent>
+              <Modal visible={!!checkoutUrl} animationType="slide" transparent onRequestClose={() => setCheckoutUrl(null)}>
                 <View style={styles.webWrap}>
                   <View style={styles.webHeader}>
-                    <TouchableOpacity onPress={() => setCheckoutUrl(null)} style={styles.webBtn}>
+                    <TouchableOpacity
+                      onPress={() => setCheckoutUrl(null)}
+                      style={styles.webBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel={isEN ? "Close withdrawal terminal" : "ዝጋ"}
+                    >
                       <Ionicons name="close" size={20} color="#E5E7EB" />
                     </TouchableOpacity>
-                    <Text style={styles.webTitle}>{isEN ? "Withdrawal Terminal" : "የማውጫ ተርሚናል"}</Text>
+                    <Text style={[styles.webTitle, { flex: 1, textAlign: "center" }]} numberOfLines={1}>{isEN ? "Withdrawal Terminal" : "የማውጫ ተርሚናል"}</Text>
                     <View style={{ width: 44 }} />
                   </View>
                   {checkoutUrl && (
@@ -446,7 +472,8 @@ export default function WithdrawScreen() {
 
       {showGameWarning && (
         <View style={[StyleSheet.absoluteFill, { justifyContent: 'center', alignItems: 'center', zIndex: 9999, backgroundColor: 'rgba(0,0,0,0.85)' }]}>
-          <View style={{ backgroundColor: '#0c0c1f', padding: 24, borderRadius: 24, width: '85%', maxWidth: 360, alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' }}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowGameWarning(false)} />
+          <View style={{ backgroundColor: '#0c0c1f', padding: 24, borderRadius: 24, width: '85%', maxWidth: 360, maxHeight: '90%', alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' }}>
             <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: 'rgba(248,113,113,0.1)', alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}>
               <Ionicons name="game-controller" size={32} color="#f87171" />
             </View>
@@ -491,11 +518,11 @@ const styles = StyleSheet.create({
   },
   headerTitle: { color: "#e5e3ff", fontWeight: "900", fontSize: 20, letterSpacing: 0.5 },
   headerSub: { color: "rgba(168,167,212,0.6)", fontWeight: "700", fontSize: 13, marginTop: 4 },
-  hero: { marginTop: 12, borderRadius: 16, padding: 20, borderWidth: 1, borderColor: "rgba(0,218,243,0.2)", backgroundColor: "#0D1320", flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  heroLeft: { flex: 1 },
+  hero: { marginTop: 12, borderRadius: 16, padding: 20, borderWidth: 1, borderColor: "rgba(0,218,243,0.2)", backgroundColor: "#0D1320", flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  heroLeft: { flex: 1, minWidth: 0 },
   heroKicker: { color: "rgba(168,167,212,0.8)", fontWeight: "800", fontSize: 12, textTransform: 'uppercase', letterSpacing: 1 },
   heroText: { color: "#fff", fontWeight: "900", fontSize: 18, marginTop: 4 },
-  heroBadge: { backgroundColor: "#00daf3", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, flexDirection: "row", gap: 6, alignItems: "center" },
+  heroBadge: { backgroundColor: "#00daf3", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, flexDirection: "row", gap: 6, alignItems: "center", flexShrink: 0 },
   heroBadgeText: { color: "#0B0B0F", fontWeight: "900", fontSize: 12 },
   balanceNote: { color: 'rgba(168,167,212,0.4)', fontSize: 11, fontWeight: '700', marginTop: 12, paddingHorizontal: 4, lineHeight: 16 },
   notice: { marginTop: 16, borderRadius: 16, padding: 14, borderWidth: 1, flexDirection: "row", alignItems: "center", gap: 12 },
@@ -508,14 +535,14 @@ const styles = StyleSheet.create({
   amountCard: { borderRadius: 16, padding: 20, backgroundColor: "#0D1320", borderWidth: 1, borderColor: "rgba(255,255,255,0.08)" },
   amountCardError: { borderColor: "#f87171", borderWidth: 2, backgroundColor: "rgba(248,113,113,0.03)" },
   amountTopRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,0.08)" },
-  amountPrefix: { color: "rgba(168,167,212,0.5)", fontWeight: "900", fontSize: 18 },
-  amountInput: { fontWeight: "900", fontSize: 32, padding: 0, flex: 1, color: '#fff' },
-  presetRow: { flexDirection: "row", gap: 12, marginTop: 16 },
-  preset: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12, backgroundColor: "rgba(0,218,243,0.1)", borderWidth: 1, borderColor: "rgba(0,218,243,0.2)" },
+  amountPrefix: { color: "rgba(168,167,212,0.5)", fontWeight: "900", fontSize: 18, flexShrink: 0 },
+  amountInput: { fontWeight: "900", fontSize: 32, padding: 0, flex: 1, minWidth: 0, color: '#fff' },
+  presetRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 16 },
+  preset: { flexGrow: 1, minWidth: 56, minHeight: 44, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12, backgroundColor: "rgba(0,218,243,0.1)", borderWidth: 1, borderColor: "rgba(0,218,243,0.2)", alignItems: "center", justifyContent: "center" },
   presetText: { color: "#00daf3", fontWeight: "900", fontSize: 14 },
   limitHint: { color: 'rgba(168,167,212,0.4)', fontSize: 11, fontWeight: '700', marginTop: 10, paddingLeft: 4 },
   methodsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  methodGridItem: { minWidth: 160, flexGrow: 1, flexBasis: '46%' },
+  methodGridItem: { minWidth: 260, flexGrow: 1, flexBasis: '48%' },
   methodOuter: { borderRadius: 16, overflow: "hidden", flex: 1 },
   methodGradient: { borderRadius: 16, padding: 16, borderWidth: 1, borderColor: "rgba(255,255,255,0.08)", backgroundColor: "#0D1320", height: '100%' },
   methodTopRow: { flexDirection: "row", alignItems: "center", gap: 12 },
@@ -524,8 +551,10 @@ const styles = StyleSheet.create({
   methodSubtitle: { color: "rgba(255,255,255,0.7)", fontWeight: "700", fontSize: 11, marginTop: 2 },
   methodCheck: { width: 28, height: 28, borderRadius: 10, backgroundColor: "rgba(255,255,255,0.15)", alignItems: "center", justifyContent: "center" },
   methodCheckOn: { backgroundColor: "#fff" },
-  methodImageWrap: { marginTop: 14, height: 70, borderRadius: 14, backgroundColor: "rgba(0,0,0,0.2)", alignItems: "center", justifyContent: "center" },
+  methodImageWrap: { marginTop: 14, height: 70, borderRadius: 14, backgroundColor: "rgba(7,9,14,0.38)", alignItems: "center", justifyContent: "center", paddingHorizontal: 12 },
   methodImage: { width: "80%", height: "80%" },
+  methodFallbackRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  methodFallbackText: { color: "#FFFFFF", fontWeight: "800", fontSize: 15 },
   methodHintRow: { marginTop: 12, flexDirection: "row", alignItems: "center", gap: 8 },
   methodHint: { color: "rgba(255,255,255,0.9)", fontWeight: "800", fontSize: 11 },
   footer: { padding: 16, paddingBottom: 32 },

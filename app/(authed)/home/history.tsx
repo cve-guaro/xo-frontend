@@ -1,5 +1,6 @@
 import { API_URL } from "../../../config";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons, MaterialIcons } from "@expo/vector-icons";
+import Svg, { Circle } from "react-native-svg";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -34,9 +35,10 @@ import { useBackgroundMusic } from "../../../context/BackgroundMusicProvider";
 import PwaInstallModal from "../../../components/game/PwaInstallModal";
 import { SlidingNumber } from "../../../components/game/SlidingNumber";
 import NotificationsPopover from "../../../components/NotificationsPopover";
-import { SkeletonRow } from "../../../components/SkeletonLoading";
+import { HistorySkeleton, SkeletonRow } from "../../../components/SkeletonLoading";
 import SpinWheel from "../../../components/game/SpinWheel";
 import { HistoryDetailPanel } from "../../../components/history/HistoryDetailPanel";
+import { useReducedMotion } from "../../../lib/motion/useReducedMotion";
 
 // ---- Types ----
 type Move = { ts: string; user: string; index: number; symbol: "X" | "O" };
@@ -70,6 +72,32 @@ function formatWhen(iso: string) {
     return d.toLocaleString();
   }
 }
+
+function formatGroupDate(iso: string) {
+  const d = new Date(iso);
+  try {
+    return d.toLocaleDateString(undefined, {
+      month: "short",
+      day: "numeric",
+    });
+  } catch {
+    return d.toDateString();
+  }
+}
+
+function formatTimeOnly(iso: string) {
+  const d = new Date(iso);
+  try {
+    return d.toLocaleTimeString(undefined, {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return "";
+  }
+}
+
+const HISTORY_RING_CIRCUMFERENCE = 163.36; // 2 * PI * 26
 
 const getDuration = (start: string, end: string | null) => {
   if (!end) return "00:30";
@@ -116,6 +144,7 @@ export default function GamesHistory() {
   const isDesktop = Platform.OS === "web" && width >= 1024;
   const isTablet = Platform.OS === "web" && width >= 768 && width < 1024;
   const isLargeScreen = isDesktop || isTablet;
+  const reducedMotion = useReducedMotion();
 
   const { user, token, language, refreshProfile, switchLanguage } = useAuth();
   const { isPlaying, toggleMusic } = useBackgroundMusic();
@@ -151,7 +180,7 @@ export default function GamesHistory() {
   const [filter, setFilter] = useState<"all" | "win" | "loss">("all");
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
-  const gamesPerPage = 8;
+  const gamesPerPage = isLargeScreen ? 12 : 8;
 
   // Web outside-click listener for reliable filter dropdown dismissal
   useEffect(() => {
@@ -382,10 +411,70 @@ export default function GamesHistory() {
     });
   }, [unifiedHistory, activeGameFilter, filter]);
 
+  const groupedHistory = useMemo(() => {
+    const groups: Array<{ dateKey: string; items: typeof filteredHistory }> = [];
+    const indexByDate = new Map<string, number>();
+    filteredHistory.forEach((item) => {
+      const dateKey = formatGroupDate(item.created_at);
+      const existingIdx = indexByDate.get(dateKey);
+      if (existingIdx !== undefined) {
+        groups[existingIdx].items.push(item);
+      } else {
+        indexByDate.set(dateKey, groups.length);
+        groups.push({ dateKey, items: [item] });
+      }
+    });
+    return groups;
+  }, [filteredHistory]);
+
+  const [ringProgress, setRingProgress] = useState(reducedMotion ? 1 : 0);
+  useEffect(() => {
+    if (reducedMotion || loading) {
+      setRingProgress(loading ? 0 : 1);
+      return;
+    }
+    let rafId = 0;
+    const duration = 760;
+    const start = Date.now();
+    const tick = () => {
+      const elapsed = Date.now() - start;
+      const t = Math.min(1, elapsed / duration);
+      // Cubic-out easing matching cubic-bezier(0.2, 0, 0, 1) feel
+      const eased = 1 - Math.pow(1 - t, 3);
+      setRingProgress(eased);
+      if (t < 1) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [combinedSummary.winRate, combinedSummary.totalWinnings, reducedMotion, loading]);
+
+  const animatedWinRate = Math.round(combinedSummary.winRate * ringProgress);
+  const animatedTotalWon = Math.round(combinedSummary.totalWinnings * ringProgress);
+  const ringDashOffset =
+    HISTORY_RING_CIRCUMFERENCE * (1 - ((combinedSummary.winRate * ringProgress) / 100));
+
   const paginatedItems = useMemo(() => {
     const startIndex = (currentPage - 1) * gamesPerPage;
     return filteredHistory.slice(startIndex, startIndex + gamesPerPage);
   }, [filteredHistory, currentPage, gamesPerPage]);
+
+  const paginatedGroupedHistory = useMemo(() => {
+    const groups: Array<{ dateKey: string; items: typeof paginatedItems }> = [];
+    const indexByDate = new Map<string, number>();
+    paginatedItems.forEach((item) => {
+      const dateKey = formatGroupDate(item.created_at);
+      const existingIdx = indexByDate.get(dateKey);
+      if (existingIdx !== undefined) {
+        groups[existingIdx].items.push(item);
+      } else {
+        indexByDate.set(dateKey, groups.length);
+        groups.push({ dateKey, items: [item] });
+      }
+    });
+    return groups;
+  }, [paginatedItems]);
 
   const totalPages = Math.max(1, Math.ceil(filteredHistory.length / gamesPerPage));
 
@@ -411,15 +500,40 @@ export default function GamesHistory() {
     (selectedType === "rps" && selectedRps)
   );
   const drawerAnim = useRef(new Animated.Value(0)).current;
+  const listEnterAnim = useRef(new Animated.Value(1)).current;
+  const didMountListFilterRef = useRef(false);
 
   useEffect(() => {
+    if (reducedMotion) {
+      drawerAnim.setValue(isDetailOpen ? 1 : 0);
+      return;
+    }
     Animated.timing(drawerAnim, {
       toValue: isDetailOpen ? 1 : 0,
-      duration: isDetailOpen ? 240 : 180,
+      duration: isDetailOpen ? 250 : 180,
+      easing: isDetailOpen ? Easing.out(Easing.cubic) : Easing.in(Easing.cubic),
+      useNativeDriver: Platform.OS !== "web",
+    }).start();
+  }, [isDetailOpen, drawerAnim, reducedMotion]);
+
+  useEffect(() => {
+    if (!didMountListFilterRef.current) {
+      didMountListFilterRef.current = true;
+      listEnterAnim.setValue(1);
+      return;
+    }
+    if (reducedMotion) {
+      listEnterAnim.setValue(1);
+      return;
+    }
+    listEnterAnim.setValue(0.35);
+    Animated.timing(listEnterAnim, {
+      toValue: 1,
+      duration: 180,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: Platform.OS !== "web",
     }).start();
-  }, [isDetailOpen, drawerAnim]);
+  }, [activeGameFilter, filter, currentPage, reducedMotion, listEnterAnim]);
 
   const closeDetails = useCallback(() => {
     setSelectedGameId(null);
@@ -428,6 +542,15 @@ export default function GamesHistory() {
     setIsPlayingReplay(false);
     setIsSpinReplayPlaying(false);
   }, []);
+
+  useEffect(() => {
+    if (!isDetailOpen || Platform.OS !== "web" || typeof window === "undefined") return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeDetails();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isDetailOpen, closeDetails]);
 
   // Reset replay controls state when selectedGame changes
   useEffect(() => {
@@ -441,18 +564,19 @@ export default function GamesHistory() {
   useEffect(() => {
     let interval: any;
     if (isPlayingReplay && selectedGame) {
+      const totalMoves = selectedGame.moves?.length || 0;
       interval = setInterval(() => {
-        setCurrentMoveStep((prev) => {
-          if (prev >= selectedGame.moves.length) {
-            setIsPlayingReplay(false);
-            return prev;
-          }
-          return prev + 1;
-        });
+        setCurrentMoveStep((prev) => (prev >= totalMoves ? prev : prev + 1));
       }, 800);
     }
     return () => clearInterval(interval);
   }, [isPlayingReplay, selectedGame]);
+
+  useEffect(() => {
+    if (isPlayingReplay && selectedGame && currentMoveStep >= (selectedGame.moves?.length || 0)) {
+      setIsPlayingReplay(false);
+    }
+  }, [isPlayingReplay, currentMoveStep, selectedGame]);
 
   const handleSelectItem = (item: any) => {
     if (item.gameType === "xo") {
@@ -479,12 +603,12 @@ export default function GamesHistory() {
     return (
       <View style={s.rootContainer}>
         {/* Dark background */}
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: "#060613" }]} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: "#0A0D14" }]} />
 
         {/* Modals */}
-        <WebDepositModal visible={depositVisible} onClose={() => setDepositVisible(false)} user={user} token={token || undefined} onSuccess={refreshProfile} />
-        <WebWithdrawModal visible={withdrawVisible} onClose={() => setWithdrawVisible(false)} user={user} token={token || undefined} onSuccess={refreshProfile} />
-        <ProfileEditModal visible={!user?.username} onClose={() => {}} initialUsername={user?.username} initialDisplayName={(user as any)?.display_name} initialAvatar={(user as any)?.avatar} onSaved={refreshProfile} />
+        <WebDepositModal visible={depositVisible} onClose={() => setDepositVisible(false)} user={user} token={token || undefined} onSuccess={refreshProfile} language={language} />
+        <WebWithdrawModal visible={withdrawVisible} onClose={() => setWithdrawVisible(false)} user={user} token={token || undefined} onSuccess={refreshProfile} language={language} />
+        <ProfileEditModal visible={!user?.username} onClose={() => {}} initialUsername={user?.username} initialDisplayName={(user as any)?.display_name} initialAvatar={(user as any)?.avatar} language={language} onSaved={refreshProfile} />
         <ReferralModal visible={showReferralModal} onClose={() => setShowReferralModal(false)} token={token || null} isEN={isEN} toast={undefined} />
         <PwaInstallModal visible={pwaModalVisible} onClose={() => setPwaModalVisible(false)} />
         <NotificationsPopover visible={notificationsVisible} onClose={() => setNotificationsVisible(false)} onUnreadCountChange={setUnreadCount} />
@@ -516,18 +640,34 @@ export default function GamesHistory() {
                 {/* Header & Controls Row */}
                 <View style={s.titleRowContainer}>
                   <View>
-                    <Text style={s.mainTitle}>Game history</Text>
+                    <Text style={s.mainTitle}>{isEN ? "Game History" : "የጨዋታ ታሪክ"}</Text>
                     <Text style={s.subTitle}>
-                      Completed matches across XO, Spin & Win, and RPS
+                      {isEN
+                        ? "Completed matches across XO, Spin & Win, and RPS"
+                        : "የXO፣ ስፒን እና RPS የተጠናቀቁ ጨዋታዎች"}
                     </Text>
                   </View>
 
                   {/* Outcome Filter Dropdown */}
                   <View style={{ position: "relative", zIndex: 1000 }}>
-                    <TouchableOpacity onPress={() => setDropdownOpen(!dropdownOpen)} style={s.filterDropdown} activeOpacity={0.85}>
-                      <Ionicons name="options-outline" size={14} color="#94A3B8" />
+                    <TouchableOpacity
+                      onPress={() => setDropdownOpen(!dropdownOpen)}
+                      style={[
+                        s.filterDropdown,
+                        filter !== "all" && {
+                          backgroundColor: "rgba(0, 210, 255, 0.14)",
+                          borderColor: "rgba(0, 210, 255, 0.45)",
+                        },
+                      ]}
+                      activeOpacity={0.85}
+                    >
+                      <MaterialIcons name="tune" size={16} color={filter !== "all" ? "#00D2FF" : "#94A3B8"} />
                       <Text style={s.filterDropdownText}>
-                        {filter === "all" ? "All results" : (filter === "win" ? "Victory" : "Defeat")}
+                        {filter === "all"
+                          ? (isEN ? "All results" : "ሁሉም ውጤቶች")
+                          : filter === "win"
+                            ? (isEN ? "Wins" : "ድል")
+                            : (isEN ? "Losses" : "ሽንፈት")}
                       </Text>
                       <Ionicons name={dropdownOpen ? "chevron-up" : "chevron-down"} size={14} color="#64748B" />
                     </TouchableOpacity>
@@ -549,22 +689,28 @@ export default function GamesHistory() {
                             onPress={() => { setFilter("all"); setDropdownOpen(false); setCurrentPage(1); }}
                             style={[s.dropdownItem, filter === "all" && s.dropdownItemActive]}
                           >
-                            <Text style={[s.dropdownItemText, filter === "all" && s.dropdownItemTextActive]}>All results</Text>
-                            {filter === "all" && <Ionicons name="checkmark" size={14} color="#00DAF3" />}
+                            <Text style={[s.dropdownItemText, filter === "all" && s.dropdownItemTextActive]}>
+                              {isEN ? "All results" : "ሁሉም ውጤቶች"}
+                            </Text>
+                            {filter === "all" && <Ionicons name="checkmark" size={14} color="#00D2FF" />}
                           </TouchableOpacity>
                           <TouchableOpacity
                             onPress={() => { setFilter("win"); setDropdownOpen(false); setCurrentPage(1); }}
                             style={[s.dropdownItem, filter === "win" && s.dropdownItemActive]}
                           >
-                            <Text style={[s.dropdownItemText, filter === "win" && s.dropdownItemTextActive]}>Victory</Text>
-                            {filter === "win" && <Ionicons name="checkmark" size={14} color="#34D399" />}
+                            <Text style={[s.dropdownItemText, filter === "win" && s.dropdownItemTextActive]}>
+                              {isEN ? "Wins" : "ድል"}
+                            </Text>
+                            {filter === "win" && <Ionicons name="checkmark" size={14} color="#14C38E" />}
                           </TouchableOpacity>
                           <TouchableOpacity
                             onPress={() => { setFilter("loss"); setDropdownOpen(false); setCurrentPage(1); }}
                             style={[s.dropdownItem, filter === "loss" && s.dropdownItemActive]}
                           >
-                            <Text style={[s.dropdownItemText, filter === "loss" && s.dropdownItemTextActive]}>Defeat</Text>
-                            {filter === "loss" && <Ionicons name="checkmark" size={14} color="#F87171" />}
+                            <Text style={[s.dropdownItemText, filter === "loss" && s.dropdownItemTextActive]}>
+                              {isEN ? "Losses" : "ሽንፈት"}
+                            </Text>
+                            {filter === "loss" && <Ionicons name="checkmark" size={14} color="#EF4444" />}
                           </TouchableOpacity>
                         </View>
                       </>
@@ -572,14 +718,65 @@ export default function GamesHistory() {
                   </View>
                 </View>
 
-                {/* Segmented Game Category Filter Bar */}
-                <View style={s.segmentedBar}>
+                {/* Split Summary Card (Matches Mobile SVG Win Rate Ring + Total Won Style) */}
+                <View style={s.desktopSummaryCard}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 16, flex: 1, minWidth: 0 }}>
+                    <View style={{ width: 68, height: 68, alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                      <View style={{ width: 68, height: 68, transform: [{ rotate: "-90deg" }] }}>
+                        <Svg width={68} height={68} viewBox="0 0 64 64">
+                          <Circle cx={32} cy={32} r={26} fill="none" stroke="#1C2233" strokeWidth={6} />
+                          <Circle
+                            cx={32}
+                            cy={32}
+                            r={26}
+                            fill="none"
+                            stroke="#14C38E"
+                            strokeWidth={6}
+                            strokeDasharray={HISTORY_RING_CIRCUMFERENCE}
+                            strokeDashoffset={ringDashOffset}
+                            strokeLinecap="round"
+                          />
+                        </Svg>
+                      </View>
+                      <Text style={{ position: "absolute", fontSize: 13.5, fontWeight: "800", color: "#F8FAFC", fontVariant: ["tabular-nums"] }}>
+                        {animatedWinRate}%
+                      </Text>
+                    </View>
+
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={{ fontSize: 12, fontWeight: "600", color: "#94A3B8" }}>
+                        {isEN ? "Total Won" : "ጠቅላላ ሽልማት"}
+                      </Text>
+                      <Text style={{ fontSize: 26, fontWeight: "800", color: "#00D2FF", fontVariant: ["tabular-nums"], marginTop: 2 }} numberOfLines={1}>
+                        {`${animatedTotalWon.toLocaleString()} ETB`}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View style={s.desktopSummaryMetricsRow}>
+                    <View style={s.desktopMetricCol}>
+                      <Text style={s.desktopMetricLabel}>{isEN ? "Games" : "ጨዋታዎች"}</Text>
+                      <Text style={s.desktopMetricValue}>{combinedSummary.total}</Text>
+                    </View>
+                    <View style={s.desktopMetricCol}>
+                      <Text style={s.desktopMetricLabel}>{isEN ? "Wins" : "ድሎች"}</Text>
+                      <Text style={[s.desktopMetricValue, { color: "#14C38E" }]}>{combinedSummary.wins}</Text>
+                    </View>
+                    <View style={s.desktopMetricCol}>
+                      <Text style={s.desktopMetricLabel}>{isEN ? "Losses" : "ሽንፈቶች"}</Text>
+                      <Text style={[s.desktopMetricValue, { color: "#F87171" }]}>{combinedSummary.losses}</Text>
+                    </View>
+                  </View>
+                </View>
+
+                {/* Segmented Game Category Bar (Matches Mobile Pill Tabs) */}
+                <View style={s.desktopSegmentedBar}>
                   {(
                     [
-                      { id: 'all', label: 'All games', count: unifiedHistory.length, icon: 'layers-outline' },
-                      { id: 'xo', label: 'XO battles', count: games.length, icon: 'grid-outline' },
-                      { id: 'spin', label: 'Spin wheel', count: spinHistory.length, icon: 'disc-outline' },
-                      { id: 'rps', label: 'RPS battle', count: rpsHistory.length, icon: 'hand-right-outline' },
+                      { id: "all", label: isEN ? "All" : "ሁሉም", count: unifiedHistory.length },
+                      { id: "xo", label: "XO", count: games.length },
+                      { id: "spin", label: isEN ? "Spin" : "ስፒን", count: spinHistory.length },
+                      { id: "rps", label: "RPS", count: rpsHistory.length },
                     ] as const
                   ).map((cat) => {
                     const isActive = activeGameFilter === cat.id;
@@ -590,15 +787,34 @@ export default function GamesHistory() {
                           setActiveGameFilter(cat.id);
                           setCurrentPage(1);
                         }}
-                        activeOpacity={0.8}
-                        style={[s.segmentedPill, isActive && s.segmentedPillActive]}
+                        activeOpacity={0.85}
+                        accessibilityRole="tab"
+                        accessibilityState={{ selected: isActive }}
+                        style={[
+                          s.desktopSegmentedPill,
+                          isActive && { backgroundColor: "#00D2FF" },
+                        ]}
                       >
-                        <Ionicons name={cat.icon as any} size={14} color={isActive ? '#00DAF3' : '#64748B'} />
-                        <Text style={[s.segmentedText, isActive && s.segmentedTextActive]}>
+                        <Text
+                          style={[
+                            s.segmentedText,
+                            { color: isActive ? "#0A0D14" : "#94A3B8", fontWeight: isActive ? "800" : "600" },
+                          ]}
+                        >
                           {cat.label}
                         </Text>
-                        <View style={[s.segmentedCount, isActive && s.segmentedCountActive]}>
-                          <Text style={[s.segmentedCountText, isActive && s.segmentedCountTextActive]}>
+                        <View
+                          style={[
+                            s.segmentedCount,
+                            isActive && { backgroundColor: "rgba(10, 13, 20, 0.16)" },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              s.segmentedCountText,
+                              { color: isActive ? "#0A0D14" : "#64748B" },
+                            ]}
+                          >
                             {cat.count}
                           </Text>
                         </View>
@@ -607,185 +823,143 @@ export default function GamesHistory() {
                   })}
                 </View>
 
-                {/* Combined Stats Row (Clean Monochrome + Gold Winnings) */}
-                <View style={s.statsGrid}>
-                  <View style={s.statCard}>
-                    <View style={s.statIconCircle}>
-                      <Ionicons name="layers-outline" size={17} color="#94A3B8" />
-                    </View>
-                    <View style={{ marginLeft: 12 }}>
-                      <Text style={s.statCardLabel}>Total games</Text>
-                      <Text style={s.statCardVal}>{combinedSummary.total}</Text>
-                    </View>
-                  </View>
-                  <View style={s.statCard}>
-                    <View style={s.statIconCircle}>
-                      <Ionicons name="trending-up-outline" size={17} color="#94A3B8" />
-                    </View>
-                    <View style={{ marginLeft: 12 }}>
-                      <Text style={s.statCardLabel}>Win rate</Text>
-                      <Text style={s.statCardVal}>{combinedSummary.winRate}%</Text>
-                    </View>
-                  </View>
-                  <View style={s.statCard}>
-                    <View style={s.statIconCircle}>
-                      <Ionicons name="checkmark-circle-outline" size={17} color="#94A3B8" />
-                    </View>
-                    <View style={{ marginLeft: 12 }}>
-                      <Text style={s.statCardLabel}>Total wins</Text>
-                      <Text style={[s.statCardVal, { color: "#34D399" }]}>{combinedSummary.wins}</Text>
-                    </View>
-                  </View>
-                  <View style={s.statCard}>
-                    <View style={s.statIconCircle}>
-                      <Ionicons name="trophy-outline" size={17} color="#94A3B8" />
-                    </View>
-                    <View style={{ marginLeft: 12 }}>
-                      <Text style={s.statCardLabel}>Total winnings</Text>
-                      <Text style={[s.statCardVal, { color: "#F5B642", fontSize: 17 }]}>
-                        {combinedSummary.totalWinnings.toLocaleString()} ETB
-                      </Text>
-                    </View>
-                  </View>
-                </View>
-
-                {/* Match Rows List — Unified Clean Container */}
-                <View style={s.historyListCard}>
-                  {loading && (
-                    <View style={{ gap: 8, padding: 8 }}>
-                      <SkeletonRow />
-                      <SkeletonRow />
-                      <SkeletonRow />
+                {/* Date-Grouped 2-Column Match Cards (Matches Phone History Design) */}
+                <Animated.View
+                  style={{
+                    gap: 18,
+                    opacity: listEnterAnim,
+                    transform: [
+                      {
+                        translateY: listEnterAnim.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [8, 0],
+                        }),
+                      },
+                    ],
+                  }}
+                >
+                  {(loading || (activeGameFilter === "spin" && spinLoading) || (activeGameFilter === "rps" && rpsLoading)) && (
+                    <View style={s.historyListCard}>
+                      <View style={{ gap: 8, padding: 8 }}>
+                        <SkeletonRow />
+                        <SkeletonRow />
+                        <SkeletonRow />
+                      </View>
                     </View>
                   )}
 
-                  {!loading && paginatedItems.length === 0 && (
-                    <View style={s.emptyState}>
-                      <Ionicons name="game-controller-outline" size={34} color="rgba(255,255,255,0.16)" style={{ marginBottom: 10 }} />
+                  {!(loading || (activeGameFilter === "spin" && spinLoading) || (activeGameFilter === "rps" && rpsLoading)) && paginatedItems.length === 0 && (
+                    <View style={[s.historyListCard, s.emptyState]}>
+                      <MaterialIcons name="sports-esports" size={32} color="#64748B" style={{ marginBottom: 10 }} />
                       <Text style={s.emptyStateText}>
                         {isEN ? "No matches recorded yet for this selection." : "ምንም የተመዘገበ የጨዋታ ታሪክ የለም።"}
                       </Text>
                     </View>
                   )}
 
-                  {paginatedItems.map((item, idx) => {
-                    const isSelected =
-                      (item.gameType === "xo" && selectedGameId === item.originalData.id) ||
-                      (item.gameType === "spin" && selectedSpinId === String(item.originalData.round_id || item.originalData.id || "")) ||
-                      (item.gameType === "rps" && selectedRpsId === String(item.originalData.id));
-                    const isLast = idx === paginatedItems.length - 1;
-
-                    return (
-                      <TouchableOpacity
-                        key={item.id}
-                        onPress={() => handleSelectItem(item)}
-                        activeOpacity={0.85}
-                        style={[
-                          s.matchCardRow,
-                          !isLast && s.matchCardRowDivider,
-                          isSelected && s.matchCardRowSelected,
-                        ]}
-                      >
-                        {/* Left: Game Icon + Title & Opponent */}
-                        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flex: 1, minWidth: 0, overflow: "hidden" }}>
-                          <View style={[
-                            s.matchGameIconBox,
-                            isSelected && { borderColor: "rgba(0, 218, 243, 0.4)", backgroundColor: "rgba(0, 218, 243, 0.1)" }
-                          ]}>
-                            <Ionicons
-                              name={
-                                item.gameType === "xo"
-                                  ? "grid-outline"
-                                  : item.gameType === "spin"
-                                  ? "disc-outline"
-                                  : "hand-right-outline"
-                              }
-                              size={16}
-                              color={isSelected ? "#00DAF3" : "#94A3B8"}
-                            />
-                          </View>
-
-                          <View style={{ flex: 1, minWidth: 0 }}>
-                            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                              <Text style={{ color: "#FFFFFF", fontSize: 13.5, fontWeight: "700", flexShrink: 1 }} numberOfLines={1}>
-                                {item.title}
-                              </Text>
-                              <View style={[s.subtleGameTag, { flexShrink: 0 }]}>
-                                <Text style={s.subtleGameTagText}>
-                                  {item.gameType === "xo" ? "XO" : item.gameType === "spin" ? "Spin" : "RPS"}
-                                </Text>
-                              </View>
-                            </View>
-                            <Text style={{ color: "#8B8FA8", fontSize: 12, fontWeight: "500", marginTop: 2 }} numberOfLines={1}>
-                              {item.subtitle}
-                            </Text>
-                          </View>
-                        </View>
-
-                        {/* Middle: Outcome Pill (Restrained Semantic) */}
-                        <View style={{ minWidth: 74, flexShrink: 0, alignItems: "flex-start" }}>
-                          <View
-                            style={[
-                              s.outcomePillChip,
-                              {
-                                backgroundColor: item.isWin ? "rgba(52, 211, 153, 0.1)" : item.gameType === "spin" ? "rgba(148, 163, 184, 0.1)" : "rgba(248, 113, 113, 0.1)",
-                                borderColor: item.isWin ? "rgba(52, 211, 153, 0.25)" : item.gameType === "spin" ? "rgba(148, 163, 184, 0.2)" : "rgba(248, 113, 113, 0.25)",
-                              },
-                            ]}
+                  {!(loading || (activeGameFilter === "spin" && spinLoading) || (activeGameFilter === "rps" && rpsLoading)) &&
+                    paginatedGroupedHistory.map((group, groupIdx) => (
+                      <View key={group.dateKey} style={{ gap: 10 }}>
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                          <Text
+                            style={{
+                              fontSize: 11.5,
+                              fontWeight: "700",
+                              letterSpacing: 0.5,
+                              textTransform: "uppercase",
+                              color: groupIdx === 0 ? "#00D2FF" : "#94A3B8",
+                            }}
                           >
-                            <View
-                              style={{
-                                width: 6,
-                                height: 6,
-                                borderRadius: 3,
-                                backgroundColor: item.isWin ? "#34D399" : item.gameType === "spin" ? "#94A3B8" : "#F87171",
-                              }}
-                            />
-                            <Text
-                              style={{
-                                color: item.isWin ? "#34D399" : item.gameType === "spin" ? "#94A3B8" : "#F87171",
-                                fontSize: 11,
-                                fontWeight: "700",
-                              }}
-                              numberOfLines={1}
-                            >
-                              {item.isWin ? "Won" : item.gameType === "spin" ? "Played" : "Lost"}
-                            </Text>
-                          </View>
+                            {group.dateKey}
+                          </Text>
+                          <View style={{ flex: 1, height: 1, backgroundColor: "#202738" }} />
                         </View>
 
-                        {/* Right: Amounts + Date + Chevron */}
-                        <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flexShrink: 0 }}>
-                          <View style={{ alignItems: "flex-end", minWidth: 78 }}>
-                            <Text
-                              style={{
-                                color: item.isWin ? "#34D399" : "#CBD5E1",
-                                fontWeight: "800",
-                                fontSize: 13.5,
-                              }}
-                              numberOfLines={1}
-                            >
-                              {item.isWin ? `+${item.prizeAmount.toLocaleString()} ETB` : `${item.stakeAmount.toLocaleString()} ETB`}
-                            </Text>
-                            <Text style={{ color: "#64748B", fontSize: 11, marginTop: 2 }} numberOfLines={1}>
-                              Stake {item.stakeAmount.toLocaleString()} ETB
-                            </Text>
-                          </View>
-                          {width >= 1180 && (
-                            <Text style={[s.dateText, { minWidth: 92, textAlign: "right" }]} numberOfLines={1}>
-                              {formatWhen(item.created_at)}
-                            </Text>
-                          )}
-                          <Ionicons
-                            name="chevron-forward"
-                            size={15}
-                            color={isSelected ? "#00DAF3" : "#64748B"}
-                          />
+                        <View style={s.desktopMatchGrid}>
+                          {group.items.map((item) => {
+                            const isSelected =
+                              (item.gameType === "xo" && selectedGameId === item.originalData.id) ||
+                              (item.gameType === "spin" && selectedSpinId === String(item.originalData.round_id || item.originalData.id || "")) ||
+                              (item.gameType === "rps" && selectedRpsId === String(item.originalData.id));
+                            const isSpinPlay = !item.isWin && item.gameType === "spin";
+                            const badgeBg = item.isWin
+                              ? "#112D28"
+                              : isSpinPlay
+                                ? "#1E2330"
+                                : "#2C161D";
+                            const badgeIconColor = item.isWin
+                              ? "#34D399"
+                              : isSpinPlay
+                                ? "#CBD5E1"
+                                : "#F87171";
+                            const badgeIconName = item.isWin
+                              ? "emoji-events"
+                              : isSpinPlay
+                                ? "track-changes"
+                                : "cancel";
+
+                            return (
+                              <TouchableOpacity
+                                key={item.id}
+                                onPress={() => handleSelectItem(item)}
+                                activeOpacity={0.84}
+                                style={[
+                                  s.desktopGridCard,
+                                  !isDesktop && { width: "100%" },
+                                  isSelected && s.desktopGridCardSelected,
+                                ]}
+                              >
+                                <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1, minWidth: 0 }}>
+                                  <View
+                                    style={{
+                                      width: 38,
+                                      height: 38,
+                                      borderRadius: 11,
+                                      backgroundColor: badgeBg,
+                                      alignItems: "center",
+                                      justifyContent: "center",
+                                      flexShrink: 0,
+                                    }}
+                                  >
+                                    <MaterialIcons name={badgeIconName as any} size={19} color={badgeIconColor} />
+                                  </View>
+
+                                  <View style={{ flex: 1, minWidth: 0 }}>
+                                    <Text style={{ color: "#F8FAFC", fontSize: 13.5, fontWeight: "700" }} numberOfLines={1}>
+                                      {item.title}
+                                    </Text>
+                                    <Text style={{ color: "#94A3B8", fontSize: 11.5, marginTop: 2 }} numberOfLines={1}>
+                                      {`${item.subtitle} · ${formatTimeOnly(item.created_at)}`}
+                                    </Text>
+                                  </View>
+                                </View>
+
+                                <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 0 }}>
+                                  <Text
+                                    style={{
+                                      color: item.isWin ? "#14C38E" : "#F8FAFC",
+                                      fontWeight: "700",
+                                      fontSize: 13.5,
+                                      fontVariant: ["tabular-nums"],
+                                    }}
+                                  >
+                                    {item.isWin
+                                      ? `+${item.prizeAmount.toLocaleString()} ETB`
+                                      : `${item.stakeAmount.toLocaleString()} ETB`}
+                                  </Text>
+                                  <Ionicons
+                                    name="chevron-forward"
+                                    size={15}
+                                    color={isSelected ? "#00D2FF" : "#64748B"}
+                                  />
+                                </View>
+                              </TouchableOpacity>
+                            );
+                          })}
                         </View>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
+                      </View>
+                    ))}
+                </Animated.View>
 
                 {/* Pagination Controls */}
                 {totalPages > 1 && (
@@ -794,6 +968,9 @@ export default function GamesHistory() {
                       disabled={currentPage === 1}
                       onPress={() => setCurrentPage(currentPage - 1)}
                       style={[s.pageBtn, currentPage === 1 && s.pageBtnDisabled]}
+                      hitSlop={4}
+                      accessibilityRole="button"
+                      accessibilityLabel="Previous page"
                     >
                       <Ionicons name="chevron-back" size={16} color={currentPage === 1 ? "#1f2540" : "#8b93a7"} />
                     </TouchableOpacity>
@@ -805,6 +982,9 @@ export default function GamesHistory() {
                           key={pageNum}
                           onPress={() => setCurrentPage(pageNum)}
                           style={[s.pageNumberBtn, isActive && s.pageNumberBtnActive]}
+                          hitSlop={4}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Page ${pageNum}`}
                         >
                           <Text style={[s.pageNumberText, isActive && s.pageNumberTextActive]}>
                             {pageNum}
@@ -816,6 +996,9 @@ export default function GamesHistory() {
                       disabled={currentPage === totalPages}
                       onPress={() => setCurrentPage(currentPage + 1)}
                       style={[s.pageBtn, currentPage === totalPages && s.pageBtnDisabled]}
+                      hitSlop={4}
+                      accessibilityRole="button"
+                      accessibilityLabel="Next page"
                     >
                       <Ionicons name="chevron-forward" size={16} color={currentPage === totalPages ? "#1f2540" : "#8b93a7"} />
                     </TouchableOpacity>
@@ -855,6 +1038,7 @@ export default function GamesHistory() {
                       selectedRps={selectedType === "rps" ? selectedRps : null}
                       myId={myId}
                       user={user}
+                      isEN={isEN}
                       onCloseSpin={closeDetails}
                       onCloseGame={closeDetails}
                       onCloseRps={closeDetails}
@@ -876,12 +1060,15 @@ export default function GamesHistory() {
   }
 
   // ─── MOBILE VIEW LAYOUT ───
+  const isInitialHistoryLoading =
+    (loading || spinLoading || rpsLoading) && unifiedHistory.length === 0;
+
   return (
     <ScreenWrapper>
       <View style={s.rootContainer}>
-        <LinearGradient colors={["#0c0c1f", "#070714"]} style={StyleSheet.absoluteFill} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: "#0A0D14" }]} />
 
-        {/* Mobile Header */}
+        {/* Mobile Header (matches exact 40x40 rounded-12 navigation spec) */}
         <View style={s.mobileHeader}>
           <TouchableOpacity
             onPress={() => {
@@ -893,247 +1080,476 @@ export default function GamesHistory() {
                 router.replace("/(authed)/home/gameplay" as any);
               }
             }}
-            style={s.mobileBackBtn}
+            hitSlop={4}
+            style={s.mobileHeaderBtn}
+            accessibilityRole="button"
+            accessibilityLabel={isEN ? "Go back" : "ተመለስ"}
           >
-            <Ionicons name="arrow-back" size={20} color="#00daf3" />
+            <MaterialIcons name="arrow-back" size={19} color="#F8FAFC" />
           </TouchableOpacity>
-          <Text style={s.mobileTitleText}>Game History</Text>
-          <View style={{ width: 40 }} />
-        </View>
+          <Text style={s.mobileTitleText}>{isEN ? "Game History" : "የጨዋታ ታሪክ"}</Text>
+          <View style={{ position: "relative", zIndex: 300 }}>
+            <TouchableOpacity
+              onPress={() => setDropdownOpen((v) => !v)}
+              hitSlop={4}
+              style={[
+                s.mobileHeaderBtn,
+                filter !== "all" && {
+                  backgroundColor: "rgba(0, 229, 255, 0.14)",
+                  borderColor: "rgba(0, 229, 255, 0.45)",
+                },
+              ]}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel={isEN ? "Filter by outcome" : "ውጤት አጣራ"}
+            >
+              <MaterialIcons
+                name="tune"
+                size={19}
+                color={filter !== "all" ? "#00E5FF" : "#F8FAFC"}
+              />
+              {filter !== "all" && (
+                <View
+                  style={{
+                    position: "absolute",
+                    top: 6,
+                    right: 6,
+                    width: 6,
+                    height: 6,
+                    borderRadius: 3,
+                    backgroundColor: filter === "win" ? "#14C38E" : "#EF4444",
+                  }}
+                />
+              )}
+            </TouchableOpacity>
 
-        {/* Mobile Game Filter Pills: All Games (Default), XO, Spin, RPS */}
-        <View style={{ flexDirection: "row", paddingHorizontal: 16, marginTop: 12, gap: 8 }}>
-          {(
-            [
-              { id: "all", label: "All" },
-              { id: "xo", label: "XO Battles" },
-              { id: "spin", label: "Spin Wheel" },
-              { id: "rps", label: "RPS" },
-            ] as const
-          ).map((cat) => {
-            const isActive = activeGameFilter === cat.id;
-            return (
-              <TouchableOpacity
-                key={cat.id}
-                onPress={() => setActiveGameFilter(cat.id)}
-                style={{
-                  flex: 1,
-                  paddingVertical: 9,
-                  borderRadius: 12,
-                  backgroundColor: isActive ? "#00BFFF" : "rgba(255,255,255,0.04)",
-                  borderWidth: 1,
-                  borderColor: isActive ? "#00BFFF" : "rgba(255,255,255,0.08)",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-                activeOpacity={0.85}
+            {dropdownOpen && !isLargeScreen && (
+              <Modal
+                visible
+                transparent
+                animationType="none"
+                onRequestClose={() => setDropdownOpen(false)}
               >
-                <Text style={{ color: isActive ? "#fff" : "#8b93a7", fontSize: 11.5, fontWeight: "800" }}>
-                  {cat.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        {/* Combined Mobile Stat Cards */}
-        <View style={{ paddingHorizontal: 16, marginTop: 14, marginBottom: 10 }}>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-            <View style={[s.mobileStatCard, { flex: 1, minWidth: "45%" }]}>
-              <Text style={s.mobileStatLabel}>TOTAL GAMES</Text>
-              <Text style={s.mobileStatVal}>{combinedSummary.total}</Text>
-            </View>
-            <View style={[s.mobileStatCard, { flex: 1, minWidth: "45%" }]}>
-              <Text style={s.mobileStatLabel}>WIN RATE</Text>
-              <Text style={s.mobileStatVal}>{combinedSummary.winRate}%</Text>
-            </View>
-            <View style={[s.mobileStatCard, { flex: 1, minWidth: "45%" }]}>
-              <Text style={s.mobileStatLabel}>TOTAL WINS</Text>
-              <Text style={[s.mobileStatVal, { color: "#22c55e" }]}>{combinedSummary.wins}</Text>
-            </View>
-            <View style={[s.mobileStatCard, { flex: 1, minWidth: "45%" }]}>
-              <Text style={s.mobileStatLabel}>WINNINGS</Text>
-              <Text style={[s.mobileStatVal, { color: "#f5b642", fontSize: 15 }]}>
-                {combinedSummary.totalWinnings.toLocaleString()} ETB
-              </Text>
-            </View>
+                <Pressable
+                  onPress={() => setDropdownOpen(false)}
+                  style={{ flex: 1, backgroundColor: "rgba(4, 6, 12, 0.35)" }}
+                >
+                  <View
+                    style={{
+                      position: "absolute",
+                      top: 62,
+                      right: 16,
+                      minWidth: 164,
+                      backgroundColor: "#141926",
+                      borderRadius: 14,
+                      borderWidth: 1,
+                      borderColor: "#202738",
+                      padding: 5,
+                      ...(Platform.OS === "web"
+                        ? ({ boxShadow: "0 14px 32px rgba(0, 0, 0, 0.65)" } as any)
+                        : { elevation: 24 }),
+                    }}
+                  >
+                    {(
+                      [
+                        { id: "all", label: isEN ? "All results" : "ሁሉም ውጤቶች", dot: "#94A3B8" },
+                        { id: "win", label: isEN ? "Wins" : "ድል", dot: "#14C38E" },
+                        { id: "loss", label: isEN ? "Losses" : "ሽንፈት", dot: "#EF4444" },
+                      ] as const
+                    ).map((opt) => {
+                      const selected = filter === opt.id;
+                      return (
+                        <TouchableOpacity
+                          key={opt.id}
+                          onPress={() => {
+                            setFilter(opt.id);
+                            setDropdownOpen(false);
+                            setCurrentPage(1);
+                          }}
+                          style={{
+                            flexDirection: "row",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            paddingHorizontal: 10,
+                            minHeight: 40,
+                            borderRadius: 10,
+                            backgroundColor: selected ? "#1C2233" : "transparent",
+                          }}
+                        >
+                          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                            <View style={{ width: 7, height: 7, borderRadius: 3.5, backgroundColor: opt.dot }} />
+                            <Text style={{ color: selected ? "#F8FAFC" : "#94A3B8", fontSize: 12.5, fontWeight: "600" }}>
+                              {opt.label}
+                            </Text>
+                          </View>
+                          {selected && <Ionicons name="checkmark" size={14} color="#00E5FF" />}
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </Pressable>
+              </Modal>
+            )}
           </View>
         </View>
 
-        {/* Mobile Filter Bar (All, Victory, Defeat) */}
-        <View style={{ paddingHorizontal: 16, marginBottom: 12, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-          <Text style={{ color: "rgba(255,255,255,0.6)", fontSize: 11, fontWeight: "800", letterSpacing: 0.5 }}>FILTER BY</Text>
-          <View style={{ flexDirection: "row", gap: 8 }}>
-            <TouchableOpacity
-              onPress={() => setFilter("all")}
-              style={{
-                paddingHorizontal: 12,
-                paddingVertical: 5,
-                borderRadius: 12,
-                borderWidth: 1,
-                borderColor: filter === "all" ? "#00BFFF" : "rgba(255,255,255,0.1)",
-                backgroundColor: filter === "all" ? "rgba(0, 191, 255, 0.2)" : "rgba(255,255,255,0.05)",
-              }}
-              activeOpacity={0.8}
-            >
-              <Text style={{ color: filter === "all" ? "#fff" : "#8b93a7", fontSize: 11, fontWeight: "800" }}>All</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => setFilter("win")}
-              style={{
-                paddingHorizontal: 12,
-                paddingVertical: 5,
-                borderRadius: 12,
-                borderWidth: 1,
-                borderColor: filter === "win" ? "#22c55e" : "rgba(255,255,255,0.1)",
-                backgroundColor: filter === "win" ? "rgba(34, 197, 94, 0.2)" : "rgba(255,255,255,0.05)",
-              }}
-              activeOpacity={0.8}
-            >
-              <Text style={{ color: filter === "win" ? "#22c55e" : "#8b93a7", fontSize: 11, fontWeight: "800" }}>Victory</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => setFilter("loss")}
-              style={{
-                paddingHorizontal: 12,
-                paddingVertical: 5,
-                borderRadius: 12,
-                borderWidth: 1,
-                borderColor: filter === "loss" ? "#ef4444" : "rgba(255,255,255,0.1)",
-                backgroundColor: filter === "loss" ? "rgba(239, 68, 68, 0.2)" : "rgba(255,255,255,0.05)",
-              }}
-              activeOpacity={0.8}
-            >
-              <Text style={{ color: filter === "loss" ? "#ef4444" : "#8b93a7", fontSize: 11, fontWeight: "800" }}>Defeat</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* Mobile Unified Match Stream (All Games at once in chronological order) */}
-        <FlatList
-          data={filteredHistory}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 40 }}
-          ListEmptyComponent={
-            <View style={{ alignItems: "center", justifyContent: "center", paddingVertical: 48, gap: 12 }}>
-              <Ionicons name="game-controller-outline" size={44} color="#64748b" />
-              <Text style={{ color: "#94a3b8", fontSize: 14, fontWeight: "600" }}>
-                No match history recorded yet
-              </Text>
-            </View>
-          }
-          renderItem={({ item }) => {
-            return (
-              <TouchableOpacity
-                activeOpacity={0.85}
-                onPress={() => {
-                  if (item.gameType === "xo") {
-                    router.push({
-                      pathname: "/(authed)/games/[id]",
-                      params: {
-                        id: item.originalData.id,
-                        bet: String(item.originalData.bet_amount),
-                        created_at: item.originalData.created_at,
-                        moves: encodeURIComponent(JSON.stringify(item.originalData.moves || [])),
-                        p1: Array.isArray(item.originalData.players) ? item.originalData.players[0] : String(item.originalData.players),
-                        p2: Array.isArray(item.originalData.players) ? item.originalData.players[1] : "",
-                        px_name: item.originalData.px_name || item.originalData.px_num || "",
-                        po_name: item.originalData.po_name || item.originalData.po_num || "",
-                      },
-                    } as any);
-                  } else if (item.gameType === "spin" || item.gameType === "rps") {
-                    handleSelectItem(item);
-                  }
+        {isInitialHistoryLoading ? (
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 112 }} showsVerticalScrollIndicator={false}>
+            <HistorySkeleton />
+          </ScrollView>
+        ) : (
+          <ScrollView
+            style={{ flex: 1 }}
+            contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 112, gap: 14 }}
+            showsVerticalScrollIndicator={false}
+            refreshControl={
+              <RefreshControl
+                refreshing={loading || spinLoading || rpsLoading}
+                onRefresh={() => {
+                  fetchHistory();
+                  fetchSpinHistory();
+                  fetchRpsHistory();
                 }}
-                style={s.mobileMatchRowCard}
-              >
-                {/* Outcome Pill */}
-                <View style={[s.mobileOutcomePill, { borderColor: `${item.statusColor}40`, backgroundColor: `${item.statusColor}15` }]}>
-                  <Ionicons name={item.isWin ? "trophy" : item.gameType === "spin" ? "disc" : "skull"} size={12} color={item.statusColor} />
-                  <Text style={[s.mobileOutcomeText, { color: item.statusColor }]}>{item.statusLabel}</Text>
+                tintColor="#00E5FF"
+              />
+            }
+          >
+            {/* Asymmetric Split Summary Card */}
+            <View style={s.mobileSummaryCard}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1, minWidth: 0 }}>
+                <View style={{ width: 64, height: 64, alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                  <View style={{ width: 64, height: 64, transform: [{ rotate: "-90deg" }] }}>
+                    <Svg width={64} height={64} viewBox="0 0 64 64">
+                      <Circle
+                        cx={32}
+                        cy={32}
+                        r={26}
+                        fill="none"
+                        stroke="#1C2233"
+                        strokeWidth={6}
+                      />
+                      <Circle
+                        cx={32}
+                        cy={32}
+                        r={26}
+                        fill="none"
+                        stroke="#14C38E"
+                        strokeWidth={6}
+                        strokeDasharray={HISTORY_RING_CIRCUMFERENCE}
+                        strokeDashoffset={ringDashOffset}
+                        strokeLinecap="round"
+                      />
+                    </Svg>
+                  </View>
+                  <Text
+                    style={{
+                      position: "absolute",
+                      fontSize: 13,
+                      fontWeight: "700",
+                      color: "#F8FAFC",
+                      fontVariant: ["tabular-nums"],
+                    }}
+                  >
+                    {animatedWinRate}%
+                  </Text>
                 </View>
 
-                {/* Details */}
-                <View style={{ flex: 1, marginLeft: 10 }}>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={{ fontSize: 11, fontWeight: "600", color: "#94A3B8" }}>
+                    {isEN ? "Total Won" : "ጠቅላላ ሽልማት"}
+                  </Text>
+                  <Text
+                    style={{
+                      fontSize: 22,
+                      fontWeight: "800",
+                      color: "#00E5FF",
+                      fontVariant: ["tabular-nums"],
+                      marginTop: 2,
+                    }}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                  >
+                    {`${animatedTotalWon.toLocaleString()} ETB`}
+                  </Text>
+                </View>
+              </View>
+
+              <View
+                style={{
+                  alignItems: "flex-end",
+                  gap: 4,
+                  borderLeftWidth: 1,
+                  borderLeftColor: "#202738",
+                  paddingLeft: 14,
+                  flexShrink: 0,
+                }}
+              >
+                <Text style={{ fontSize: 12.5, color: "#94A3B8", fontVariant: ["tabular-nums"] }}>
+                  {isEN ? "Games: " : "ጨዋታዎች: "}
+                  <Text style={{ color: "#F8FAFC", fontWeight: "700" }}>{combinedSummary.total}</Text>
+                </Text>
+                <Text style={{ fontSize: 12.5, color: "#94A3B8", fontVariant: ["tabular-nums"] }}>
+                  {isEN ? "Wins: " : "ድሎች: "}
+                  <Text style={{ color: "#14C38E", fontWeight: "700" }}>{combinedSummary.wins}</Text>
+                </Text>
+              </View>
+            </View>
+
+            {/* Segmented Tabs: All | XO | Spin | RPS */}
+            <View style={s.mobileSegmentedBar}>
+              {(
+                [
+                  { id: "all", label: isEN ? "All" : "ሁሉም" },
+                  { id: "xo", label: "XO" },
+                  { id: "spin", label: isEN ? "Spin" : "ስፒን" },
+                  { id: "rps", label: "RPS" },
+                ] as const
+              ).map((cat) => {
+                const isActive = activeGameFilter === cat.id;
+                return (
+                  <TouchableOpacity
+                    key={cat.id}
+                    onPress={() => {
+                      setActiveGameFilter(cat.id);
+                      setCurrentPage(1);
+                    }}
+                    style={{
+                      flex: 1,
+                      minHeight: 36,
+                      borderRadius: 8,
+                      backgroundColor: isActive ? "#00E5FF" : "transparent",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      paddingHorizontal: 4,
+                    }}
+                    activeOpacity={0.85}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: isActive }}
+                  >
                     <Text
                       style={{
-                        color: item.gameBadgeColor,
-                        fontSize: 10,
-                        fontWeight: "900",
-                        backgroundColor: `${item.gameBadgeColor}20`,
-                        paddingHorizontal: 5,
-                        paddingVertical: 1,
-                        borderRadius: 4,
+                        color: isActive ? "#0A0D14" : "#94A3B8",
+                        fontSize: 13,
+                        fontWeight: "600",
                       }}
+                      numberOfLines={1}
                     >
-                      {item.gameBadge}
+                      {cat.label}
                     </Text>
-                    <Text style={{ color: "#fff", fontSize: 13, fontWeight: "700" }} numberOfLines={1}>
-                      {item.title}
-                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            {/* Date-Grouped Match Cards */}
+            <Animated.View
+              style={{
+                gap: 16,
+                opacity: listEnterAnim,
+                transform: [
+                  {
+                    translateY: listEnterAnim.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [8, 0],
+                    }),
+                  },
+                ],
+              }}
+            >
+              {groupedHistory.length === 0 ? (
+                <View style={{ alignItems: "center", justifyContent: "center", paddingVertical: 56, gap: 10 }}>
+                  <View
+                    style={{
+                      width: 52,
+                      height: 52,
+                      borderRadius: 16,
+                      backgroundColor: "#141926",
+                      borderWidth: 1,
+                      borderColor: "#202738",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <MaterialIcons name="sports-esports" size={24} color="#64748B" />
                   </View>
-                  <Text style={{ color: "rgba(255,255,255,0.6)", fontSize: 11, marginTop: 2 }} numberOfLines={1}>
-                    {item.subtitle}
+                  <Text style={{ color: "#F8FAFC", fontSize: 15, fontWeight: "700" }}>
+                    {isEN ? "No matches yet" : "ምንም ጨዋታ የለም"}
                   </Text>
-                  <Text style={{ color: "rgba(255,255,255,0.35)", fontSize: 10, marginTop: 2 }}>
-                    {formatWhen(item.created_at)}
+                  <Text style={{ color: "#94A3B8", fontSize: 12.5, textAlign: "center" }}>
+                    {isEN ? "Your completed games appear here." : "ያጠናቀቋቸው ጨዋታዎች እዚህ ይታያሉ።"}
                   </Text>
                 </View>
+              ) : (
+                groupedHistory.map((group, groupIdx) => (
+                  <View key={group.dateKey} style={{ gap: 8 }}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                      <Text
+                        style={{
+                          fontSize: 11,
+                          fontWeight: "600",
+                          letterSpacing: 0.4,
+                          textTransform: "uppercase",
+                          color: groupIdx === 0 ? "#00E5FF" : "#94A3B8",
+                        }}
+                      >
+                        {group.dateKey}
+                      </Text>
+                      <View style={{ flex: 1, height: 1, backgroundColor: "#202738" }} />
+                    </View>
 
-                {/* Amount & Arrow */}
-                <View style={{ alignItems: "flex-end" }}>
-                  <Text style={{ color: item.isWin ? "#22c55e" : "#f5b642", fontWeight: "900", fontSize: 13 }}>
-                    {item.isWin ? `+${item.prizeAmount} ETB` : `ETB ${item.stakeAmount}`}
-                  </Text>
-                  <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.3)" style={{ marginTop: 4 }} />
-                </View>
-              </TouchableOpacity>
-            );
-          }}
-        />
+                    <View style={s.mobileGroupedCard}>
+                      {group.items.map((item, idx) => {
+                        const isSpinPlay = !item.isWin && item.gameType === "spin";
+                        const badgeBg = item.isWin
+                          ? "#112D28"
+                          : isSpinPlay
+                            ? "#1E2330"
+                            : "#2C161D";
+                        const badgeIconColor = item.isWin
+                          ? "#34D399"
+                          : isSpinPlay
+                            ? "#CBD5E1"
+                            : "#F87171";
+                        const badgeIconName = item.isWin
+                          ? "emoji-events"
+                          : isSpinPlay
+                            ? "track-changes"
+                            : "cancel";
 
-        {/* Mobile Match Detail Modal (Spin & RPS) */}
+                        return (
+                          <TouchableOpacity
+                            key={item.id}
+                            activeOpacity={0.8}
+                            onPress={() => handleSelectItem(item)}
+                            style={[
+                              s.mobileGroupedRow,
+                              idx < group.items.length - 1 && {
+                                borderBottomWidth: 1,
+                                borderBottomColor: "#202738",
+                              },
+                            ]}
+                          >
+                            <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1, minWidth: 0 }}>
+                              <View
+                                style={{
+                                  width: 34,
+                                  height: 34,
+                                  borderRadius: 10,
+                                  backgroundColor: badgeBg,
+                                  alignItems: "center",
+                                  justifyContent: "center",
+                                  flexShrink: 0,
+                                }}
+                              >
+                                <MaterialIcons name={badgeIconName as any} size={18} color={badgeIconColor} />
+                              </View>
+                              <View style={{ flex: 1, minWidth: 0 }}>
+                                <Text
+                                  style={{ color: "#F8FAFC", fontSize: 13.5, fontWeight: "600" }}
+                                  numberOfLines={1}
+                                >
+                                  {item.title}
+                                </Text>
+                                <Text
+                                  style={{ color: "#94A3B8", fontSize: 11.5, marginTop: 1 }}
+                                  numberOfLines={1}
+                                >
+                                  {`${item.subtitle} · ${formatTimeOnly(item.created_at)}`}
+                                </Text>
+                              </View>
+                            </View>
+
+                            <Text
+                              style={{
+                                color: item.isWin ? "#14C38E" : "#F8FAFC",
+                                fontWeight: "700",
+                                fontSize: 13.5,
+                                fontVariant: ["tabular-nums"],
+                                flexShrink: 0,
+                              }}
+                            >
+                              {item.isWin
+                                ? `+${item.prizeAmount.toLocaleString()} ETB`
+                                : `${item.stakeAmount.toLocaleString()} ETB`}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  </View>
+                ))
+              )}
+            </Animated.View>
+          </ScrollView>
+        )}
+
+        {/* Smooth Animated Mobile Match Detail Bottom Sheet */}
         <Modal
           visible={Boolean(isDetailOpen && !isLargeScreen)}
-          animationType="slide"
-          transparent={false}
+          animationType="none"
+          transparent
           onRequestClose={closeDetails}
         >
-          <View style={{ flex: 1, backgroundColor: "#070714" }}>
-            <View style={s.mobileHeader}>
-              <TouchableOpacity
-                onPress={closeDetails}
-                style={s.mobileBackBtn}
-              >
-                <Ionicons name="arrow-back" size={20} color="#00daf3" />
-              </TouchableOpacity>
-              <Text style={s.mobileTitleText}>
-                {selectedType === "rps" ? "RPS Match Detail" : selectedType === "spin" ? "Spin Round Detail" : "Match Detail"}
-              </Text>
-              <View style={{ width: 40 }} />
-            </View>
-            <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
-              <HistoryDetailPanel
-                selectedRound={selectedType === "spin" ? selectedSpin : null}
-                selectedGame={selectedType === "xo" ? selectedGame : null}
-                selectedRps={selectedType === "rps" ? selectedRps : null}
-                myId={myId}
-                user={user}
-                onCloseSpin={() => setSelectedSpinId(null)}
-                onCloseGame={() => setSelectedGameId(null)}
-                onCloseRps={() => setSelectedRpsId(null)}
-                isSpinReplayPlaying={isSpinReplayPlaying}
-                setIsSpinReplayPlaying={setIsSpinReplayPlaying}
-                currentMoveStep={currentMoveStep}
-                setCurrentMoveStep={setCurrentMoveStep}
-                isPlayingReplay={isPlayingReplay}
-                setIsPlayingReplay={setIsPlayingReplay}
+          <Animated.View
+            style={{
+              flex: 1,
+              backgroundColor: "rgba(4, 6, 12, 0.82)",
+              justifyContent: "flex-end",
+              opacity: drawerAnim,
+            }}
+          >
+            <Pressable style={StyleSheet.absoluteFill} onPress={closeDetails} />
+            <Animated.View
+              style={{
+                backgroundColor: "#141926",
+                borderTopLeftRadius: 24,
+                borderTopRightRadius: 24,
+                borderWidth: 1,
+                borderBottomWidth: 0,
+                borderColor: "#202738",
+                maxHeight: "88%",
+                paddingTop: 12,
+                transform: [
+                  {
+                    translateY: drawerAnim.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [280, 0],
+                    }),
+                  },
+                ],
+              }}
+            >
+              <View
+                style={{
+                  width: 38,
+                  height: 4.5,
+                  borderRadius: 2.5,
+                  backgroundColor: "rgba(255, 255, 255, 0.25)",
+                  alignSelf: "center",
+                  marginBottom: 8,
+                }}
               />
-            </ScrollView>
-          </View>
+              <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
+                <HistoryDetailPanel
+                  selectedRound={selectedType === "spin" ? selectedSpin : null}
+                  selectedGame={selectedType === "xo" ? selectedGame : null}
+                  selectedRps={selectedType === "rps" ? selectedRps : null}
+                  myId={myId}
+                  user={user}
+                  isEN={isEN}
+                  onCloseSpin={closeDetails}
+                  onCloseGame={closeDetails}
+                  onCloseRps={closeDetails}
+                  isSpinReplayPlaying={isSpinReplayPlaying}
+                  setIsSpinReplayPlaying={setIsSpinReplayPlaying}
+                  currentMoveStep={currentMoveStep}
+                  setCurrentMoveStep={setCurrentMoveStep}
+                  isPlayingReplay={isPlayingReplay}
+                  setIsPlayingReplay={setIsPlayingReplay}
+                />
+              </ScrollView>
+            </Animated.View>
+          </Animated.View>
         </Modal>
       </View>
       <NotificationsPopover visible={notificationsVisible} onClose={() => setNotificationsVisible(false)} onUnreadCountChange={setUnreadCount} />
@@ -1142,7 +1558,7 @@ export default function GamesHistory() {
 }
 
 const s = StyleSheet.create({
-  rootContainer: { flex: 1, backgroundColor: "#060613" },
+  rootContainer: { flex: 1, backgroundColor: "#0A0D14" },
 
   // Header Style (Same as gameplay header)
   header: {
@@ -1502,29 +1918,30 @@ const s = StyleSheet.create({
   filterDropdown: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#12172a",
-    borderRadius: 16,
+    backgroundColor: "#141926",
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#1f2540",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    borderColor: "#202738",
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    minHeight: 40,
     gap: 8,
     cursor: "pointer",
   } as any,
-  filterDropdownText: { color: "#fff", fontSize: 13, fontWeight: "700", fontFamily: "Inter, sans-serif" },
+  filterDropdownText: { color: "#F8FAFC", fontSize: 13, fontWeight: "700", fontFamily: "Inter, sans-serif" },
   dropdownMenu: {
     position: "absolute",
-    top: 52,
+    top: 48,
     right: 0,
-    backgroundColor: "#0F172A",
+    backgroundColor: "#141926",
     borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: "#1E293B",
-    width: 155,
+    borderWidth: 1,
+    borderColor: "#202738",
+    width: 164,
     padding: 6,
     zIndex: 1001,
     ...(Platform.OS === "web" ? {
-      boxShadow: "0 10px 30px rgba(0, 0, 0, 0.7)",
+      boxShadow: "0 14px 32px rgba(0, 0, 0, 0.65)",
     } as any : {
       elevation: 20,
     }),
@@ -1540,7 +1957,7 @@ const s = StyleSheet.create({
     cursor: "pointer",
   } as any,
   dropdownItemActive: {
-    backgroundColor: "rgba(0, 191, 255, 0.12)",
+    backgroundColor: "#1C2233",
   },
   dropdownItemText: { color: "#94A3B8", fontSize: 13, fontWeight: "700", fontFamily: "Inter, sans-serif" },
   dropdownItemTextActive: { color: "#FFFFFF", fontWeight: "800" },
@@ -1748,11 +2165,11 @@ const s = StyleSheet.create({
   detailMetaVal: { color: "#fff", fontSize: 11, fontWeight: "800", marginTop: 4, fontFamily: "Inter, sans-serif" },
 
   // Pagination Controls
-  paginationRow: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 8, marginTop: 14 },
+  paginationRow: { flexDirection: "row", justifyContent: "center", alignItems: "center", flexWrap: "wrap", gap: 8, marginTop: 14 },
   pageBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
+    width: 36,
+    height: 36,
+    borderRadius: 10,
     backgroundColor: "#12172a",
     borderWidth: 1,
     borderColor: "#1f2540",
@@ -1761,18 +2178,18 @@ const s = StyleSheet.create({
   },
   pageBtnDisabled: { opacity: 0.4 },
   pageNumberBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
+    width: 36,
+    height: 36,
+    borderRadius: 10,
     backgroundColor: "#12172a",
     borderWidth: 1,
     borderColor: "#1f2540",
     alignItems: "center",
     justifyContent: "center",
   },
-  pageNumberBtnActive: { backgroundColor: "#00BFFF", borderColor: "#00BFFF" },
+  pageNumberBtnActive: { backgroundColor: "#00D2FF", borderColor: "#00D2FF" },
   pageNumberText: { color: "#8b93a7", fontSize: 11, fontWeight: "700", fontFamily: "Inter, sans-serif" },
-  pageNumberTextActive: { color: "#ffffff" },
+  pageNumberTextActive: { color: "#0A0D14", fontWeight: "900" },
 
   emptyState: { padding: 40, alignItems: "center" },
   emptyStateText: { color: "rgba(255,255,255,0.4)", fontWeight: "bold", fontSize: 13, fontFamily: "Inter, sans-serif" },
@@ -1861,23 +2278,144 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    height: 60,
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(255,255,255,0.05)",
+    paddingTop: 14,
+    paddingBottom: 12,
     paddingHorizontal: 16,
   },
-  mobileBackBtn: { padding: 8 },
-  mobileTitleText: { color: "#fff", fontSize: 18, fontWeight: "900", fontFamily: "Inter, sans-serif" },
+  mobileHeaderBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: "#141926",
+    borderWidth: 1,
+    borderColor: "#202738",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  mobileBackBtn: { width: 40, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  mobileTitleText: { color: "#F8FAFC", fontSize: 18, fontWeight: "700", flexShrink: 1 },
+  desktopSummaryCard: {
+    backgroundColor: "#141926",
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "#202738",
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 20,
+  },
+  desktopSummaryMetricsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 24,
+    borderLeftWidth: 1,
+    borderLeftColor: "#202738",
+    paddingLeft: 24,
+    flexShrink: 0,
+  },
+  desktopMetricCol: {
+    alignItems: "flex-end",
+    gap: 2,
+  },
+  desktopMetricLabel: {
+    color: "#94A3B8",
+    fontSize: 11.5,
+    fontWeight: "600",
+  },
+  desktopMetricValue: {
+    color: "#F8FAFC",
+    fontSize: 18,
+    fontWeight: "800",
+    fontVariant: ["tabular-nums"],
+  },
+  desktopSegmentedBar: {
+    flexDirection: "row",
+    gap: 6,
+    padding: 4,
+    backgroundColor: "#141926",
+    borderWidth: 1,
+    borderColor: "#202738",
+    borderRadius: 12,
+    alignSelf: "flex-start",
+  },
+  desktopSegmentedPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    minHeight: 36,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+  },
+  desktopMatchGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+  },
+  desktopGridCard: {
+    width: "49.2%",
+    backgroundColor: "#141926",
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#202738",
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  desktopGridCardSelected: {
+    backgroundColor: "rgba(0, 210, 255, 0.08)",
+    borderColor: "rgba(0, 210, 255, 0.45)",
+  },
+  mobileSummaryCard: {
+    backgroundColor: "#141926",
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "#202738",
+    padding: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 14,
+  },
+  mobileSegmentedBar: {
+    flexDirection: "row",
+    gap: 4,
+    padding: 4,
+    backgroundColor: "#141926",
+    borderWidth: 1,
+    borderColor: "#202738",
+    borderRadius: 12,
+  },
+  mobileGroupedCard: {
+    backgroundColor: "#141926",
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "#202738",
+    overflow: "hidden",
+  },
+  mobileGroupedRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    gap: 12,
+  },
   mobileMatchRowCard: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: "#12172a",
+    backgroundColor: "#141926",
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "#1f2540",
-    padding: 16,
-    marginBottom: 12,
+    borderColor: "#202738",
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginBottom: 10,
   },
   mobileOutcomePill: {
     flexDirection: "row",

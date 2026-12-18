@@ -1,30 +1,72 @@
-import React, { useEffect, useState, useRef } from 'react';
-import { Modal, View, Text, TouchableOpacity, StyleSheet, Animated, Easing, Dimensions, ActivityIndicator, Image as RNImage } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import React, { useEffect, useState, useRef, useCallback } from 'react';
+import { Modal, View, Text, TouchableOpacity, StyleSheet, Animated, Easing, ActivityIndicator, Image as RNImage, Pressable, Platform, useWindowDimensions } from 'react-native';
 import { useAuth } from '../context/authContext';
 import { BlurView } from 'expo-blur';
 import Svg, { Circle } from 'react-native-svg';
+import { useReducedMotion } from '../lib/motion/useReducedMotion';
+import { API_URL } from '../config';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 // Emil Kowalski easing curve
 const easeOut = Easing.bezier(0.23, 1, 0.32, 1);
 const CIRCLE_RADIUS = 16;
 const CIRCLE_CIRCUMFERENCE = 2 * Math.PI * CIRCLE_RADIUS;
 
-export default function PromotionPopup({ config, visible, onClose }: { config: any; visible: boolean; onClose: () => void }) {
-  const { fixUrl } = useAuth();
+const ANON_SESSION_KEY = `web_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+
+export default function PromotionPopup({
+  config,
+  visible,
+  onClose,
+  queueIndex = 0,
+  queueTotal = 1,
+}: {
+  config: any;
+  visible: boolean;
+  onClose: () => void;
+  queueIndex?: number;
+  queueTotal?: number;
+}) {
+  const { fixUrl, user, token } = useAuth();
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+  const reduceMotion = useReducedMotion();
   const [imageLoaded, setImageLoaded] = useState(false);
   const [imageError, setImageError] = useState(false);
   const [countdown, setCountdown] = useState(10);
   const [imgAspect, setImgAspect] = useState(1); // default square, updated on load
-  
+
   const timerAnim = useRef(new Animated.Value(1)).current;
   const enterAnim = useRef(new Animated.Value(0)).current;
+  const openedAtRef = useRef<number>(Date.now());
+  const viewSentForIdRef = useRef<string | null>(null);
+  const endSentForIdRef = useRef<string | null>(null);
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const closingRef = useRef(false);
 
   const displayDuration = Number(config?.display_duration || 10);
   const duration = displayDuration * 1000;
+
+  const trackEvent = useCallback(
+    (eventType: 'view' | 'complete' | 'dismiss', watchSeconds = 0) => {
+      const popupId = config?.id;
+      if (!popupId) return;
+      const viewerKey = user?.id ? `user:${user.id}` : ANON_SESSION_KEY;
+      fetch(`${API_URL}/promo-popup/${encodeURIComponent(String(popupId))}/track`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          event_type: eventType,
+          watch_seconds: Math.max(0, Math.round(watchSeconds)),
+          viewer_key: viewerKey,
+        }),
+      }).catch(() => {});
+    },
+    [config?.id, user?.id, token],
+  );
 
   // Measure real image dimensions to set correct aspect ratio
   useEffect(() => {
@@ -40,19 +82,71 @@ export default function PromotionPopup({ config, visible, onClose }: { config: a
     }
   }, [config?.image_url]);
 
+  const finishAndClose = useCallback((reason: 'complete' | 'dismiss') => {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    if (intervalRef.current) {
+      clearInterval(intervalRef.current);
+      intervalRef.current = null;
+    }
+    try {
+      timerAnim.stopAnimation();
+    } catch {}
+    if (config?.id && endSentForIdRef.current !== String(config.id)) {
+      endSentForIdRef.current = String(config.id);
+      const elapsedSec = Math.max(0, Math.round((Date.now() - openedAtRef.current) / 1000));
+      trackEvent(reason, reason === 'complete' ? displayDuration : elapsedSec);
+    }
+    if (reduceMotion) {
+      onClose();
+      return;
+    }
+    let closed = false;
+    const finalize = () => {
+      if (closed) return;
+      closed = true;
+      onClose();
+    };
+    const fallbackTimer = setTimeout(finalize, 220);
+    Animated.timing(enterAnim, {
+      toValue: 0,
+      duration: 150,
+      easing: Easing.bezier(0.32, 0.72, 0, 1), // Fast exit
+      useNativeDriver: Platform.OS !== 'web',
+    }).start(() => {
+      clearTimeout(fallbackTimer);
+      finalize();
+    });
+  }, [config?.id, displayDuration, trackEvent, reduceMotion, enterAnim, timerAnim, onClose]);
+
+  const handleClose = useCallback(() => {
+    finishAndClose('dismiss');
+  }, [finishAndClose]);
+
   useEffect(() => {
     if (visible && config) {
+      closingRef.current = false;
       setImageLoaded(false);
       setImageError(false);
-      
+      openedAtRef.current = Date.now();
+      endSentForIdRef.current = null;
+      if (config.id && viewSentForIdRef.current !== `${config.id}:${queueIndex}`) {
+        viewSentForIdRef.current = `${config.id}:${queueIndex}`;
+        trackEvent('view', 0);
+      }
+
       // Animate entry: opacity from 0 -> 1, scale from 0.95 -> 1
-      enterAnim.setValue(0);
-      Animated.timing(enterAnim, {
-        toValue: 1,
-        duration: 350,
-        easing: easeOut,
-        useNativeDriver: true,
-      }).start();
+      if (reduceMotion) {
+        enterAnim.setValue(1);
+      } else {
+        enterAnim.setValue(0);
+        Animated.timing(enterAnim, {
+          toValue: 1,
+          duration: 280,
+          easing: easeOut,
+          useNativeDriver: Platform.OS !== 'web',
+        }).start();
+      }
 
       // Animate progress circle
       timerAnim.setValue(1);
@@ -60,38 +154,47 @@ export default function PromotionPopup({ config, visible, onClose }: { config: a
         toValue: 0,
         duration: duration,
         easing: Easing.linear,
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS !== 'web',
       }).start();
 
       // Countdown tick
-      setCountdown(displayDuration);
-      const interval = setInterval(() => {
-        setCountdown(prev => {
-          if (prev <= 1) {
-            clearInterval(interval);
-            handleClose();
-            return 0;
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+        intervalRef.current = null;
+      }
+      let remaining = displayDuration;
+      setCountdown(remaining);
+      intervalRef.current = setInterval(() => {
+        remaining -= 1;
+        if (remaining <= 0) {
+          if (intervalRef.current) {
+            clearInterval(intervalRef.current);
+            intervalRef.current = null;
           }
-          return prev - 1;
-        });
+          setCountdown(0);
+          finishAndClose('complete');
+        } else {
+          setCountdown(remaining);
+        }
       }, 1000);
 
       return () => {
-        clearInterval(interval);
+        if (intervalRef.current) {
+          clearInterval(intervalRef.current);
+          intervalRef.current = null;
+        }
       };
     }
-  }, [visible, config]);
+  }, [visible, config?.id, queueIndex]);
 
-  const handleClose = () => {
-    Animated.timing(enterAnim, {
-      toValue: 0,
-      duration: 200,
-      easing: Easing.bezier(0.32, 0.72, 0, 1), // Fast exit
-      useNativeDriver: true,
-    }).start(() => {
-      onClose();
-    });
-  };
+  useEffect(() => {
+    if (!visible || Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') handleClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [visible, handleClose]);
 
   if (!visible || !config || !config.image_url) return null;
 
@@ -103,10 +206,10 @@ export default function PromotionPopup({ config, visible, onClose }: { config: a
   });
 
   const fullImageUrl = fixUrl(config.image_url) || "";
-  const isDesktop = SCREEN_WIDTH > 768;
+  const isDesktop = screenWidth > 768;
   // Use most of the screen but leave padding
-  const maxWidth = isDesktop ? Math.min(640, SCREEN_WIDTH * 0.6) : SCREEN_WIDTH * 0.92;
-  const maxHeight = isDesktop ? SCREEN_HEIGHT * 0.8 : SCREEN_HEIGHT * 0.75;
+  const maxWidth = isDesktop ? Math.min(640, screenWidth * 0.6) : screenWidth * 0.92;
+  const maxHeight = isDesktop ? screenHeight * 0.8 : screenHeight * 0.75;
 
   // Calculate container dimensions dynamically preserving image aspect ratio and fitting within bounds
   let calculatedWidth = maxWidth;
@@ -121,8 +224,14 @@ export default function PromotionPopup({ config, visible, onClose }: { config: a
     <Modal visible={true} transparent animationType="none" onRequestClose={handleClose}>
       <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFill}>
         <View style={styles.overlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={handleClose}
+            accessibilityRole="button"
+            accessibilityLabel="Close promotion"
+          />
           <Animated.View style={[styles.container, { transform: [{ scale }], opacity, width: calculatedWidth, height: calculatedHeight }]}>
-            
+
             {/* The Image is the main focal point — shown in FULL without cropping */}
             <View style={[styles.imageWrapper, { width: calculatedWidth, height: calculatedHeight }]}>
               {!imageLoaded && (
@@ -144,15 +253,21 @@ export default function PromotionPopup({ config, visible, onClose }: { config: a
               />
             </View>
 
-            {/* Circular Close Button with Timer */}
-            <TouchableOpacity style={styles.closeButton} onPress={handleClose} activeOpacity={0.8}>
+            {/* Single Circular Countdown Ring & Close Button */}
+            <TouchableOpacity
+              style={styles.closeButton}
+              onPress={handleClose}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel={`Close promotion (${countdown}s remaining)`}
+            >
               <View style={styles.svgWrapper}>
                 <Svg width="40" height="40" viewBox="0 0 40 40" style={{ transform: [{ rotate: '-90deg' }] }}>
                   <Circle
                     cx="20"
                     cy="20"
                     r={CIRCLE_RADIUS}
-                    stroke="rgba(255,255,255,0.2)"
+                    stroke="rgba(255,255,255,0.22)"
                     strokeWidth="3"
                     fill="none"
                   />
@@ -160,7 +275,7 @@ export default function PromotionPopup({ config, visible, onClose }: { config: a
                     cx="20"
                     cy="20"
                     r={CIRCLE_RADIUS}
-                    stroke="#ffffff"
+                    stroke="#00D2FF"
                     strokeWidth="3"
                     fill="none"
                     strokeDasharray={CIRCLE_CIRCUMFERENCE}
@@ -169,10 +284,31 @@ export default function PromotionPopup({ config, visible, onClose }: { config: a
                   />
                 </Svg>
                 <View style={styles.closeIcon}>
-                  <Ionicons name="close" size={18} color="#fff" />
+                  <Text style={styles.countdownNum}>{countdown}s</Text>
                 </View>
               </View>
             </TouchableOpacity>
+
+            {/* Clear close × indicator on top-left so dismiss is immediately obvious */}
+            <TouchableOpacity
+              style={styles.dismissPill}
+              onPress={handleClose}
+              activeOpacity={0.82}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Dismiss promotion"
+            >
+              <Text style={styles.dismissPillText}>×</Text>
+            </TouchableOpacity>
+
+            {/* Subtle slide indicator only when multiple active promos exist */}
+            {queueTotal > 1 && (
+              <View style={styles.queueBadge}>
+                <Text style={styles.queueBadgeText}>
+                  {queueIndex + 1} / {queueTotal}
+                </Text>
+              </View>
+            )}
 
           </Animated.View>
         </View>
@@ -204,22 +340,42 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  image: {
-  },
+  image: {},
   loader: {
     position: 'absolute',
     alignSelf: 'center',
   },
   closeButton: {
     position: 'absolute',
-    top: 16,
-    right: 16,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(0,0,0,0.4)',
+    top: 14,
+    right: 14,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(0,0,0,0.52)',
     justifyContent: 'center',
     alignItems: 'center',
+    zIndex: 10,
+  },
+  dismissPill: {
+    position: 'absolute',
+    top: 14,
+    left: 14,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(10, 13, 20, 0.72)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.18)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 10,
+  },
+  dismissPillText: {
+    color: '#F1F5F9',
+    fontSize: 18,
+    fontWeight: '700',
+    lineHeight: 20,
   },
   svgWrapper: {
     width: 40,
@@ -229,5 +385,28 @@ const styles = StyleSheet.create({
   },
   closeIcon: {
     position: 'absolute',
-  }
+  },
+  countdownNum: {
+    color: '#F1F5F9',
+    fontSize: 11,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+  },
+  queueBadge: {
+    position: 'absolute',
+    bottom: 14,
+    left: 14,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 9999,
+    backgroundColor: 'rgba(10, 13, 20, 0.72)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.16)',
+  },
+  queueBadgeText: {
+    color: '#F1F5F9',
+    fontSize: 11,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
 });

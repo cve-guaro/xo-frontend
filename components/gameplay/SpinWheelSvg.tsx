@@ -48,20 +48,21 @@ export function SpinWheelSvg({
           { value: "20%", sub: "Bonus", color: "#22c55e", angle: 72 },
         ];
 
+  const gradId = `wheelGlow_${React.useId().replace(/[^a-zA-Z0-9_]/g, "")}`;
   let accumulatedAngle = 0;
 
   return (
     <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ opacity: faded ? 0.35 : 1 }}>
       {!faded && (
         <Defs>
-          <RadialGradient id="wheelGlow" cx="50%" cy="50%" r="50%" fx="50%" fy="50%">
+          <RadialGradient id={gradId} cx="50%" cy="50%" r="50%" fx="50%" fy="50%">
             <Stop offset="0%" stopColor="#7c3aed" stopOpacity={0.4} />
             <Stop offset="70%" stopColor="#7c3aed" stopOpacity={0.1} />
             <Stop offset="100%" stopColor="#7c3aed" stopOpacity={0} />
           </RadialGradient>
         </Defs>
       )}
-      {!faded && <Circle cx={cx} cy={cy} r={r * 1.35} fill="url(#wheelGlow)" />}
+      {!faded && <Circle cx={cx} cy={cy} r={r * 1.35} fill={`url(#${gradId})`} />}
       <G>
         {sectors.map((sec, idx) => {
           const startAngle = accumulatedAngle;

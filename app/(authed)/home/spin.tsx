@@ -47,6 +47,7 @@ import { SpinRulesModal } from "../../../components/spin/SpinRulesModal";
 import { SpeakingWaveAnimation, AnimatedUserMicButton } from "../../../components/spin/VoiceMicControls";
 import { voiceService } from "../../../lib/voiceService";
 import { useBackgroundMusic } from "../../../context/BackgroundMusicProvider";
+import { useReducedMotion } from "../../../lib/motion";
 import {
   playWinSound,
   playLossSound,
@@ -188,14 +189,19 @@ function SpinResultModal({
 }) {
   const enterAnim = useRef(new Animated.Value(0)).current;
   const isAM = language === "am";
+  const reducedMotion = useReducedMotion();
 
   useEffect(() => {
-    Animated.timing(enterAnim, {
-      toValue: 1,
-      duration: 280,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: Platform.OS !== "web",
-    }).start();
+    if (reducedMotion) {
+      enterAnim.setValue(1);
+    } else {
+      Animated.timing(enterAnim, {
+        toValue: 1,
+        duration: 280,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: Platform.OS !== "web",
+      }).start();
+    }
 
     if (isMyWin) {
       playWinFanfare();
@@ -203,7 +209,7 @@ function SpinResultModal({
     } else {
       playLoseSound();
     }
-  }, [enterAnim, isMyWin]);
+  }, [enterAnim, isMyWin, reducedMotion]);
 
   const modalScale = enterAnim.interpolate({
     inputRange: [0, 1],
@@ -244,24 +250,25 @@ function SpinResultModal({
           alignItems: "center",
         }}
       >
-        {/* Close Button */}
+        {/* Close Button (>=44px target) */}
         <TouchableOpacity
           onPress={onLeave}
           style={{
             position: "absolute",
-            top: 14,
-            right: 14,
-            width: 32,
-            height: 32,
-            borderRadius: 16,
+            top: 10,
+            right: 10,
+            width: 44,
+            height: 44,
+            borderRadius: 22,
             alignItems: "center",
             justifyContent: "center",
             backgroundColor: "rgba(255, 255, 255, 0.08)",
           }}
           activeOpacity={0.7}
+          accessibilityRole="button"
           accessibilityLabel={isAM ? "ዝጋ" : "Close result"}
         >
-          <Ionicons name="close" size={17} color="#FFFFFF" />
+          <Ionicons name="close" size={18} color="#FFFFFF" />
         </TouchableOpacity>
 
         {/* Centered Status Seal Badge */}
@@ -313,6 +320,9 @@ function SpinResultModal({
 
         {/* Hero Amount */}
         <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.72}
           style={{
             color: "#FFFFFF",
             fontSize: 38,
@@ -377,14 +387,14 @@ function SpinResultModal({
               flex: 1,
               height: 46,
               borderRadius: 12,
-              backgroundColor: isMyWin ? "#22C55E" : "#EF4444",
+              backgroundColor: "#00D2FF",
               alignItems: "center",
               justifyContent: "center",
             }}
             accessibilityRole="button"
             accessibilityLabel={isAM ? "እንደገና ተጫወት" : "Play again"}
           >
-            <Text style={{ color: isMyWin ? "#07090E" : "#FFFFFF", fontSize: 13.5, fontWeight: "800" }}>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: "#04131A", fontSize: 13.5, fontWeight: "800" }}>
               {isAM ? "እንደገና ተጫወት" : "Play again"}
             </Text>
           </TouchableOpacity>
@@ -405,7 +415,7 @@ function SpinResultModal({
             accessibilityRole="button"
             accessibilityLabel={isAM ? "ውጣ" : "Leave room"}
           >
-            <Text style={{ color: "#CBD5E1", fontSize: 13.5, fontWeight: "700" }}>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: "#CBD5E1", fontSize: 13.5, fontWeight: "700" }}>
               {isAM ? "ውጣ" : "Leave"}
             </Text>
           </TouchableOpacity>
@@ -476,14 +486,15 @@ function markJoinNonceConsumed(nonce?: string) {
 export default function SpinGameScreen() {
   const router = useRouter();
   const { width: screenW, height: screenH } = useWindowDimensions();
+  const isDesktop = Platform.OS === "web" && screenW >= 900;
   const isCompactScreen = screenH < 740;
   // Dynamic mobile wheel sizing: precisely scales so header, pot, wheel, stake controls, and players bar fit comfortably
-  const availableWheelH = Math.max(200, screenH - 360);
+  const availableWheelH = Math.max(190, screenH - 380);
   const mobileWheelSize = Math.max(
-    210,
+    200,
     Math.min(
       screenW - 36,
-      Math.min(isCompactScreen ? 260 : 310, availableWheelH)
+      Math.min(isCompactScreen ? 250 : 300, availableWheelH)
     )
   );
   const { token, user, refreshProfile, language, switchLanguage, setLanguage, showAlert } = useAuth();
@@ -495,7 +506,7 @@ export default function SpinGameScreen() {
   }, [user?.available_balance]);
 
   const balance = Math.max(0, serverBalance + localBalanceDelta);
-  const { mode, stake, roundId, joinNonce } = useLocalSearchParams<{ mode?: string; stake?: string; roundId?: string; joinNonce?: string }>();
+  const { mode, stake, roundId, joinNonce, autoJoin } = useLocalSearchParams<{ mode?: string; stake?: string; roundId?: string; joinNonce?: string; autoJoin?: string }>();
   const { ensureConnected, emitAck, onMessage, send } = useSocket();
 
   const { isPlaying: bgMusicPlaying, muteMusic } = useBackgroundMusic();
@@ -541,7 +552,8 @@ export default function SpinGameScreen() {
     setIsSpinning(false);
     isSpinningRef.current = false;
 
-    // Show celebration on the wheel board first!
+    // Show celebration ONLY after wheel rotation finishes!
+    setRound(prev => prev ? { ...prev, status: "resolved" } : prev);
     if (pendingResultDataRef.current) {
       const res = pendingResultDataRef.current;
       setResultData(res);
@@ -725,8 +737,10 @@ export default function SpinGameScreen() {
     const cx = currentWheelSize / 2;
     const cy = currentWheelSize / 2;
     const radius = currentWheelSize * 0.32;
-    const rx = cx + Math.cos(targetMidAngle) * radius;
-    const ry = cy + Math.sin(targetMidAngle) * radius;
+    const rawRx = cx + Math.cos(targetMidAngle) * radius;
+    const rawRy = cy + Math.sin(targetMidAngle) * radius;
+    const rx = Math.max(52, Math.min(currentWheelSize - 70, rawRx));
+    const ry = Math.max(24, Math.min(currentWheelSize - 24, rawRy));
 
     const playerIdx = allPlayers.findIndex((p: any) => String(p.userId) === pid);
     const pal = getPlayerPalette(player, playerIdx >= 0 ? playerIdx : 0, user?.id);
@@ -745,7 +759,7 @@ export default function SpinGameScreen() {
     setTimeout(() => {
       setReactions(prev => prev.filter(r => r.id !== reactionId));
     }, 1250);
-  }, [mobileWheelSize, ribbonBumpAnim, user]);
+  }, [isDesktop, screenW, mobileWheelSize, ribbonBumpAnim, user]);
 
   const showTopBanner = useCallback((type: "info" | "warning" | "error" | "success", message: string) => {
     if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
@@ -837,20 +851,19 @@ export default function SpinGameScreen() {
   }, [speakingUsers]);
 
   const toggleMutePlayer = useCallback((targetUserId: string) => {
-    setMutedPlayers(prev => {
-      const next = new Set(prev);
-      const isCurrentlyMuted = next.has(targetUserId);
-      const nextMuted = !isCurrentlyMuted;
-      if (isCurrentlyMuted) {
-        next.delete(targetUserId);
-        showTopBanner("info", language === "am" ? "ተጫዋቹ ድምፅ ተከፍቷል" : "Player unmuted");
-      } else {
-        next.add(targetUserId);
-        showTopBanner("info", language === "am" ? "ተጫዋቹን አጥፍተዋል (ለእርስዎ ብቻ ድምፅ አይሰማም)" : "Player muted for you");
-      }
-      voiceService.muteRemoteUser(targetUserId, nextMuted);
-      return next;
-    });
+    const next = new Set(mutedPlayersRef.current);
+    const isCurrentlyMuted = next.has(targetUserId);
+    const nextMuted = !isCurrentlyMuted;
+    if (isCurrentlyMuted) {
+      next.delete(targetUserId);
+      showTopBanner("info", language === "am" ? "ተጫዋቹ ድምፅ ተከፍቷል" : "Player unmuted");
+    } else {
+      next.add(targetUserId);
+      showTopBanner("info", language === "am" ? "ተጫዋቹን አጥፍተዋል (ለእርስዎ ብቻ ድምፅ አይሰማም)" : "Player muted for you");
+    }
+    mutedPlayersRef.current = next;
+    setMutedPlayers(next);
+    voiceService.muteRemoteUser(targetUserId, nextMuted);
   }, [language, showTopBanner]);
 
   const startRecording = useCallback(async () => {
@@ -909,8 +922,6 @@ export default function SpinGameScreen() {
       stopRecording();
     };
   }, [screenState, micMuted, startRecording, stopRecording]);
-
-  const isDesktop = Platform.OS === "web" && screenW >= 900;
 
   // ── Redirect fallback if no active round and browse state ───────────
   // Skip redirect if `mode` param is present — the auto-join effect hasn't fired yet.
@@ -980,8 +991,24 @@ export default function SpinGameScreen() {
           }
           break;
 
+        case "spin:room_state":
+          if (payload?.roundId && (!roundRef.current || roundRef.current.roundId === payload.roundId)) {
+            setRound(prev => {
+              // Keep spinning status if animation is still active so winner isn't revealed early
+              const status = isSpinningRef.current ? "spinning" : payload.status;
+              return { ...(payload as RoundState), status };
+            });
+            if (typeof payload.countdown === "number" && payload.countdown > 0) {
+              targetEndTimeRef.current = Date.now() + payload.countdown * 1000;
+              setCountdown(payload.countdown);
+            }
+          }
+          break;
+
         case "spin:player_joined":
-          triggerBetReaction({ userId: payload.userId, username: payload.username }, Number(payload.stake) || 100);
+          if (roundRef.current?.mode !== "5_PLAYER") {
+            triggerBetReaction({ userId: payload.userId, username: payload.username }, Number(payload.stake) || 100);
+          }
           setRound(prev => {
             if (!prev || prev.roundId !== payload.roundId) return prev;
             if (prev.players.some(p => p.userId === payload.userId)) return prev;
@@ -1055,17 +1082,20 @@ export default function SpinGameScreen() {
             } as RoundState;
           });
           // Start 3-2-1 pre-spin countdown
-          setPreSpinCountdown(3);
+          let preSpinRemaining = 3;
+          setPreSpinCountdown(preSpinRemaining);
           if (preSpinTimerRef.current) clearInterval(preSpinTimerRef.current);
           preSpinTimerRef.current = setInterval(() => {
-            setPreSpinCountdown(prev => {
-              if (prev === null || prev <= 1) {
+            preSpinRemaining -= 1;
+            if (preSpinRemaining <= 0) {
+              if (preSpinTimerRef.current) {
                 clearInterval(preSpinTimerRef.current);
                 preSpinTimerRef.current = null;
-                return null;
               }
-              return prev - 1;
-            });
+              setPreSpinCountdown(null);
+            } else {
+              setPreSpinCountdown(preSpinRemaining);
+            }
           }, 1000);
           break;
 
@@ -1084,9 +1114,11 @@ export default function SpinGameScreen() {
           isSpinningRef.current = true;
           setIsSpinning(true);
           setScreenState("spinning");
+          if (!roundRef.current || roundRef.current.roundId === payload.roundId) {
+            playSpinLoop();
+          }
           setRound(r => {
             if (r && r.roundId !== payload.roundId) return r;
-            playSpinLoop();
             return {
               ...(r || { roundId: payload.roundId, configId: 0, betAmount: 10, maxPlayers: 5, roomName: "Spin Room", countdown: 0, mode: "RAIL" }),
               status: "spinning",
@@ -1096,31 +1128,30 @@ export default function SpinGameScreen() {
           break;
 
         case "spin:result":
-          setRound(prev => {
-            if (prev && prev.roundId !== payload.roundId) return prev;
-            return {
-              ...(prev || { roundId: payload.roundId, configId: 0, betAmount: 10, maxPlayers: 5, roomName: "Spin Room", countdown: 0, mode: "RAIL", players: [] }),
-              status: "resolved",
-            } as RoundState;
-          });
-
           const roundResult = {
             winnerId: payload.winnerId,
             winnerName: payload.winnerName,
             prizeAmount: payload.prizeAmount,
           };
 
-          // If the wheel is still in motion, queue the result so the pointer visibly lands FIRST!
+          // If the wheel is still in motion, defer resolved status & result overlay until rotation finishes!
           if (isSpinningRef.current) {
             pendingResultDataRef.current = roundResult;
           } else {
+            setRound(prev => {
+              if (prev && prev.roundId !== payload.roundId) return prev;
+              return {
+                ...(prev || { roundId: payload.roundId, configId: 0, betAmount: 10, maxPlayers: 5, roomName: "Spin Room", countdown: 0, mode: "RAIL", players: [] }),
+                status: "resolved",
+              } as RoundState;
+            });
             const curId = payload.roundId || roundRef.current?.roundId;
             if (!curId || resultShownRoundIdRef.current !== curId) {
               if (curId) resultShownRoundIdRef.current = curId;
               stopSpinLoop();
               setResultData(roundResult);
               setScreenState("result");
-              const isUserInRound = round?.players.some(p => p.userId === user?.id);
+              const isUserInRound = (roundRef.current?.players || []).some(p => p.userId === user?.id);
               if (isUserInRound) {
                 if (payload.winnerId === user?.id) {
                   playWin();
@@ -1171,6 +1202,8 @@ export default function SpinGameScreen() {
           setError("Room cancelled: " + (payload.reason || "Not enough players"));
           setScreenState("browse");
           setRound(null);
+          setCountdown(0);
+          targetEndTimeRef.current = null;
           setIsSpinning(false);
           setWinningSlice(null);
           setPendingWinnerId(null);
@@ -1212,7 +1245,12 @@ export default function SpinGameScreen() {
               const blob = new Blob([chunk], { type: "audio/webm;codecs=opus" });
               const url = URL.createObjectURL(blob);
               const audio = new Audio(url);
-              audio.play().catch(() => {});
+              const cleanupUrl = () => {
+                URL.revokeObjectURL(url);
+              };
+              audio.onended = cleanupUrl;
+              audio.onerror = cleanupUrl;
+              audio.play().catch(cleanupUrl);
             } catch (e) {
               console.warn("Audio playback error:", e);
             }
@@ -1230,12 +1268,15 @@ export default function SpinGameScreen() {
       unsub();
       stopSpinLoop();
     };
-  }, [onMessage, refreshProfile, stopSpinLoop]);
+  }, [onMessage, refreshProfile, stopSpinLoop, playWin, playLose, showTopBanner, triggerBetReaction, user?.id]);
 
   const joinAttemptedRef = useRef(false);
+  const joinInFlightRef = useRef(false);
 
   // ── Join room handler ────────────────────────────────────────────────
   const handleJoinRoom = useCallback(async (roomMode: string, stakeVal?: number, targetRoundId?: string) => {
+    if (joinInFlightRef.current) return;
+    joinInFlightRef.current = true;
     setJoinLoading(true);
     setError(null);
 
@@ -1357,24 +1398,28 @@ export default function SpinGameScreen() {
         joinAttemptedRef.current = false;
         const errMsg = result.error === "INSUFFICIENT_BALANCE"
           ? "Not enough balance. Deposit first!"
-          : result.error === "ALREADY_IN_ROUND"
-          ? "You're already in a spin room"
+          : result.error === "ALREADY_IN_ROUND" || result.error === "ALREADY_IN_SPIN_ROUND"
+          ? "You are already in an active Spin round"
           : result.error === "ALREADY_IN_GAME"
-          ? "Finish your current XO game first"
+          ? "Finish your current match first"
           : result.error === "INVALID_STAKE"
           ? "Invalid stake amount"
           : result.error === "SPIN_GAME_DISABLED"
           ? "The Spin game is currently under maintenance. Please check back later!"
           : result.error || "Failed to join room";
         setError(errMsg);
+        showTopBanner("error", errMsg);
       }
     } catch (err: any) {
       joinAttemptedRef.current = false;
-      setError(err.message || "Failed to join room");
+      const msg = err.message || "Failed to join room";
+      setError(msg);
+      showTopBanner("error", msg);
     } finally {
+      joinInFlightRef.current = false;
       setJoinLoading(false);
     }
-  }, [ensureConnected, emitAck, token, user]);
+  }, [ensureConnected, emitAck, token, user, refreshProfile, showTopBanner]);
 
   // ── Auto-join room when screen comes into focus ──
   const screenStateRef = useRef<ScreenState>("browse");
@@ -1402,8 +1447,10 @@ export default function SpinGameScreen() {
         } else if (mode === "5_PLAYER") {
           joinAttemptedRef.current = true;
           if (nonceStr) markJoinNonceConsumed(nonceStr);
-          // Prompt confirmation modal before deducting 100 ETB
-          setShowJoin5pConfirmModal(true);
+          if (autoJoin === "1") {
+            // Already confirmed on Home's SpinJoin5PModal before entering the room
+            handleJoinRoom("5_PLAYER", Number(stake) || 100);
+          }
         }
       } else if (!roundRef.current && nonceAlreadyUsed) {
         // Returning from another tab/back button after round ended or started — resume active round ONLY if still live; never start a brand new round automatically
@@ -1441,6 +1488,14 @@ export default function SpinGameScreen() {
         clearInterval(countdownTimerRef.current);
         countdownTimerRef.current = null;
       }
+      if (preSpinTimerRef.current) {
+        clearInterval(preSpinTimerRef.current);
+        preSpinTimerRef.current = null;
+      }
+      if (bannerTimerRef.current) {
+        clearTimeout(bannerTimerRef.current);
+        bannerTimerRef.current = null;
+      }
     };
   }, []);
 
@@ -1456,6 +1511,8 @@ export default function SpinGameScreen() {
     }
     setScreenState("browse");
     setRound(null);
+    setCountdown(0);
+    targetEndTimeRef.current = null;
     setIsSpinning(false);
     setWinningSlice(null);
         setPendingWinnerId(null);
@@ -1545,6 +1602,8 @@ export default function SpinGameScreen() {
     const currentStake = round?.betAmount || (stake ? Number(stake) : betAmount);
     setScreenState("browse");
     setRound(null);
+    setCountdown(0);
+    targetEndTimeRef.current = null;
     setIsSpinning(false);
     setWinningSlice(null);
         setPendingWinnerId(null);
@@ -1582,7 +1641,9 @@ export default function SpinGameScreen() {
     try {
       const res = await emitAck("spin:get_rooms", {});
       if (res.ok && res.data) {
-        const railRoom = res.data.find((r: any) => r.id === 1);
+        const railRoom =
+          res.data.find((r: any) => String(r?.name || "") === "RAIL") ||
+          res.data.find((r: any) => Number(r?.id) === 2);
         if (railRoom) {
           setPreJoinRoom(railRoom);
         }
@@ -1869,7 +1930,6 @@ export default function SpinGameScreen() {
         onClose={() => {
           setShowJoin5pConfirmModal(false);
           joinAttemptedRef.current = false;
-          router.replace("/(authed)/home/gameplay");
         }}
         balance={balance}
         loading={joinLoading}
@@ -1967,19 +2027,21 @@ export default function SpinGameScreen() {
               {topBanner.message}
             </Text>
 
-            {/* Right Dismiss X Button (Image 2) */}
+            {/* Right Dismiss X Button (>=44px hit target) */}
             <TouchableOpacity
               onPress={() => setTopBanner(null)}
+              accessibilityRole="button"
+              accessibilityLabel={language === "am" ? "ማሳወቂያ ዝጋ" : "Dismiss notification"}
               style={{
-                width: 28,
-                height: 28,
-                borderRadius: 14,
+                width: 36,
+                height: 36,
+                borderRadius: 18,
                 backgroundColor: "rgba(15, 23, 42, 0.06)",
                 alignItems: "center",
                 justifyContent: "center",
                 marginLeft: 8,
               }}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
               activeOpacity={0.7}
             >
               <Ionicons name="close" size={16} color="#475569" />
@@ -2030,10 +2092,13 @@ export default function SpinGameScreen() {
                 setLanguage?.("en");
                 setLanguageMenuVisible(false);
               }}
+              accessibilityRole="button"
+              accessibilityLabel="Select English"
               style={{
                 flexDirection: "row",
                 alignItems: "center",
                 justifyContent: "space-between",
+                minHeight: 44,
                 paddingVertical: 12,
                 paddingHorizontal: 16,
                 borderRadius: 14,
@@ -2055,10 +2120,13 @@ export default function SpinGameScreen() {
                 setLanguage?.("am");
                 setLanguageMenuVisible(false);
               }}
+              accessibilityRole="button"
+              accessibilityLabel="Select Amharic"
               style={{
                 flexDirection: "row",
                 alignItems: "center",
                 justifyContent: "space-between",
+                minHeight: 44,
                 paddingVertical: 12,
                 paddingHorizontal: 16,
                 borderRadius: 14,

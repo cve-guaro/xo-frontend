@@ -3,7 +3,7 @@ import { Animated, Image, Platform, StyleSheet, Text, TouchableOpacity, View } f
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 
-const welcomeBannerBg = require('../../assets/images/welcome-banner-background-simple.webp');
+const welcomeBannerBg = require('../../assets/promotions/promo-weekly-bg-v2.webp');
 const welcomeChestImg = require('../../assets/dashboard/welcome-bonus-chest.webp');
 
 interface WalletOverviewSectionProps {
@@ -44,12 +44,18 @@ export default function WalletOverviewSection({
 }: WalletOverviewSectionProps) {
   return (
     <View style={[s.sectionStack, isCompact && s.sectionStackCompact]}>
-      {/* 1. TOP CLEAN BALANCE CARD (ONLY NECESSARY DATA: Balance + Deposit & Withdraw) */}
+      {/* 1. TOP CLEAN BALANCE CARD (Uses Leaderboard Blue Banner Plate + Clean Dark Scrim) */}
       <View style={[s.balanceCard, isCompact && s.balanceCardCompact]}>
+        <Image
+          source={welcomeBannerBg}
+          style={[StyleSheet.absoluteFillObject, { opacity: 0.72 }]}
+          resizeMode="cover"
+        />
         <LinearGradient
-          colors={['rgba(0, 218, 243, 0.12)', 'rgba(13, 19, 32, 0.98)']}
-          start={{ x: 0.1, y: 0 }}
-          end={{ x: 0.85, y: 0.75 }}
+          colors={['rgba(10, 13, 20, 0.76)', 'rgba(13, 19, 32, 0.45)', 'rgba(0, 145, 255, 0.16)']}
+          locations={[0, 0.55, 1]}
+          start={{ x: 0, y: 0.5 }}
+          end={{ x: 1, y: 0.5 }}
           style={StyleSheet.absoluteFillObject}
         />
 
@@ -63,23 +69,29 @@ export default function WalletOverviewSection({
                 onPress={onToggleHide}
                 style={s.inlineIconBtn}
                 activeOpacity={0.75}
-                accessibilityLabel="Toggle balance visibility"
+                accessibilityRole="button"
+                accessibilityLabel={isEN ? "Toggle balance visibility" : "ቀሪ ሂሳብ ደብቅ ወይም አሳይ"}
               >
-                <Ionicons
-                  name={isBalanceHidden ? 'eye-off-outline' : 'eye-outline'}
-                  size={16}
-                  color="#94A3B8"
-                />
+                <View style={s.inlineIconPill}>
+                  <Ionicons
+                    name={isBalanceHidden ? 'eye-off-outline' : 'eye-outline'}
+                    size={16}
+                    color="#94A3B8"
+                  />
+                </View>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={onRefresh}
                 style={s.inlineIconBtn}
                 activeOpacity={0.75}
-                accessibilityLabel="Refresh wallet balance"
+                accessibilityRole="button"
+                accessibilityLabel={isEN ? "Refresh wallet balance" : "ቀሪ ሂሳብ አድስ"}
               >
-                <Animated.View style={{ transform: [{ rotate: walletSpinDeg }] }}>
-                  <Ionicons name="refresh" size={14} color="#94A3B8" />
-                </Animated.View>
+                <View style={s.inlineIconPill}>
+                  <Animated.View style={{ transform: [{ rotate: walletSpinDeg }] }}>
+                    <Ionicons name="refresh" size={14} color="#94A3B8" />
+                  </Animated.View>
+                </View>
               </TouchableOpacity>
             </View>
 
@@ -99,8 +111,8 @@ export default function WalletOverviewSection({
               accessibilityLabel={isEN ? 'Deposit' : 'ገንዘብ አስገባ'}
               accessibilityState={{ disabled: accountBanned }}
             >
-              <Ionicons name="add-circle" size={18} color="#041512" />
-              <Text style={s.depositBtnText}>{isEN ? 'Deposit' : 'ገንዘብ አስገባ'}</Text>
+              <Ionicons name="add-circle" size={18} color="#04131A" />
+              <Text style={s.depositBtnText} numberOfLines={1} adjustsFontSizeToFit>{isEN ? 'Deposit' : 'ገንዘብ አስገባ'}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -112,8 +124,8 @@ export default function WalletOverviewSection({
               accessibilityLabel={isEN ? 'Withdraw' : 'ገንዘብ አውጣ'}
               accessibilityState={{ disabled: accountBanned }}
             >
-              <Ionicons name="paper-plane-outline" size={17} color="#00DAF3" />
-              <Text style={s.withdrawBtnText}>{isEN ? 'Withdraw' : 'ገንዘብ አውጣ'}</Text>
+              <Ionicons name="paper-plane-outline" size={17} color="#F1F5F9" />
+              <Text style={s.withdrawBtnText} numberOfLines={1} adjustsFontSizeToFit>{isEN ? 'Withdraw' : 'ገንዘብ አውጣ'}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -133,7 +145,8 @@ export default function WalletOverviewSection({
         accessibilityRole="button"
         accessibilityLabel="Welcome Bonus"
       >
-        <Image source={welcomeBannerBg} style={[StyleSheet.absoluteFillObject, { opacity: 0.85 }]} resizeMode="cover" />
+        <Image source={welcomeBannerBg} style={[StyleSheet.absoluteFillObject, { opacity: 0.52 }]} resizeMode="cover" />
+        <View style={[StyleSheet.absoluteFillObject, { backgroundColor: 'rgba(10, 13, 20, 0.48)' }]} />
 
         <View style={s.welcomeLeftCluster}>
           <Image source={welcomeChestImg} style={s.welcomeChestImg} resizeMode="contain" />
@@ -196,10 +209,10 @@ const s = StyleSheet.create({
   },
   balanceCard: {
     width: '100%',
-    backgroundColor: '#0D1320',
+    backgroundColor: '#0A0D14',
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: 'rgba(0, 210, 255, 0.22)',
     padding: 20,
     overflow: 'hidden',
     ...(Platform.OS === 'web' ? { boxShadow: '0 10px 30px rgba(0, 0, 0, 0.28)' } as any : {}),
@@ -231,6 +244,14 @@ const s = StyleSheet.create({
     fontWeight: '600',
   },
   inlineIconBtn: {
+    width: 44,
+    height: 44,
+    marginVertical: -8,
+    marginHorizontal: -4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  inlineIconPill: {
     width: 28,
     height: 28,
     borderRadius: 9,
@@ -258,37 +279,39 @@ const s = StyleSheet.create({
   },
   depositBtn: {
     flex: 1,
-    height: 44,
+    minHeight: 44,
     borderRadius: 13,
-    backgroundColor: '#10B981',
+    backgroundColor: '#00D2FF',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 7,
-    paddingHorizontal: 16,
+    gap: 6,
+    paddingHorizontal: 10,
   },
   depositBtnText: {
-    color: '#041512',
+    color: '#04131A',
     fontSize: 13.5,
     fontWeight: '800',
+    flexShrink: 1,
   },
   withdrawBtn: {
     flex: 1,
-    height: 44,
+    minHeight: 44,
     borderRadius: 13,
-    backgroundColor: 'rgba(0, 218, 243, 0.12)',
+    backgroundColor: '#161C28',
     borderWidth: 1,
-    borderColor: 'rgba(0, 218, 243, 0.35)',
+    borderColor: 'rgba(255, 255, 255, 0.18)',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 7,
-    paddingHorizontal: 16,
+    gap: 6,
+    paddingHorizontal: 10,
   },
   withdrawBtnText: {
-    color: '#00DAF3',
+    color: '#F1F5F9',
     fontSize: 13.5,
     fontWeight: '800',
+    flexShrink: 1,
   },
   disabledBtn: {
     opacity: 0.45,
@@ -314,14 +337,17 @@ const s = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     flex: 1,
+    minWidth: 0,
     zIndex: 2,
   },
   welcomeChestImg: {
-    width: 66,
-    height: 66,
+    width: 60,
+    height: 60,
+    flexShrink: 0,
   },
   welcomeTextCol: {
     flex: 1,
+    minWidth: 0,
     gap: 3,
   },
   welcomeTitleRow: {
@@ -375,6 +401,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 11,
     borderRadius: 12,
     borderWidth: 1,
+    flexShrink: 0,
     zIndex: 2,
   },
   claimStatusPillDone: {

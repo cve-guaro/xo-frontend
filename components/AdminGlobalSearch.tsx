@@ -26,7 +26,8 @@ export default function AdminGlobalSearch() {
   // Focus input when modal opens
   useEffect(() => {
     if (modalVisible) {
-      setTimeout(() => inputRef.current?.focus(), 100);
+      const timer = setTimeout(() => inputRef.current?.focus(), 100);
+      return () => clearTimeout(timer);
     } else {
       setSearch('');
       setResults([]);
@@ -113,12 +114,14 @@ export default function AdminGlobalSearch() {
   return (
     <>
       <TouchableOpacity 
-        style={s.searchWrap} 
+        style={[s.searchWrap, Platform.OS === 'web' && ({ cursor: 'pointer' } as any)]} 
         activeOpacity={0.7} 
         onPress={() => setModalVisible(true)}
+        accessibilityRole="button"
+        accessibilityLabel={isEN ? 'Open global search' : 'ፍለጋ ክፈት'}
       >
         <Ionicons name="search" size={16} color={C.onSurfaceVariant} />
-        <Text style={s.searchText}>{isEN ? 'Search users, transactions, rooms...' : 'ተጠቃሚዎችን፣ ዝውውሮችን፣ ክፍሎችን ፈልግ...'}</Text>
+        <Text style={s.searchText} numberOfLines={1}>{isEN ? 'Search users, transactions, rooms...' : 'ተጠቃሚዎችን፣ ዝውውሮችን፣ ክፍሎችን ፈልግ...'}</Text>
         <View style={s.searchCmd}><Text style={{ color: C.onSurfaceVariant, fontSize: 10, fontWeight: '700' }}>⌘K</Text></View>
       </TouchableOpacity>
 
@@ -130,11 +133,21 @@ export default function AdminGlobalSearch() {
               // --- 360 User Details View ---
               <View style={s.detailsContainer}>
                 <View style={s.detailsHeader}>
-                  <TouchableOpacity onPress={() => { setSelectedUser(null); setUser360(null); }}>
+                  <TouchableOpacity
+                    onPress={() => { setSelectedUser(null); setUser360(null); }}
+                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                    accessibilityRole="button"
+                    accessibilityLabel={isEN ? 'Back to search results' : 'ወደ ፍለጋ ውጤቶች ተመለስ'}
+                  >
                     <Ionicons name="arrow-back" size={24} color={C.onSurface} />
                   </TouchableOpacity>
-                  <Text style={s.detailsTitle}>User Details</Text>
-                  <TouchableOpacity onPress={() => setModalVisible(false)}>
+                  <Text style={s.detailsTitle}>{isEN ? 'User Details' : 'የተጠቃሚ ዝርዝር'}</Text>
+                  <TouchableOpacity
+                    onPress={() => setModalVisible(false)}
+                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                    accessibilityRole="button"
+                    accessibilityLabel={isEN ? 'Close search' : 'ፍለጋ ዝጋ'}
+                  >
                     <Ionicons name="close" size={24} color={C.onSurfaceVariant} />
                   </TouchableOpacity>
                 </View>
@@ -163,7 +176,12 @@ export default function AdminGlobalSearch() {
                     autoCorrect={false}
                   />
                   {search.length > 0 && (
-                    <TouchableOpacity onPress={() => setSearch('')}>
+                    <TouchableOpacity
+                      onPress={() => setSearch('')}
+                      hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                      accessibilityRole="button"
+                      accessibilityLabel={isEN ? 'Clear search' : 'ፍለጋ አጽዳ'}
+                    >
                       <Ionicons name="close-circle" size={20} color={C.onSurfaceVariant} />
                     </TouchableOpacity>
                   )}
@@ -183,9 +201,9 @@ export default function AdminGlobalSearch() {
                           <View style={s.resultAvatar}>
                             <Text style={s.resultAvatarText}>{r.username?.[0]?.toUpperCase() || 'U'}</Text>
                           </View>
-                          <View style={{flex: 1}}>
-                            <Text style={s.resultName}>{r.username}</Text>
-                            <Text style={s.resultPhone}>{r.number}</Text>
+                          <View style={{flex: 1, minWidth: 0}}>
+                            <Text style={s.resultName} numberOfLines={1}>{r.username}</Text>
+                            <Text style={s.resultPhone} numberOfLines={1}>{r.number}</Text>
                           </View>
                           <Ionicons name="chevron-forward" size={16} color={C.onSurfaceVariant} />
                         </TouchableOpacity>
@@ -193,11 +211,11 @@ export default function AdminGlobalSearch() {
                     </ScrollView>
                   ) : search.length > 2 ? (
                     <View style={s.noResults}>
-                      <Text style={s.noResultsText}>No users found.</Text>
+                      <Text style={s.noResultsText}>{isEN ? 'No users found.' : 'ምንም ተጠቃሚ አልተገኘም።'}</Text>
                     </View>
                   ) : (
                     <View style={s.noResults}>
-                      <Text style={s.noResultsText}>Type at least 3 characters...</Text>
+                      <Text style={s.noResultsText}>{isEN ? 'Type at least 3 characters...' : 'ቢያንስ 3 ፊደላት ይጻፉ...'}</Text>
                     </View>
                   )}
                 </View>
@@ -217,14 +235,17 @@ const getStyles = (C: any, isDark: boolean) => StyleSheet.create({
     paddingHorizontal: 14, paddingVertical: 8,
     borderRadius: 10, borderWidth: 1, 
     borderColor: isDark ? '#19273E' : '#E2E8F0',
-    width: 320,
+    width: '100%',
+    maxWidth: 320,
+    minWidth: 0,
   },
-  searchText: { color: C.onSurfaceVariant, fontSize: 13, flex: 1 },
+  searchText: { color: C.onSurfaceVariant, fontSize: 13, flex: 1, minWidth: 0 },
   searchCmd: { 
     backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#E2E8F0', 
     paddingHorizontal: 6, paddingVertical: 2, 
     borderRadius: 4, borderWidth: 1, 
-    borderColor: isDark ? 'rgba(255,255,255,0.1)' : '#CBD5E1' 
+    borderColor: isDark ? 'rgba(255,255,255,0.1)' : '#CBD5E1',
+    flexShrink: 0,
   },
   
   modalOverlay: {
@@ -234,7 +255,7 @@ const getStyles = (C: any, isDark: boolean) => StyleSheet.create({
     paddingTop: Platform.OS === 'web' ? 80 : 100,
   },
   modalContent: {
-    width: '90%',
+    width: '92%',
     maxWidth: 600,
     backgroundColor: C.surface,
     borderRadius: 16,
@@ -245,7 +266,7 @@ const getStyles = (C: any, isDark: boolean) => StyleSheet.create({
     shadowOpacity: isDark ? 0.5 : 0.15,
     shadowRadius: 20,
     elevation: 10,
-    maxHeight: '80%',
+    maxHeight: '85%',
   },
   
   // Search state
@@ -289,7 +310,7 @@ const getStyles = (C: any, isDark: boolean) => StyleSheet.create({
   // Details state
   detailsContainer: {
     flex: 1,
-    minHeight: 520,
+    minHeight: 360,
   },
   detailsHeader: {
     flexDirection: 'row',

@@ -5,6 +5,7 @@ import {
   Modal,
   TouchableOpacity,
   Pressable,
+  ScrollView,
   StyleSheet,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -49,6 +50,8 @@ export const SpinRulesModal: React.FC<SpinRulesModalProps> = ({
 
             <TouchableOpacity
               onPress={onClose}
+              accessibilityRole="button"
+              accessibilityLabel={language === "am" ? "ዝጋ" : "Close rules"}
               style={styles.closeBtn}
               activeOpacity={0.7}
             >
@@ -57,7 +60,7 @@ export const SpinRulesModal: React.FC<SpinRulesModalProps> = ({
           </View>
 
           {/* Rules Cards List */}
-          <View style={{ gap: 10, marginBottom: 20 }}>
+          <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 380, marginBottom: 16 }} contentContainerStyle={{ gap: 10 }}>
             {[
               {
                 icon: "disc",
@@ -103,11 +106,13 @@ export const SpinRulesModal: React.FC<SpinRulesModalProps> = ({
                 </View>
               </View>
             ))}
-          </View>
+          </ScrollView>
 
           {/* Primary Action Button */}
           <TouchableOpacity
             onPress={onClose}
+            accessibilityRole="button"
+            accessibilityLabel={language === "am" ? "ተረድቻለሁ" : "Got it"}
             style={styles.actionBtn}
             activeOpacity={0.85}
           >
@@ -132,6 +137,7 @@ const styles = StyleSheet.create({
   modalContent: {
     width: "100%",
     maxWidth: 420,
+    maxHeight: "90%",
     backgroundColor: "#0b1126",
     borderRadius: 26,
     borderWidth: 1.5,
@@ -175,9 +181,9 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   closeBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: "rgba(255, 255, 255, 0.08)",
     alignItems: "center",
     justifyContent: "center",

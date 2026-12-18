@@ -48,12 +48,12 @@ export function PlayerIdentity({
   isDesktop?: boolean;
 }) {
   const isOpp = side === 'opponent';
-  const avatarBg = isOpp ? rpsPalette.cyan : rpsPalette.crimson;
+  const avatarBg = isOpp ? rpsPalette.crimson : rpsPalette.cyan;
   const statusColor =
     tone === 'accent'
       ? isOpp
-        ? rpsPalette.cyan
-        : rpsPalette.crimson
+        ? rpsPalette.crimson
+        : rpsPalette.cyan
       : rpsPalette.textDim;
 
   return (
@@ -69,7 +69,7 @@ export function PlayerIdentity({
           {getInitials(name)}
         </Text>
       </View>
-      <View style={styles.identityMeta}>
+      <View style={[styles.identityMeta, isDesktop && { maxWidth: 240 }]}>
         <Text numberOfLines={1} style={[styles.playerName, isDesktop && { fontSize: 16 }]}>
           {isOpp ? name : `You, ${name}`}
         </Text>
@@ -138,8 +138,8 @@ export const ChoiceRow: React.FC<ChoiceRowProps> = ({
                 styles.disc,
                 { width: discSize, height: discSize, borderRadius: discSize / 2 },
                 isSelected && {
-                  backgroundColor: rpsPalette.crimsonSoft,
-                  borderColor: rpsPalette.crimson,
+                  backgroundColor: rpsPalette.cyanSoft,
+                  borderColor: rpsPalette.cyan,
                 },
               ]}
             >
@@ -168,7 +168,7 @@ export const ChoiceRow: React.FC<ChoiceRowProps> = ({
                 <Feather name="scissors" size={isCompactH ? 20 : 24} color={rpsPalette.offwhite} />
               )}
             </View>
-            <Text style={[styles.choiceLabel, isSelected && { color: rpsPalette.offwhite }]}>
+            <Text style={[styles.choiceLabel, isSelected && { color: rpsPalette.cyan }]}>
               {item.label}
             </Text>
           </TouchableOpacity>
@@ -222,8 +222,8 @@ export const LockInButton: React.FC<LockInButtonProps> = ({
     >
       {locked ? (
         <>
-          <Feather name="check" size={17} color={rpsPalette.offwhite} />
-          <Text style={[styles.primaryBtnText, { color: rpsPalette.offwhite }]}>Locked in</Text>
+          <Feather name="check" size={17} color={rpsPalette.cyan} />
+          <Text style={[styles.primaryBtnText, { color: rpsPalette.cyan }]}>Locked in</Text>
         </>
       ) : (
         <>
@@ -269,7 +269,8 @@ const styles = StyleSheet.create({
   },
   identityMeta: {
     minWidth: 0,
-    maxWidth: 190,
+    maxWidth: 168,
+    flexShrink: 1,
   },
   playerName: {
     color: rpsPalette.offwhite,
@@ -315,7 +316,7 @@ const styles = StyleSheet.create({
     minWidth: 190,
     paddingHorizontal: 26,
     borderRadius: 999,
-    backgroundColor: rpsPalette.offwhite,
+    backgroundColor: rpsPalette.cyan,
     borderWidth: 1,
     borderColor: 'transparent',
     flexDirection: 'row',
@@ -324,8 +325,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   primaryBtnLocked: {
-    backgroundColor: rpsPalette.crimsonSoft,
-    borderColor: rpsPalette.crimsonBorder,
+    backgroundColor: rpsPalette.cyanSoft,
+    borderColor: rpsPalette.cyan,
   },
   primaryBtnText: {
     color: rpsPalette.ink,

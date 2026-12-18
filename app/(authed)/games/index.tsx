@@ -4,16 +4,14 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import React, { memo, useCallback, useEffect, useMemo, useState } from "react";
 import {
-  FlatList,
-  Platform,
   RefreshControl,
+  ScrollView,
   StatusBar,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
   useWindowDimensions,
-  Dimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../../../context/authContext";
@@ -86,12 +84,12 @@ function formatWhen(iso: string) {
 const StatCard = memo(({ label, value, icon, color, isDesktop }: { label: string; value: string; icon: any; color: string; isDesktop: boolean }) => (
   <View style={[styles.statCard, isDesktop && styles.statCardDesktop]}>
     <LinearGradient colors={['rgba(255,255,255,0.05)', 'rgba(255,255,255,0.01)']} style={StyleSheet.absoluteFill} />
-    <View style={[styles.statIconWrap, { backgroundColor: `${color}15`, borderColor: `${color}30` }]}>
-      <Ionicons name={icon} size={isDesktop ? 24 : 20} color={color} />
+    <View style={[styles.statIconWrap, !isDesktop && styles.statIconWrapMobile, { backgroundColor: `${color}15`, borderColor: `${color}30` }]}>
+      <Ionicons name={icon} size={isDesktop ? 24 : 18} color={color} />
     </View>
-    <View style={{ flex: 1 }}>
-      <Text style={styles.statLabelText}>{label}</Text>
-      <Text style={[styles.statValueText, { color }]}>{value}</Text>
+    <View style={{ flex: 1, minWidth: 0 }}>
+      <Text style={styles.statLabelText} numberOfLines={2}>{label}</Text>
+      <Text style={[styles.statValueText, !isDesktop && { fontSize: 20 }, { color }]} numberOfLines={1}>{value}</Text>
     </View>
     {isDesktop && <View style={[styles.statGlow, { backgroundColor: color }]} />}
   </View>
@@ -139,6 +137,8 @@ const MatchRow = memo(({ item, myId, router, isDesktop }: { item: Game; myId: st
           <TouchableOpacity 
             onPress={() => router.push({ pathname: "/(authed)/games/[id]", params: { id: item.id, bet: String(item.bet_amount), created_at: item.created_at, moves: encodeURIComponent(JSON.stringify(item.moves || [])), p1: Array.isArray(item.players) ? item.players[0] : String(item.players), p2: Array.isArray(item.players) ? item.players[1] : "", px_name: item.px_name || item.px_num || "", po_name: item.po_name || item.po_num || "" } } as any)}
             style={styles.detailsBtn}
+            accessibilityRole="button"
+            accessibilityLabel={`View replay for match ${item.id.slice(-8).toUpperCase()}`}
           >
             <Text style={styles.detailsBtnText}>DETAILS</Text>
             <Ionicons name="chevron-forward" size={14} color="#fff" />
@@ -152,6 +152,8 @@ const MatchRow = memo(({ item, myId, router, isDesktop }: { item: Game; myId: st
   return (
     <TouchableOpacity
       activeOpacity={0.85}
+      accessibilityRole="button"
+      accessibilityLabel={`${statusLabel}, ${item.bet_amount} ETB, ${formatWhen(item.created_at)}`}
       onPress={() => router.push({ pathname: "/(authed)/games/[id]", params: { id: item.id, bet: String(item.bet_amount), created_at: item.created_at, moves: encodeURIComponent(JSON.stringify(item.moves || [])), p1: Array.isArray(item.players) ? item.players[0] : String(item.players), p2: Array.isArray(item.players) ? item.players[1] : "", px_name: item.px_name || item.px_num || "", po_name: item.po_name || item.po_num || "" } } as any)}
       style={styles.cardOuter}
     >
@@ -187,11 +189,12 @@ export default function GamesHistory() {
   const [error, setError] = useState<string | null>(null);
   const [games, setGames] = useState<Game[]>([]);
 
-  const fetchHistory = useCallback(async () => {
+  const fetchHistory = useCallback(async (isRefresh = false) => {
     if (!token) return;
     try {
       setError(null);
-      setLoading(true);
+      if (isRefresh) setRefreshing(true);
+      else setLoading(true);
       const res = await fetch(`${API_URL}/account/history`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
@@ -204,10 +207,11 @@ export default function GamesHistory() {
       setError(e?.message || "Could not fetch history");
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, [token]);
 
-  useEffect(() => { fetchHistory(); }, [fetchHistory]);
+  useEffect(() => { fetchHistory(false); }, [fetchHistory]);
 
   const summary = useMemo(() => {
     const wins = user?.total_wins || 0;
@@ -228,39 +232,77 @@ export default function GamesHistory() {
           <View style={[styles.header, isDesktop && styles.headerDesktop]}>
             <View style={styles.titleRow}>
               <TouchableOpacity
-                onPress={() => router.back()}
+                onPress={() => {
+                  if (router.canGoBack()) router.back();
+                  else router.replace("/(authed)/home/gameplay" as any);
+                }}
                 style={styles.backBtn}
                 activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel={isEN ? "Go back" : "ተመለስ"}
               >
                 <Ionicons name="arrow-back" size={18} color="#00daf3" />
-                <Text style={styles.backBtnText}>Back</Text>
+                <Text style={styles.backBtnText}>{isEN ? "Back" : "ተመለስ"}</Text>
               </TouchableOpacity>
-              <Text style={styles.mainTitle}>Match History</Text>
-              <Text style={styles.subTitle}>Analyze your performance and past matches</Text>
+              <Text style={styles.mainTitle}>{isEN ? "Match History" : "የጨዋታ ታሪክ"}</Text>
+              <Text style={styles.subTitle}>
+                {isEN ? "Analyze your performance and past matches" : "ያለፉ ጨዋታዎችዎን እና ውጤቶችዎን ይመልከቱ"}
+              </Text>
             </View>
 
             <View style={[styles.statsGrid, isDesktop && styles.statsGridDesktop]}>
-              <StatCard label="TOTAL GAMES" value={String(summary.total)} icon="layers" color="#00daf3" isDesktop={isDesktop} />
-              <StatCard label="WIN RATE" value={`${summary.winRate}%`} icon="trending-up" color="#00daf3" isDesktop={isDesktop} />
-              <StatCard label="WINS" value={String(summary.wins)} icon="trophy" color="#4CAF50" isDesktop={isDesktop} />
-              <StatCard label="LOSSES" value={String(summary.losses)} icon="skull" color="#fd6f85" isDesktop={isDesktop} />
+              <StatCard label={isEN ? "TOTAL GAMES" : "ጠቅላላ ጨዋታ"} value={String(summary.total)} icon="layers" color="#00daf3" isDesktop={isDesktop} />
+              <StatCard label={isEN ? "WIN RATE" : "የማሸነፍ መጠን"} value={`${summary.winRate}%`} icon="trending-up" color="#00daf3" isDesktop={isDesktop} />
+              <StatCard label={isEN ? "WINS" : "ድሎች"} value={String(summary.wins)} icon="trophy" color="#4CAF50" isDesktop={isDesktop} />
+              <StatCard label={isEN ? "LOSSES" : "ሽንፈቶች"} value={String(summary.losses)} icon="skull" color="#fd6f85" isDesktop={isDesktop} />
             </View>
           </View>
           
           <View style={{ flex: 1 }}>
-            <AnimatedList
-              items={games}
-              renderItem={(item: Game) => <MatchRow item={item} myId={myId} router={router} isDesktop={isDesktop} />}
-              className="match-history-list"
-            />
+            {loading && games.length === 0 ? (
+              <View style={styles.centerState}>
+                <LoadingSpinner size="small" color="#00daf3" />
+              </View>
+            ) : error && games.length === 0 ? (
+              <View style={styles.empty}>
+                <Ionicons name="alert-circle-outline" size={44} color="#fd6f85" style={{ marginBottom: 12 }} />
+                <Text style={styles.emptyText}>{error}</Text>
+                <TouchableOpacity
+                  onPress={() => fetchHistory(false)}
+                  style={styles.retryBtn}
+                  activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityLabel={isEN ? "Try again" : "እንደገና ሞክር"}
+                >
+                  <Text style={styles.retryBtnText}>{isEN ? "Try again" : "እንደገና ሞክር"}</Text>
+                </TouchableOpacity>
+              </View>
+            ) : games.length === 0 ? (
+              <View style={styles.empty}>
+                <Ionicons name="game-controller-outline" size={48} color="rgba(255,255,255,0.15)" style={{ marginBottom: 12 }} />
+                <Text style={styles.emptyText}>{isEN ? "No matches found" : "ምንም የተጫወቱት ጨዋታ የለም"}</Text>
+              </View>
+            ) : (
+              <ScrollView
+                style={{ flex: 1 }}
+                contentContainerStyle={[styles.listContent, isDesktop && styles.listContentDesktop]}
+                showsVerticalScrollIndicator={false}
+                refreshControl={
+                  <RefreshControl
+                    refreshing={refreshing}
+                    onRefresh={() => fetchHistory(true)}
+                    tintColor="#00daf3"
+                  />
+                }
+              >
+                <AnimatedList
+                  items={games}
+                  renderItem={(item: Game) => <MatchRow item={item} myId={myId} router={router} isDesktop={isDesktop} />}
+                  className="match-history-list"
+                />
+              </ScrollView>
+            )}
           </View>
-          {loading && <LoadingSpinner size="small" color="#00daf3" style={{ marginTop: 20 }} />}
-          {!loading && games.length === 0 && (
-            <View style={styles.empty}>
-              <Ionicons name="game-controller-outline" size={48} color="rgba(255,255,255,0.15)" style={{ marginBottom: 12 }} />
-              <Text style={styles.emptyText}>{isEN ? "No matches found" : "ምንም የተጫወቱት ጨዋታ የለም"}</Text>
-            </View>
-          )}
         </SafeAreaView>
       </View>
     </ScreenWrapper>
@@ -280,8 +322,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
+    minHeight: 44,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
     borderRadius: 10,
     backgroundColor: 'rgba(0, 218, 243, 0.08)',
     borderWidth: 1,
@@ -297,19 +340,21 @@ const styles = StyleSheet.create({
   statCard: { 
     flex: 1, 
     minWidth: '45%', 
-    height: 90, 
+    minHeight: 82, 
     borderRadius: 20, 
     backgroundColor: 'rgba(255,255,255,0.03)', 
     borderWidth: 1, 
     borderColor: 'rgba(255,255,255,0.08)',
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
     overflow: 'hidden'
   },
-  statCardDesktop: { minWidth: 0, height: 100, paddingHorizontal: 20 },
+  statCardDesktop: { minWidth: 0, minHeight: 100, paddingHorizontal: 20 },
   statIconWrap: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: 1, marginRight: 16 },
-  statLabelText: { color: 'rgba(255,255,255,0.5)', fontSize: 11, fontWeight: '800', letterSpacing: 1 },
+  statIconWrapMobile: { width: 38, height: 38, borderRadius: 12, marginRight: 10 },
+  statLabelText: { color: 'rgba(255,255,255,0.5)', fontSize: 10.5, fontWeight: '800', letterSpacing: 0.6 },
   statValueText: { fontSize: 24, fontWeight: '900', marginTop: 2 },
   statGlow: { position: 'absolute', bottom: -20, right: -20, width: 60, height: 60, borderRadius: 30, opacity: 0.15 },
 
@@ -342,6 +387,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: 'rgba(255,255,255,0.04)',
+    minHeight: 44,
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 10,
@@ -362,6 +408,19 @@ const styles = StyleSheet.create({
   cardBottomRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   metaText: { color: 'rgba(255,255,255,0.4)', fontSize: 12, fontWeight: '600' },
 
-  empty: { padding: 40, alignItems: 'center' },
-  emptyText: { color: 'rgba(255,255,255,0.4)', fontWeight: 'bold' },
+  centerState: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 40 },
+  empty: { padding: 40, alignItems: 'center', gap: 12 },
+  emptyText: { color: 'rgba(255,255,255,0.55)', fontWeight: 'bold', textAlign: 'center' },
+  retryBtn: {
+    minHeight: 44,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: 'rgba(0, 218, 243, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(0, 218, 243, 0.35)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  retryBtnText: { color: '#00daf3', fontWeight: '700', fontSize: 13 },
 });

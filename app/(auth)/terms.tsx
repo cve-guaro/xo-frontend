@@ -11,6 +11,7 @@ import {
   ScrollView,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { colors, radius, space } from "../../theme/tokens";
 
 export default function TermsScreen() {
   const router = useRouter();
@@ -21,13 +22,19 @@ export default function TermsScreen() {
       <SafeAreaView style={styles.safe}>
         {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.iconBtn}>
-            <Ionicons name="arrow-back" size={20} color="#fff" />
+          <TouchableOpacity
+            onPress={() => router.back()}
+            style={styles.iconBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+            activeOpacity={0.8}
+          >
+            <Ionicons name="arrow-back" size={20} color={colors.text} />
           </TouchableOpacity>
 
-          <Text style={styles.headerTitle}>XOet Terms of Service</Text>
+          <Text style={styles.headerTitle} numberOfLines={1}>XOet Terms of Service</Text>
 
-          <View style={styles.iconBtn} />
+          <View style={styles.iconSpacer} />
         </View>
 
         {/* Introduction */}
@@ -217,11 +224,11 @@ export default function TermsScreen() {
             <View style={styles.noticeBox}>
               <Ionicons name="alert-circle-outline" size={20} color="#FBBF24" />
               <Text style={styles.noticeText}>
-                By continuing, you confirm that you:
-                • Meet all stated eligibility requirements, including being 21+
-                • Understand the nature of the platform
-                • Accept financial risk
-                • Agree to be bound by these Terms
+                {"By continuing, you confirm that you:\n" +
+                  "• Meet all stated eligibility requirements, including being 21+\n" +
+                  "• Understand the nature of the platform\n" +
+                  "• Accept financial risk\n" +
+                  "• Agree to be bound by these Terms"}
               </Text>
             </View>
           </ScrollView>
@@ -231,9 +238,11 @@ export default function TermsScreen() {
             <TouchableOpacity
               onPress={() => router.replace("/(auth)/login")}
               activeOpacity={0.9}
+              accessibilityRole="button"
+              accessibilityLabel="Agree and continue to login"
             >
               <LinearGradient
-                colors={["#22c55e", "#16a34a"]}
+                colors={colors.gradSuccess}
                 style={styles.ctaInner}
               >
                 <Ionicons name="checkmark-circle" size={18} color="#fff" />
@@ -258,39 +267,50 @@ function Section({ title, text }: { title: string; text: string }) {
 
 const styles = StyleSheet.create({
   backgroundImage: { flex: 1, width: "100%", height: "100%" },
-  safe: { flex: 1, backgroundColor: "transparent" },
+  safe: { flex: 1, backgroundColor: "transparent", paddingHorizontal: 16 },
 
   header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     marginBottom: 8,
-    paddingHorizontal: 16,
     paddingTop: 8,
+    width: "100%",
+    maxWidth: 760,
+    alignSelf: "center",
   },
   headerTitle: {
-    color: "#fff",
+    flex: 1,
+    color: colors.text,
     fontSize: 18,
     fontWeight: "900",
     letterSpacing: 0.3,
     textAlign: "center",
+    marginHorizontal: space.sm,
   },
   iconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "rgba(255,255,255,0.08)",
   },
+  iconSpacer: {
+    width: 44,
+    height: 44,
+  },
 
   introContainer: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 8,
     paddingVertical: 12,
     marginBottom: 8,
+    width: "100%",
+    maxWidth: 760,
+    alignSelf: "center",
   },
   introText: {
-    color: "#CBD5E1",
+    color: colors.textSoft,
     fontSize: 14,
     textAlign: "center",
     lineHeight: 20,
@@ -299,11 +319,13 @@ const styles = StyleSheet.create({
 
   card: {
     flex: 1,
-    marginHorizontal: 16,
-    borderRadius: 16,
+    width: "100%",
+    maxWidth: 760,
+    alignSelf: "center",
+    borderRadius: radius.lg,
     padding: 12,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.06)",
+    borderColor: colors.border,
     marginBottom: 16,
   },
 

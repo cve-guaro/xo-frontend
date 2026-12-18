@@ -1,11 +1,12 @@
-import { motion } from '../theme/tokens';
-import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, TouchableOpacity, TextInput, StyleSheet, Animated, Pressable, ActivityIndicator, Platform, ScrollView, useWindowDimensions, Modal } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, TouchableOpacity, TextInput, StyleSheet, Animated, Pressable, ActivityIndicator, Platform, ScrollView, Modal } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { API_URL } from '../config';
 import { useToast } from '../context/ToastContext';
+import { useAuth } from '../context/authContext';
 import { haptics } from '../lib/haptcs';
+import { useSmoothModalSheet } from './ui/useSmoothModalSheet';
 
 interface ModalProps {
   visible: boolean;
@@ -16,77 +17,31 @@ interface ModalProps {
   language?: string;
 }
 
-function useModalAnim(visible: boolean) {
-  const opacity = useRef(new Animated.Value(0)).current;
-  const translateY = useRef(new Animated.Value(240)).current;
-  const scale = useRef(new Animated.Value(0.96)).current;
-  const { width } = useWindowDimensions();
-  const isDesktop = Platform.OS === 'web' && width >= 768;
-
-  useEffect(() => {
-    if (visible) {
-      Animated.parallel([
-        Animated.timing(opacity, {
-          toValue: 1,
-          duration: motion.duration.enter,
-          easing: motion.easing.enter,
-          useNativeDriver: Platform.OS !== 'web',
-        }),
-        // Desktop: gentle scale-up (modal). Mobile: slide-up (bottom sheet).
-        isDesktop
-          ? Animated.timing(scale, {
-              toValue: 1,
-              duration: motion.duration.enter,
-              easing: motion.easing.enter,
-              useNativeDriver: Platform.OS !== 'web',
-            })
-          : Animated.timing(translateY, {
-              toValue: 0,
-              duration: motion.duration.enter,
-              easing: motion.easing.enter,
-              useNativeDriver: Platform.OS !== 'web',
-            }),
-      ]).start();
-    } else {
-      Animated.parallel([
-        Animated.timing(opacity, {
-          toValue: 0,
-          duration: motion.duration.exit,
-          easing: motion.easing.exit,
-          useNativeDriver: Platform.OS !== 'web',
-        }),
-        isDesktop
-          ? Animated.timing(scale, {
-              toValue: 0.96,
-              duration: motion.duration.exit,
-              easing: motion.easing.exit,
-              useNativeDriver: Platform.OS !== 'web',
-            })
-          : Animated.timing(translateY, {
-              toValue: 240,
-              duration: motion.duration.exit,
-              easing: motion.easing.exit,
-              useNativeDriver: Platform.OS !== 'web',
-            }),
-      ]).start();
-    }
-  }, [visible, isDesktop]);
-
-  return { opacity, translateY, scale, isDesktop };
-}
-
 export const WebDepositModal = ({ visible, onClose, user, token, onSuccess, language }: ModalProps) => {
-  const isEN = language === 'en';
-  const [amount, setAmount]   = useState('');
+  const { language: authLang } = useAuth();
+  const isEN = (language ?? authLang) === 'en';
+  const [amount, setAmount] = useState('');
   const [amtError, setAmtError] = useState('');
   const [showWarning, setShowWarning] = useState(false);
   const [dontShowAgain, setDontShowAgain] = useState(false);
 
   const [loading, setLoading] = useState(false);
-  const { opacity, translateY, scale, isDesktop } = useModalAnim(visible);
+  const { rendered, isDesktop, backdropOpacity: opacity, sheetTranslateY: translateY, modalScale: scale } = useSmoothModalSheet(visible);
   const toast = useToast();
 
-  if (!visible) return null;
+  useEffect(() => {
+    if (!visible || Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (showWarning) setShowWarning(false);
+        else onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [visible, showWarning, onClose]);
+
+  if (!rendered) return null;
   const presets = [100, 200, 500, 1000];
 
   const validateAmount = (val: string) => {
@@ -148,7 +103,7 @@ export const WebDepositModal = ({ visible, onClose, user, token, onSuccess, lang
   };
 
   return (
-    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
+    <Modal visible={rendered} transparent animationType="none" onRequestClose={onClose}>
       <View style={[StyleSheet.absoluteFill, { zIndex: 999999, elevation: 999999 }]} pointerEvents={visible ? 'auto' : 'none'}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose}>
         <Animated.View style={[styles.backdrop, { opacity }]} />
@@ -167,16 +122,22 @@ export const WebDepositModal = ({ visible, onClose, user, token, onSuccess, lang
         ]}>
 
           {!isDesktop && <View style={styles.dragHandle} />}
-          <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-            <Ionicons name="close" size={20} color="rgba(255,255,255,0.5)" />
+          <TouchableOpacity
+            onPress={onClose}
+            style={styles.closeBtn}
+            accessibilityRole="button"
+            accessibilityLabel={isEN ? "Close deposit modal" : "ዝጋ"}
+          >
+            <Ionicons name="close" size={20} color="rgba(255,255,255,0.6)" />
           </TouchableOpacity>
 
+          <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 540 }} keyboardShouldPersistTaps="handled">
           <View style={styles.modalHeader}>
             <View style={styles.modalIcon}>
               <LinearGradient colors={['rgba(16,185,129,0.25)', 'rgba(16,185,129,0.1)']} style={StyleSheet.absoluteFill} />
               <Ionicons name="add-circle" size={24} color="#10b981" />
             </View>
-            <View>
+            <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={styles.title}>{isEN ? "Deposit Funds" : "ገንዘብ ማስገቢያ"}</Text>
               <Text style={styles.subTitle}>{isEN ? "Top up your balance instantly" : "ሂሳብዎን ወዲያውኑ ይሙሉ"}</Text>
             </View>
@@ -232,6 +193,8 @@ export const WebDepositModal = ({ visible, onClose, user, token, onSuccess, lang
           <TouchableOpacity
             style={[styles.ctaBtn, loading && { opacity: 0.6 }]}
             activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel={isEN ? "Deposit funds" : "ገንዘብ አስገባ"}
             onPress={() => {
               const amt = Number(amount);
               if (!amt || amt < 10 || amt > 100000) {
@@ -256,11 +219,13 @@ export const WebDepositModal = ({ visible, onClose, user, token, onSuccess, lang
               }
             </LinearGradient>
           </TouchableOpacity>
+          </ScrollView>
         </Animated.View>
       </View>
 
       {showWarning && (
         <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'center', alignItems: 'center', zIndex: 99999 }}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowWarning(false)} />
           <View style={{ backgroundColor: '#0c1020', borderRadius: 24, padding: 20, width: '90%', maxWidth: 400, maxHeight: '90%', borderWidth: 1, borderColor: 'rgba(255,215,0,0.15)' }}>
             <View style={{ alignItems: 'center', marginBottom: 16 }}>
               <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: 'rgba(255,215,0,0.12)', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'rgba(255,215,0,0.25)' }}>
@@ -268,8 +233,13 @@ export const WebDepositModal = ({ visible, onClose, user, token, onSuccess, lang
               </View>
             </View>
             
-            <TouchableOpacity onPress={() => setShowWarning(false)} style={{ position: 'absolute', top: 16, right: 16 }}>
-              <Ionicons name="close" size={20} color="rgba(255,255,255,0.4)" />
+            <TouchableOpacity
+              onPress={() => setShowWarning(false)}
+              style={{ position: 'absolute', top: 10, right: 10, width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}
+              accessibilityRole="button"
+              accessibilityLabel={isEN ? "Close warning" : "ዝጋ"}
+            >
+              <Ionicons name="close" size={20} color="rgba(255,255,255,0.55)" />
             </TouchableOpacity>
 
             <Text style={{ color: '#fff', fontSize: 20, fontWeight: '900', textAlign: 'center', marginBottom: 4 }}>
@@ -311,8 +281,8 @@ export const WebDepositModal = ({ visible, onClose, user, token, onSuccess, lang
               onPress={() => setDontShowAgain(!dontShowAgain)}
               style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16, gap: 10 }}
             >
-              <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: dontShowAgain ? '#00daf3' : 'rgba(255,255,255,0.2)', backgroundColor: dontShowAgain ? 'rgba(0,218,243,0.2)' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-                {dontShowAgain && <Ionicons name="checkmark" size={14} color="#00daf3" />}
+              <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: dontShowAgain ? '#10b981' : 'rgba(255,255,255,0.2)', backgroundColor: dontShowAgain ? 'rgba(16,185,129,0.2)' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+                {dontShowAgain && <Ionicons name="checkmark" size={14} color="#10b981" />}
               </View>
               <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 12, fontWeight: '600' }}>
                 {isEN ? "Don't show this again" : 'ይህን እንደገና አታሳየኝ'}
@@ -330,9 +300,9 @@ export const WebDepositModal = ({ visible, onClose, user, token, onSuccess, lang
               activeOpacity={0.85}
               style={{ borderRadius: 14, overflow: 'hidden' }}
             >
-              <LinearGradient colors={['#00daf3', '#00a3ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ paddingVertical: 16, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-                <Ionicons name="shield-checkmark" size={18} color="#0B0B0F" />
-                <Text style={{ color: '#fff', fontSize: 15, fontWeight: '900' }}>
+              <LinearGradient colors={['#10b981', '#059669']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ paddingVertical: 16, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+                <Ionicons name="shield-checkmark" size={18} color="#ffffff" />
+                <Text style={{ color: '#ffffff', fontSize: 15, fontWeight: '900' }}>
                   {isEN ? 'I Understand, Continue' : 'ተረድቻለሁ፣ ቀጥል'}
                 </Text>
               </LinearGradient>
@@ -358,10 +328,11 @@ const styles = StyleSheet.create({
   },
   modal: {
     width: '100%',
+    maxHeight: '92%',
     backgroundColor: '#0c0f1d',
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
-    padding: 24,
+    padding: 20,
     paddingTop: 12,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.08)',
@@ -376,12 +347,12 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   closeBtn: {
-    position: 'absolute', top: 20, right: 20,
-    width: 32, height: 32, borderRadius: 12,
-    backgroundColor: 'rgba(255,255,255,0.04)',
+    position: 'absolute', top: 14, right: 14,
+    width: 44, height: 44, borderRadius: 22,
+    backgroundColor: 'rgba(255,255,255,0.05)',
     alignItems: 'center', justifyContent: 'center', zIndex: 10,
   },
-  modalHeader: { flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 24 },
+  modalHeader: { flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 22, paddingRight: 44 },
   modalIcon: {
     width: 48, height: 48, borderRadius: 16,
     backgroundColor: 'rgba(16,185,129,0.12)',
@@ -403,7 +374,7 @@ const styles = StyleSheet.create({
   presetGrid: { flexDirection: 'row', gap: 8, marginBottom: 20 },
   presetBtn: {
     flex: 1, backgroundColor: 'rgba(255,255,255,0.02)',
-    paddingVertical: 10, borderRadius: 12, alignItems: 'center',
+    minHeight: 44, paddingVertical: 10, borderRadius: 12, alignItems: 'center', justifyContent: 'center',
     borderWidth: 1, borderColor: 'rgba(255,255,255,0.05)',
   },
   presetBtnActive: { backgroundColor: 'rgba(16,185,129,0.12)', borderColor: 'rgba(16,185,129,0.45)' },

@@ -19,6 +19,7 @@ import ActionConfirmModal from '../../../components/ActionConfirmModal';
 import LiveGameInspectorModal, { type LiveMatchTarget } from '../../../components/admin/LiveGameInspectorModal';
 import LiveMatchesTable from '../../../components/admin/LiveMatchesTable';
 import SystemTopBanner, { type BannerVariant } from '../../../components/SystemTopBanner';
+import { SETTING_KEYS } from '../../../../shared/settingKeys';
 
 const fmt = (n: number) => Number(n || 0).toLocaleString();
 const fmtETB = (n: number) => `${fmt(n)} ETB`;
@@ -99,22 +100,22 @@ export default function GameEngineControls() {
         const d = await settRes.json();
         setData(d);
         if (d.config) {
-          setXoLockAll(d.config.xo_lock_all === true);
-          setXoLockRooms(d.config.xo_lock_rooms === true);
-          setXoLockFriends(d.config.xo_lock_friends === true);
-          setBotFallback(d.config.bot_fallback === true);
-          setFillSeconds(d.config.fill_seconds || 15);
+          setXoLockAll(d.config[SETTING_KEYS.XO_LOCK_ALL] === true);
+          setXoLockRooms(d.config[SETTING_KEYS.XO_LOCK_ROOMS] === true);
+          setXoLockFriends(d.config[SETTING_KEYS.XO_LOCK_FRIENDS] === true);
+          setBotFallback(d.config[SETTING_KEYS.XO_BOT_FALLBACK] === true);
+          setFillSeconds(d.config[SETTING_KEYS.XO_FILL_SECONDS] || 15);
 
-          setSpin5pPaused(d.config.spin_5p_paused === true || d.config.spin_paused === true);
-          setSpin5pBots(d.config.spin_bots_enabled === true);
-          setSpin5pEntry(d.config.spin_5p_entry_amount || 100);
+          setSpin5pPaused(d.config[SETTING_KEYS.SPIN_LOCK_5P] === true || d.config[SETTING_KEYS.SPIN_LOCK_ALL] === true || d.config.spin_paused === true);
+          setSpin5pBots(d.config[SETTING_KEYS.SPIN_5P_BOTS_ENABLED] === true);
+          setSpin5pEntry(d.config[SETTING_KEYS.SPIN_5P_ENTRY_AMOUNT] || 100);
 
-          setSpinRailPaused(d.config.spin_rail_paused === true || d.config.spin_paused === true);
-          setSpinRailBots(d.config.spin_rail_bots === true);
-          setSpinRailTimer(d.config.spin_rail_timer || 120);
+          setSpinRailPaused(d.config[SETTING_KEYS.SPIN_LOCK_RAIL] === true || d.config[SETTING_KEYS.SPIN_LOCK_ALL] === true || d.config.spin_paused === true);
+          setSpinRailBots(d.config[SETTING_KEYS.SPIN_RAIL_BOTS_ENABLED] === true);
+          setSpinRailTimer(d.config[SETTING_KEYS.SPIN_RAIL_TIMER] || 120);
 
-          setRpsPaused(d.config.rps_paused === true);
-          setRpsBots(d.config.rps_bots_enabled !== false);
+          setRpsPaused(d.config[SETTING_KEYS.RPS_PAUSED] === true);
+          setRpsBots(d.config[SETTING_KEYS.RPS_BOTS_ENABLED] !== false);
         }
         // Build room states
         const rooms: Record<number, { enabled: boolean; turnSeconds: number }> = {};
@@ -244,7 +245,7 @@ export default function GameEngineControls() {
 
         {/* Header */}
         <View style={st.header}>
-          <View>
+          <View style={{ flex: 1, minWidth: 200 }}>
             <Text style={[st.title, { color: C.onSurface }]}>Game engine & live console</Text>
             <Text style={[st.subtitle, { color: C.onSurfaceVariant }]}>
               Control 4 distinct games: XO Battles, 5P Spin, Real Spin Rail, and RPS.
@@ -359,7 +360,7 @@ export default function GameEngineControls() {
                           </Text>
                         </View>
                         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                          <Text style={{ fontSize: 10.5, color: C.accentGold, fontWeight: "800" }}>
+                          <Text style={{ fontSize: 10.5, color: isDark ? C.accentGold : '#B45309', fontWeight: "800" }}>
                             {p.gameType?.toUpperCase() || "XO"} · {p.betAmount || p.tier || 10} ETB
                           </Text>
                           {p.balance !== undefined && (
@@ -391,38 +392,40 @@ export default function GameEngineControls() {
               hint="Pause both public rooms and friend matchmaking."
               checked={xoLockAll}
               disabled={!isSuperAdmin}
-              onChange={v => { setXoLockAll(v); updateSetting('xo_lock_all', v); }}
+              onChange={v => { setXoLockAll(v); updateSetting(SETTING_KEYS.XO_LOCK_ALL, v); }}
             />
             <SettingRow
               label="Lock public rooms"
               checked={xoLockRooms}
               disabled={!isSuperAdmin || xoLockAll}
-              onChange={v => { setXoLockRooms(v); updateSetting('xo_lock_rooms', v); }}
+              onChange={v => { setXoLockRooms(v); updateSetting(SETTING_KEYS.XO_LOCK_ROOMS, v); }}
             />
             <SettingRow
               label="Lock friend duels"
               checked={xoLockFriends}
               disabled={!isSuperAdmin || xoLockAll}
-              onChange={v => { setXoLockFriends(v); updateSetting('xo_lock_friends', v); }}
+              onChange={v => { setXoLockFriends(v); updateSetting(SETTING_KEYS.XO_LOCK_FRIENDS, v); }}
             />
             <SettingRow
               label="XO bot fallback"
               hint="Fill public queue with AI when player wait exceeds limit."
               checked={botFallback}
               disabled={xoLockAll}
-              onChange={v => { setBotFallback(v); updateSetting('bot_fallback', v); }}
+              onChange={v => { setBotFallback(v); updateSetting(SETTING_KEYS.XO_BOT_FALLBACK, v); }}
             />
             <View style={[st.settingRow, { borderBottomWidth: 0 }]}>
               <Text style={{ fontSize: 12, fontWeight: '500', color: C.onSurfaceVariant }}>Wait before AI fill</Text>
               {Platform.OS === 'web' ? (
                 <select
+                  aria-label="Wait before AI fill"
                   value={fillSeconds}
                   disabled={!botFallback || xoLockAll}
-                  onChange={(e: any) => { const v = Number(e.target.value); setFillSeconds(v); updateSetting('fill_seconds', v); }}
+                  onChange={(e: any) => { const v = Number(e.target.value); setFillSeconds(v); updateSetting(SETTING_KEYS.XO_FILL_SECONDS, v); }}
                   style={{
-                    height: 30, borderRadius: 8, border: `1px solid ${C.border}`,
+                    height: 34, borderRadius: 8, border: `1px solid ${C.border}`,
                     backgroundColor: C.surface, paddingLeft: 10, paddingRight: 10,
-                    fontSize: 12, color: C.onSurface, outline: 'none',
+                    fontSize: 12, color: C.onSurface, outline: 'none', cursor: 'pointer',
+                    colorScheme: isDark ? 'dark' : 'light',
                     opacity: (!botFallback || xoLockAll) ? 0.4 : 1,
                   } as any}
                 >
@@ -446,21 +449,21 @@ export default function GameEngineControls() {
               hint="Halt new 5-player spin round creations."
               checked={spin5pPaused}
               disabled={!isSuperAdmin}
-              onChange={v => { setSpin5pPaused(v); updateSetting('spin_5p_paused', v); }}
+              onChange={v => { setSpin5pPaused(v); updateSetting(SETTING_KEYS.SPIN_LOCK_5P, v); }}
             />
             <SettingRow
               label="Auto-fill with bots"
               hint="Fill open seats with simulated players after 12s."
               checked={spin5pBots}
               disabled={spin5pPaused}
-              onChange={v => { setSpin5pBots(v); updateSetting('spin_bots_enabled', v); }}
+              onChange={v => { setSpin5pBots(v); updateSetting(SETTING_KEYS.SPIN_5P_BOTS_ENABLED, v); }}
             />
             <View style={[st.settingRow, { borderBottomColor: C.border }]}>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 12, fontWeight: '600', color: C.onSurface }}>Entry stake amount</Text>
                 <Text style={{ fontSize: 11, color: C.onSurfaceVariant }}>Per seat entry requirement</Text>
               </View>
-              <Text style={{ fontSize: 13, fontWeight: '800', color: C.accentGold }}>{spin5pEntry} ETB</Text>
+              <Text style={{ fontSize: 13, fontWeight: '800', color: isDark ? C.accentGold : '#B45309' }}>{spin5pEntry} ETB</Text>
             </View>
             <View style={[st.settingRow, { borderBottomWidth: 0 }]}>
               <View style={{ flex: 1 }}>
@@ -483,14 +486,14 @@ export default function GameEngineControls() {
               hint="Temporarily disable rail round wagers."
               checked={spinRailPaused}
               disabled={!isSuperAdmin}
-              onChange={v => { setSpinRailPaused(v); updateSetting('spin_rail_paused', v); }}
+              onChange={v => { setSpinRailPaused(v); updateSetting(SETTING_KEYS.SPIN_LOCK_RAIL, v); }}
             />
             <SettingRow
               label="Rail liquidity bots"
               hint="Provide simulated volume and scheduled bets."
               checked={spinRailBots}
               disabled={spinRailPaused}
-              onChange={v => { setSpinRailBots(v); updateSetting('spin_rail_bots', v); }}
+              onChange={v => { setSpinRailBots(v); updateSetting(SETTING_KEYS.SPIN_RAIL_BOTS_ENABLED, v); }}
             />
             <View style={[st.settingRow, { borderBottomColor: C.border }]}>
               <View style={{ flex: 1 }}>
@@ -520,14 +523,14 @@ export default function GameEngineControls() {
               hint="Disable RPS matchmaking and friend duels."
               checked={rpsPaused}
               disabled={!isSuperAdmin}
-              onChange={v => { setRpsPaused(v); updateSetting('rps_paused', v); }}
+              onChange={v => { setRpsPaused(v); updateSetting(SETTING_KEYS.RPS_PAUSED, v); }}
             />
             <SettingRow
               label="RPS AI fallback"
               hint="Match waiting players with AI bot after 15s."
               checked={rpsBots}
               disabled={rpsPaused}
-              onChange={v => { setRpsBots(v); updateSetting('rps_bots_enabled', v); }}
+              onChange={v => { setRpsBots(v); updateSetting(SETTING_KEYS.RPS_BOTS_ENABLED, v); }}
             />
             <View style={[st.settingRow, { borderBottomColor: C.border }]}>
               <View style={{ flex: 1 }}>
@@ -589,6 +592,7 @@ export default function GameEngineControls() {
                     <View style={{ flex: 1, paddingHorizontal: 12, paddingVertical: 10 }}>
                       {Platform.OS === 'web' ? (
                         <select
+                          aria-label={`${tier} ETB room turn timer`}
                           value={room.turnSeconds}
                           disabled={blocked || !room.enabled}
                           onChange={(e: any) => {
@@ -597,9 +601,10 @@ export default function GameEngineControls() {
                             updateSetting(`room_${tier}_timer`, v);
                           }}
                           style={{
-                            height: 28, borderRadius: 8, border: `1px solid ${C.border}`,
+                            height: 32, borderRadius: 8, border: `1px solid ${C.border}`,
                             backgroundColor: C.surface, paddingLeft: 8, paddingRight: 8,
-                            fontSize: 11, color: C.onSurface, outline: 'none',
+                            fontSize: 11, color: C.onSurface, outline: 'none', cursor: 'pointer',
+                            colorScheme: isDark ? 'dark' : 'light',
                             opacity: (blocked || !room.enabled) ? 0.4 : 1,
                           } as any}
                         >
@@ -609,7 +614,7 @@ export default function GameEngineControls() {
                         <Text style={{ fontSize: 12, color: C.onSurface }}>{room.turnSeconds}s</Text>
                       )}
                     </View>
-                    <Text style={{ flex: 0.8, paddingHorizontal: 12, paddingVertical: 10, textAlign: 'right', color: C.accentGold, fontSize: 12, fontWeight: '700' }}>
+                    <Text style={{ flex: 0.8, paddingHorizontal: 12, paddingVertical: 10, textAlign: 'right', color: isDark ? C.accentGold : '#B45309', fontSize: 12, fontWeight: '700' }}>
                       {stats.searching || 0}
                     </Text>
                     <Text style={{ flex: 0.8, paddingHorizontal: 12, paddingVertical: 10, textAlign: 'right', fontWeight: '700', color: C.success, fontSize: 12 }}>
@@ -655,7 +660,7 @@ export default function GameEngineControls() {
 }
 
 const st = StyleSheet.create({
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 4 },
   title: { fontSize: 20, fontWeight: '800' },
   subtitle: { fontSize: 11, fontWeight: '500', marginTop: 2 },
   settingRow: {

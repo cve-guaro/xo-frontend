@@ -1,4 +1,4 @@
-import React, { memo, useState, useRef } from "react";
+import React, { memo, useState, useRef, useEffect } from "react";
 import {
   View,
   Text,
@@ -8,6 +8,8 @@ import {
   ActivityIndicator,
   ScrollView,
   StyleSheet,
+  Pressable,
+  Platform,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { API_URL } from "../../config";
@@ -87,11 +89,26 @@ export const BonusTrackingLogModal = memo(function BonusTrackingLogModal({
     }
   };
 
+  useEffect(() => {
+    if (!visible || Platform.OS !== "web" || typeof window === "undefined") return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [visible, onClose]);
+
   if (!visible) return null;
 
   return (
-    <Modal visible={visible} transparent animationType="fade">
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={modalStyles.modalOverlay}>
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel={isEN ? "Close modal" : "ዝጋ"}
+        />
         <View
           style={[
             modalStyles.bonusModal,
@@ -99,18 +116,23 @@ export const BonusTrackingLogModal = memo(function BonusTrackingLogModal({
           ]}
         >
           <View style={modalStyles.modalHeader}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-              <View style={modalStyles.bonusIconBox}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1, minWidth: 0, paddingRight: 8 }}>
+              <View style={[modalStyles.bonusIconBox, { flexShrink: 0 }]}>
                 <Ionicons name="gift" size={24} color="#00e5ff" />
               </View>
-              <View>
-                <Text style={modalStyles.modalTitle}>{isEN ? "Bonus Tracking Log" : "ቦነስ ታሪክ"}</Text>
-                <Text style={modalStyles.modalSubtitle}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={modalStyles.modalTitle} numberOfLines={1}>{isEN ? "Bonus Tracking Log" : "ቦነስ ታሪክ"}</Text>
+                <Text style={modalStyles.modalSubtitle} numberOfLines={1}>
                   {isEN ? "View your reward history" : "የሽልማትዎን ታሪክ ይመልከቱ"}
                 </Text>
               </View>
             </View>
-            <TouchableOpacity onPress={onClose} style={modalStyles.closeBtn}>
+            <TouchableOpacity
+              onPress={onClose}
+              style={modalStyles.closeBtn}
+              accessibilityRole="button"
+              accessibilityLabel={isEN ? "Close" : "ዝጋ"}
+            >
               <Ionicons name="close" size={22} color="#e5e3ff" />
             </TouchableOpacity>
           </View>
@@ -127,9 +149,11 @@ export const BonusTrackingLogModal = memo(function BonusTrackingLogModal({
               autoCapitalize="characters"
             />
             <TouchableOpacity
-              style={modalStyles.redeemBtn}
+              style={[modalStyles.redeemBtn, (!code.trim() || redeeming) && { opacity: 0.5 }]}
               onPress={redeemCode}
               disabled={redeeming || !code.trim()}
+              accessibilityRole="button"
+              accessibilityLabel={isEN ? "Redeem gift code" : "የስጦታ ኮድ ተቀበል"}
             >
               {redeeming ? (
                 <ActivityIndicator size="small" color="#0a0a0f" />
@@ -165,7 +189,7 @@ export const BonusTrackingLogModal = memo(function BonusTrackingLogModal({
             ) : (
               bonusLogs.map((log, i) => (
                 <View key={i} style={modalStyles.bonusLogItem}>
-                  <View style={{ flex: 1 }}>
+                  <View style={{ flex: 1, minWidth: 0, paddingRight: 12 }}>
                     <Text style={modalStyles.bonusLogTitle}>
                       {log.reason || (isEN ? "Bonus Credit" : "ቦነስ ክሬዲት")}
                     </Text>
@@ -173,7 +197,7 @@ export const BonusTrackingLogModal = memo(function BonusTrackingLogModal({
                       {log.created_at ? formatDate(log.created_at) : ""}
                     </Text>
                   </View>
-                  <View style={{ alignItems: "flex-end" }}>
+                  <View style={{ alignItems: "flex-end", flexShrink: 0 }}>
                     <Text style={modalStyles.bonusLogAmount}>
                       +ETB {Number(log.amount || 0).toFixed(2)}
                     </Text>
@@ -186,7 +210,12 @@ export const BonusTrackingLogModal = memo(function BonusTrackingLogModal({
             )}
           </ScrollView>
 
-          <TouchableOpacity style={modalStyles.closeModalBtn} onPress={onClose}>
+          <TouchableOpacity
+            style={modalStyles.closeModalBtn}
+            onPress={onClose}
+            accessibilityRole="button"
+            accessibilityLabel={isEN ? "Close" : "ይዝጋ"}
+          >
             <Text style={modalStyles.closeModalBtnText}>{isEN ? "CLOSE" : "ይዝጋ"}</Text>
           </TouchableOpacity>
         </View>
@@ -236,12 +265,13 @@ const modalStyles = StyleSheet.create({
     fontWeight: "600",
   },
   closeBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: "rgba(255,255,255,0.08)",
     alignItems: "center",
     justifyContent: "center",
+    flexShrink: 0,
   },
   codeInputContainer: {
     flexDirection: "row",

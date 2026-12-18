@@ -215,40 +215,48 @@ export default function AdminLedger() {
     const isSuccess = sUpper === 'SUCCESS' || sUpper === 'SUCCEEDED' || sUpper === 'COMPLETED' || sUpper === 'PAID';
 
     if (isPending) {
+      const fg = isDark ? '#c084fc' : '#7e22ce';
       return (
         <View style={styles.statusPending}>
-          <Ionicons name="time-outline" size={12} color="#c084fc" />
-          <Text style={[styles.statusText, { color: '#c084fc' }]}>PENDING</Text>
+          <Ionicons name="time-outline" size={12} color={fg} />
+          <Text style={[styles.statusText, { color: fg }]}>PENDING</Text>
         </View>
       );
     }
     if (isAdminPending) {
+      const fg = isDark ? '#fbbf24' : '#b45309';
       return (
         <View style={styles.statusPendingManual}>
-          <Ionicons name="hourglass-outline" size={12} color="#fbbf24" />
-          <Text style={[styles.statusText, { color: '#fbbf24' }]}>ADMIN REV</Text>
+          <Ionicons name="hourglass-outline" size={12} color={fg} />
+          <Text style={[styles.statusText, { color: fg }]}>ADMIN REV</Text>
         </View>
       );
     }
     if (isSuccess) {
+      const fg = isDark ? '#10b981' : '#047857';
       return (
         <View style={styles.statusSuccess}>
-          <Ionicons name="checkmark-circle-outline" size={12} color="#10b981" />
-          <Text style={[styles.statusText, { color: '#10b981' }]}>SUCCESS</Text>
+          <Ionicons name="checkmark-circle-outline" size={12} color={fg} />
+          <Text style={[styles.statusText, { color: fg }]}>SUCCESS</Text>
         </View>
       );
     }
+    const fg = isDark ? '#ff2d55' : '#be123c';
     return (
       <View style={styles.statusFailed}>
-        <Ionicons name="alert-circle-outline" size={12} color="#ff2d55" />
-        <Text style={[styles.statusText, { color: '#ff2d55' }]}>FAILED</Text>
+        <Ionicons name="alert-circle-outline" size={12} color={fg} />
+        <Text style={[styles.statusText, { color: fg }]}>FAILED</Text>
       </View>
     );
   };
 
   return (
     <View style={styles.root}>
-      <ScrollView showsVerticalScrollIndicator={false} style={{ flex: 1 }}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        style={{ flex: 1 }}
+        contentContainerStyle={{ padding: isMobile ? 12 : 24, paddingBottom: 100 }}
+      >
         {/* ════════════════════════════════════════════════════════════════
             ██  HEADER (Image 2 Top)
             ════════════════════════════════════════════════════════════════ */}
@@ -266,16 +274,16 @@ export default function AdminLedger() {
           </View>
 
           {/* Tab Switch Pills: Recent Deposit Requests vs Recent Withdrawal Requests */}
-          <View style={styles.tabContainer}>
+          <View style={[styles.tabContainer, isMobile && { flexWrap: 'wrap', width: '100%' }]}>
             <TouchableOpacity
               onPress={() => {
                 setTab(0);
                 setPage(0);
               }}
-              style={[styles.tabBtn, tab === 0 ? styles.tabBtnActive : styles.tabBtnInactive]}
+              style={[styles.tabBtn, isMobile && { flex: 1, minWidth: 140, alignItems: 'center' }, tab === 0 ? styles.tabBtnActive : styles.tabBtnInactive]}
               activeOpacity={0.85}
             >
-              <Text style={[styles.tabText, tab === 0 ? styles.tabTextActive : styles.tabTextInactive]}>
+              <Text style={[styles.tabText, tab === 0 ? styles.tabTextActive : styles.tabTextInactive]} numberOfLines={1}>
                 Recent Deposit Requests
               </Text>
             </TouchableOpacity>
@@ -285,10 +293,10 @@ export default function AdminLedger() {
                 setTab(1);
                 setPage(0);
               }}
-              style={[styles.tabBtn, tab === 1 ? styles.tabBtnActive : styles.tabBtnInactive]}
+              style={[styles.tabBtn, isMobile && { flex: 1, minWidth: 140, alignItems: 'center' }, tab === 1 ? styles.tabBtnActive : styles.tabBtnInactive]}
               activeOpacity={0.85}
             >
-              <Text style={[styles.tabText, tab === 1 ? styles.tabTextActive : styles.tabTextInactive]}>
+              <Text style={[styles.tabText, tab === 1 ? styles.tabTextActive : styles.tabTextInactive]} numberOfLines={1}>
                 Recent Withdrawal Requests
               </Text>
             </TouchableOpacity>
@@ -308,7 +316,7 @@ export default function AdminLedger() {
               <Text style={styles.statLabel} numberOfLines={1}>TOTAL DEPOSIT</Text>
               <Ionicons name="trending-up-outline" size={14} color="#10b981" />
             </View>
-            <Text style={styles.statValue} numberOfLines={1}>ETB {etb(s.totalDeposits || 0)}</Text>
+            <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>ETB {etb(s.totalDeposits || 0)}</Text>
           </View>
 
           {/* Card 2: Total Withdrawal */}
@@ -320,7 +328,7 @@ export default function AdminLedger() {
               <Text style={styles.statLabel} numberOfLines={1}>TOTAL WITHDRAWAL</Text>
               <Ionicons name="trending-down-outline" size={14} color="#f43f5e" />
             </View>
-            <Text style={styles.statValue} numberOfLines={1}>ETB {etb(s.totalWithdrawals || 0)}</Text>
+            <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>ETB {etb(s.totalWithdrawals || 0)}</Text>
           </View>
 
           {/* Card 3: Admin Pending */}
@@ -387,9 +395,11 @@ export default function AdminLedger() {
                     setStatusFilter(map[statusFilter] || 'All');
                   }}
                   activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Filter by status: ${statusFilter}`}
                 >
-                  <Ionicons name="filter" size={13} color="#FF2D55" />
-                  <Text style={styles.filterChipText}>Status: {statusFilter}</Text>
+                  <Ionicons name="filter" size={13} color={statusFilter !== 'All' ? '#ffffff' : '#FF2D55'} />
+                  <Text style={[styles.filterChipText, statusFilter !== 'All' && { color: '#ffffff' }]}>Status: {statusFilter}</Text>
                 </TouchableOpacity>
 
                 {/* Amount Range Pill */}
@@ -397,6 +407,7 @@ export default function AdminLedger() {
                   <Ionicons name="cash-outline" size={13} color={isDark ? 'rgba(148,163,184,0.8)' : 'rgba(100,116,139,0.8)'} />
                   {Platform.OS === 'web' ? (
                     <select
+                      aria-label="Amount range filter"
                       value={amountRange}
                       onChange={(e: any) => setAmountRange(e.target.value as any)}
                       style={{
@@ -432,6 +443,7 @@ export default function AdminLedger() {
                   <Ionicons name="game-controller-outline" size={13} color={isDark ? 'rgba(148,163,184,0.8)' : 'rgba(100,116,139,0.8)'} />
                   {Platform.OS === 'web' ? (
                     <select
+                      aria-label="Game type filter"
                       value={gameFilter}
                       onChange={(e: any) => setGameFilter(e.target.value as any)}
                       style={{
@@ -479,22 +491,22 @@ export default function AdminLedger() {
                   return (
                     <View key={tx.id} style={styles.mobileCard}>
                       {/* Top: Avatar, Name & ID on left, Status Badge on right */}
-                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
                           <View style={styles.txAvatar}>
                             <Text style={styles.txAvatarText}>{ini}</Text>
                           </View>
                           <View style={{ flex: 1, minWidth: 0 }}>
                             <Text style={styles.txName} numberOfLines={1}>{tx.username || 'Unknown'}</Text>
-                            <Text style={styles.txId}>ID: {tx.user_id ? tx.user_id.slice(0, 8) : '-'}</Text>
+                            <Text style={styles.txId} numberOfLines={1}>ID: {tx.user_id ? tx.user_id.slice(0, 8) : '-'}</Text>
                           </View>
                         </View>
-                        {renderStatusBadge(tx.status)}
+                        <View style={{ flexShrink: 0 }}>{renderStatusBadge(tx.status)}</View>
                       </View>
 
                       {/* Middle: Amount & Timestamp */}
                       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12 }}>
-                        <Text style={[styles.txAmount, { color: tab === 1 ? '#f87171' : '#10b981' }]}>
+                        <Text style={[styles.txAmount, { color: tab === 1 ? (isDark ? '#f87171' : '#dc2626') : (isDark ? '#10b981' : '#047857') }]}>
                           {tab === 1 ? '- ' : '+ '}ETB {etb(tx.amount)}
                         </Text>
                         <View style={{ alignItems: 'flex-end' }}>
@@ -556,7 +568,7 @@ export default function AdminLedger() {
 
                         {/* Amount */}
                         <View style={{ flex: 1.2 }}>
-                          <Text style={[styles.txAmount, { color: tab === 1 ? '#f87171' : '#10b981' }]} numberOfLines={1}>
+                          <Text style={[styles.txAmount, { color: tab === 1 ? (isDark ? '#f87171' : '#dc2626') : (isDark ? '#10b981' : '#047857') }]} numberOfLines={1}>
                             {tab === 1 ? '- ' : '+ '}ETB {etb(tx.amount)}
                           </Text>
                         </View>
@@ -603,10 +615,10 @@ export default function AdminLedger() {
           {/* ════════════════════════════════════════════════════════════════
               ██  PAGINATION FOOTER (Image 2 Bottom)
               ════════════════════════════════════════════════════════════════ */}
-          <View style={styles.paginationRow}>
+          <View style={[styles.paginationRow, { flexWrap: 'wrap', gap: 8 }]}>
             <Text style={styles.paginationInfo}>
               Showing <Text style={{ color: isDark ? '#f1f5f9' : '#0f172a', fontWeight: '800' }}>
-                {Math.min(total, page * limit + 1)}-{Math.min(total, (page + 1) * limit)}
+                {total === 0 ? 0 : Math.min(total, page * limit + 1)}-{Math.min(total, (page + 1) * limit)}
               </Text> of <Text style={{ color: isDark ? '#f1f5f9' : '#0f172a', fontWeight: '800' }}>{total}</Text> transactions
             </Text>
 
@@ -616,6 +628,9 @@ export default function AdminLedger() {
                 onPress={() => setPage((p) => Math.max(0, p - 1))}
                 disabled={page === 0}
                 activeOpacity={0.8}
+                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                accessibilityRole="button"
+                accessibilityLabel="Previous page"
               >
                 <Ionicons name="chevron-back" size={14} color={isDark ? '#94a3b8' : '#64748b'} />
                 {!isMobile && <Text style={styles.pageBtnText}>Back</Text>}
@@ -632,6 +647,9 @@ export default function AdminLedger() {
                 onPress={() => setPage((p) => ((p + 1) * limit < total ? p + 1 : p))}
                 disabled={(page + 1) * limit >= total}
                 activeOpacity={0.8}
+                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                accessibilityRole="button"
+                accessibilityLabel="Next page"
               >
                 {!isMobile && <Text style={styles.pageBtnText}>Next</Text>}
                 <Ionicons name="chevron-forward" size={14} color={isDark ? '#94a3b8' : '#64748b'} />
@@ -667,6 +685,9 @@ export default function AdminLedger() {
                     setReviewModalVisible(false);
                     setConfirmAction(null);
                   }}
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Close transaction details"
                 >
                   <Ionicons name="close" size={22} color={isDark ? 'rgba(255,255,255,0.6)' : 'rgba(0,0,0,0.6)'} />
                 </TouchableOpacity>
@@ -706,16 +727,16 @@ export default function AdminLedger() {
                     )}
                   </View>
 
-                  <View style={{ flexDirection: 'row', gap: 16, marginBottom: 16 }}>
-                    <View style={{ flex: 1 }}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16, marginBottom: 16 }}>
+                    <View style={{ flex: 1, minWidth: 100 }}>
                       <Text style={styles.contextLabel}>USERNAME</Text>
-                      <Text style={styles.userInfoText}>{reviewData.user?.username || 'N/A'}</Text>
+                      <Text style={styles.userInfoText} numberOfLines={1}>{reviewData.user?.username || 'N/A'}</Text>
                     </View>
-                    <View style={{ flex: 1 }}>
+                    <View style={{ flex: 1, minWidth: 100 }}>
                       <Text style={styles.contextLabel}>PHONE</Text>
-                      <Text style={styles.userInfoText}>{reviewData.user?.number || 'N/A'}</Text>
+                      <Text style={styles.userInfoText} numberOfLines={1}>{reviewData.user?.number || 'N/A'}</Text>
                     </View>
-                    <View style={{ flex: 1 }}>
+                    <View style={{ flex: 1, minWidth: 80 }}>
                       <Text style={styles.contextLabel}>ROLE</Text>
                       <Text style={[styles.userInfoText, { color: '#FF2D55', fontWeight: '800' }]}>
                         {String(reviewData.user?.role || 'user').toUpperCase()}
@@ -729,18 +750,18 @@ export default function AdminLedger() {
                     <>
                       <Text style={styles.sectionHeading}>Manual Action</Text>
                       {!confirmAction && (
-                        <View style={{ flexDirection: 'row', gap: 12, marginBottom: 12 }}>
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 12 }}>
                           <TouchableOpacity
                             disabled={actionLoading}
                             onPress={() => setConfirmAction('approve')}
-                            style={styles.approveActionBtn}
+                            style={[styles.approveActionBtn, { minWidth: 130 }]}
                           >
-                            <Text style={styles.approveActionTxt}>Approve Payout</Text>
+                            <Text style={[styles.approveActionTxt, { color: isDark ? '#10b981' : '#047857' }]}>Approve Payout</Text>
                           </TouchableOpacity>
                           <TouchableOpacity
                             disabled={actionLoading}
                             onPress={() => setConfirmAction('reject')}
-                            style={styles.rejectActionBtn}
+                            style={[styles.rejectActionBtn, { minWidth: 130 }]}
                           >
                             <Text style={styles.rejectActionTxt}>Reject & Refund</Text>
                           </TouchableOpacity>

@@ -33,13 +33,48 @@ export type SocketActions = {
 
 export type SocketApi = SocketState & SocketActions;
 
-const StateCtx = createContext<SocketState>(null as any);
-const ActionCtx = createContext<SocketActions>(null as any);
-const CombinedCtx = createContext<SocketApi>(null as any);
+const DEFAULT_STATE: SocketState = {
+  isSearching: false,
+  isGameActive: false,
+  lastError: null,
+};
 
-export const useSocketState = () => useContext(StateCtx);
-export const useSocketActions = () => useContext(ActionCtx);
-export const useSocket = () => useContext(CombinedCtx);
+const DEFAULT_ACTIONS: SocketActions = {
+  ensureConnected: async () => false,
+  send: () => {},
+  emitAck: async () => ({ ok: false, error: "SOCKET_CONTEXT_NOT_READY" }),
+  onMessage: () => () => {},
+  findMatch: async () => ({ ok: false, error: "SOCKET_CONTEXT_NOT_READY" }),
+  cancelFind: async () => ({ ok: false }),
+  setIsGameActive: () => {},
+};
+
+const DEFAULT_COMBINED: SocketApi = {
+  ...DEFAULT_STATE,
+  ...DEFAULT_ACTIONS,
+};
+
+const globalStore = globalThis as typeof globalThis & {
+  __XOET_SOCKET_CTX__?: {
+    StateCtx: React.Context<SocketState>;
+    ActionCtx: React.Context<SocketActions>;
+    CombinedCtx: React.Context<SocketApi>;
+  };
+};
+
+if (!globalStore.__XOET_SOCKET_CTX__) {
+  globalStore.__XOET_SOCKET_CTX__ = {
+    StateCtx: createContext<SocketState>(DEFAULT_STATE),
+    ActionCtx: createContext<SocketActions>(DEFAULT_ACTIONS),
+    CombinedCtx: createContext<SocketApi>(DEFAULT_COMBINED),
+  };
+}
+
+const { StateCtx, ActionCtx, CombinedCtx } = globalStore.__XOET_SOCKET_CTX__;
+
+export const useSocketState = () => useContext(StateCtx) ?? DEFAULT_STATE;
+export const useSocketActions = () => useContext(ActionCtx) ?? DEFAULT_ACTIONS;
+export const useSocket = () => useContext(CombinedCtx) ?? DEFAULT_COMBINED;
 
 // ---- CONFIG ----
 const URL = API_URL;
@@ -71,7 +106,9 @@ const SERVER_EVENTS = [
   "friend_invite_received",
   "friend_invite_result",
   "friend_invite_declined",
+  "friend_followed",
   "global_win",
+  "promo_popup_updated",
   // Spin game events
   "spin:room_state",
   "spin:player_joined",
@@ -104,6 +141,7 @@ const SERVER_EVENTS = [
   "rps:round_reveal",
   "rps:match_result",
   "rps:match_cancelled",
+  "rps:emoji_received",
   "rps:error",
 ] as const;
 

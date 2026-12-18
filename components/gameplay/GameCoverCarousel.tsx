@@ -25,6 +25,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useAuth } from "../../context/authContext";
 import { isAccountBanned } from "../BannedAccountBanner";
+import { useReducedMotion } from "../../lib/motion/useReducedMotion";
 
 const spinCardBordImg = require("../../assets/images/spin-card bord.webp");
 const spinBgRedImg = require("../../assets/images/spin-background-red.webp");
@@ -69,6 +70,7 @@ export const GameCoverCarousel: React.FC<GameCoverCarouselProps> = ({
   const { height: winH } = useWindowDimensions();
   const { user } = useAuth();
   const accountBanned = isAccountBanned(user);
+  const reducedMotion = useReducedMotion();
   const isCompactHeight = winH < 780;
   const carouselHeight = isCompactHeight ? 485 : 575;
   const artHeight = isCompactHeight ? 200 : 265;
@@ -96,7 +98,7 @@ export const GameCoverCarousel: React.FC<GameCoverCarouselProps> = ({
       }
       if (isNaN(idx) || !isFinite(idx)) idx = 0;
       idx = Math.max(0, Math.min(CARDS.length - 1, idx));
-      carouselRef.current?.scrollTo({ index: idx, animated: opts?.animated !== false });
+      carouselRef.current?.scrollTo({ index: idx, animated: !reducedMotion && opts?.animated !== false });
       setIndex(idx);
     },
   }));
@@ -105,10 +107,10 @@ export const GameCoverCarousel: React.FC<GameCoverCarouselProps> = ({
   useEffect(() => {
     const targetIdx = selectedTab === "SPIN" ? 0 : selectedTab === "XO_GAME" ? 1 : 2;
     if (targetIdx !== index) {
-      carouselRef.current?.scrollTo({ index: targetIdx, animated: true });
+      carouselRef.current?.scrollTo({ index: targetIdx, animated: !reducedMotion });
       setIndex(targetIdx);
     }
-  }, [selectedTab]);
+  }, [selectedTab, reducedMotion]);
 
   // Guaranteed initial alignment to selectedTab on mount (prevents intermediate void offset)
   useEffect(() => {
@@ -124,7 +126,7 @@ export const GameCoverCarousel: React.FC<GameCoverCarouselProps> = ({
     try { playTickSound(); } catch {}
     haptics.impact();
     const idx = tab === "SPIN" ? 0 : tab === "XO_GAME" ? 1 : 2;
-    carouselRef.current?.scrollTo({ index: idx, animated: true });
+    carouselRef.current?.scrollTo({ index: idx, animated: !reducedMotion });
     setIndex(idx);
     setSelectedTab(tab);
     setActiveGameMode(tab === "SPIN" ? "spin" : "xo");
@@ -230,6 +232,8 @@ export const GameCoverCarousel: React.FC<GameCoverCarouselProps> = ({
         <TouchableOpacity
           activeOpacity={0.88}
           disabled={accountBanned}
+          accessibilityRole="button"
+          accessibilityLabel={isEN ? "Real Spin" : "እሽክርክሪት ጀምር"}
           accessibilityState={{ disabled: accountBanned }}
           onPress={() => {
             if (accountBanned) return;
@@ -292,6 +296,8 @@ export const GameCoverCarousel: React.FC<GameCoverCarouselProps> = ({
       <TouchableOpacity
         activeOpacity={0.8}
         disabled={accountBanned}
+        accessibilityRole="button"
+        accessibilityLabel={isEN ? "5 Players Room" : "የ 5 ተጫዋች ክፍል"}
         accessibilityState={{ disabled: accountBanned }}
         onPress={() => {
           if (accountBanned) return;
@@ -303,9 +309,11 @@ export const GameCoverCarousel: React.FC<GameCoverCarouselProps> = ({
         }}
         style={[{
           width: "100%",
+          minHeight: 48,
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "space-between",
+          gap: 8,
           backgroundColor: "rgba(22, 16, 32, 0.85)",
           borderRadius: 20,
           borderWidth: 1.2,
@@ -314,18 +322,18 @@ export const GameCoverCarousel: React.FC<GameCoverCarouselProps> = ({
           paddingHorizontal: 14,
         }, accountBanned && { opacity: 0.45 }]}
       >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: -6 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", flexShrink: 0 }}>
           {["#FF1744", "#00DAF3", "#7C3AED", "#10B981"].map((c, i) => (
-            <View key={i} style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, borderColor: "#ff2a5f", backgroundColor: c, alignItems: "center", justifyContent: "center" }}>
+            <View key={i} style={{ width: 26, height: 26, borderRadius: 13, marginLeft: i > 0 ? -6 : 0, borderWidth: 1.5, borderColor: "#ff2a5f", backgroundColor: c, alignItems: "center", justifyContent: "center" }}>
               <Text style={{ color: "#ffffff", fontSize: 10, fontWeight: "900" }}>P{i+1}</Text>
             </View>
           ))}
-          <View style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, borderColor: "rgba(255, 42, 95, 0.6)", backgroundColor: "rgba(255, 42, 95, 0.2)", alignItems: "center", justifyContent: "center", borderStyle: "dashed" }}>
+          <View style={{ width: 26, height: 26, borderRadius: 13, marginLeft: -6, borderWidth: 1.5, borderColor: "rgba(255, 42, 95, 0.6)", backgroundColor: "rgba(255, 42, 95, 0.2)", alignItems: "center", justifyContent: "center", borderStyle: "dashed" }}>
             <Ionicons name="add" size={13} color="#ff2a5f" />
           </View>
         </View>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-          <Text style={{ color: "#ffffff", fontSize: 13, fontWeight: "800", letterSpacing: 0.4 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 4, flex: 1, minWidth: 0 }}>
+          <Text numberOfLines={1} style={{ color: "#ffffff", fontSize: 12.5, fontWeight: "800", letterSpacing: 0.2, flexShrink: 1 }}>
             {isEN ? "5 Players Room" : "የ 5 ተጫዋች ክፍል"}
           </Text>
           <Ionicons name="chevron-forward" size={14} color="#ff2a5f" />
@@ -415,6 +423,8 @@ export const GameCoverCarousel: React.FC<GameCoverCarouselProps> = ({
         <TouchableOpacity
           activeOpacity={0.88}
           disabled={accountBanned}
+          accessibilityRole="button"
+          accessibilityLabel={isEN ? "Play XO Battle now" : "አሁን ተጫወት"}
           accessibilityState={{ disabled: accountBanned }}
           onPress={() => {
             if (accountBanned) return;
@@ -477,6 +487,8 @@ export const GameCoverCarousel: React.FC<GameCoverCarouselProps> = ({
       <TouchableOpacity
         activeOpacity={0.8}
         disabled={accountBanned}
+        accessibilityRole="button"
+        accessibilityLabel={isEN ? "Play XO with friend" : "ከጓደኛ ጋር ተጫወት"}
         accessibilityState={{ disabled: accountBanned }}
         onPress={() => {
           if (accountBanned) return;
@@ -648,6 +660,8 @@ export const GameCoverCarousel: React.FC<GameCoverCarouselProps> = ({
         <TouchableOpacity
           activeOpacity={0.88}
           disabled={accountBanned}
+          accessibilityRole="button"
+          accessibilityLabel={isEN ? "Play RPS Battle now" : "አሁን ተጫወት"}
           accessibilityState={{ disabled: accountBanned }}
           onPress={() => {
             if (accountBanned) return;
@@ -714,6 +728,8 @@ export const GameCoverCarousel: React.FC<GameCoverCarouselProps> = ({
       <TouchableOpacity
         activeOpacity={0.8}
         disabled={accountBanned}
+        accessibilityRole="button"
+        accessibilityLabel={isEN ? "Play RPS with friend" : "ከጓደኛ ጋር ተጫወት"}
         accessibilityState={{ disabled: accountBanned }}
         onPress={() => {
           if (accountBanned) return;
@@ -764,6 +780,9 @@ export const GameCoverCarousel: React.FC<GameCoverCarouselProps> = ({
         <TouchableOpacity
           activeOpacity={0.82}
           onPress={() => handleTabPress("SPIN")}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: selectedTab === "SPIN" }}
+          accessibilityLabel={isEN ? "Spin game" : "እሽክርክሪት"}
           style={[styles.tabBtn, selectedTab === "SPIN" && styles.tabActiveSpin]}
         >
           <Ionicons
@@ -771,7 +790,7 @@ export const GameCoverCarousel: React.FC<GameCoverCarouselProps> = ({
             size={15}
             color={selectedTab === "SPIN" ? "#FFFFFF" : "#8893a7"}
           />
-          <Text style={[styles.tabBtnText, selectedTab === "SPIN" && styles.tabBtnTextActive]}>
+          <Text numberOfLines={1} style={[styles.tabBtnText, selectedTab === "SPIN" && styles.tabBtnTextActive]}>
             {isEN ? "SPIN" : "እሽክርክሪት"}
           </Text>
         </TouchableOpacity>
@@ -779,6 +798,9 @@ export const GameCoverCarousel: React.FC<GameCoverCarouselProps> = ({
         <TouchableOpacity
           activeOpacity={0.82}
           onPress={() => handleTabPress("XO_GAME")}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: selectedTab === "XO_GAME" }}
+          accessibilityLabel={isEN ? "XO Battle" : "ኤክስ ኦ"}
           style={[styles.tabBtn, selectedTab === "XO_GAME" && styles.tabActiveXO]}
         >
           <Ionicons
@@ -786,7 +808,7 @@ export const GameCoverCarousel: React.FC<GameCoverCarouselProps> = ({
             size={14}
             color={selectedTab === "XO_GAME" ? "#080F17" : "#94a3b8"}
           />
-          <Text style={[styles.tabBtnText, selectedTab === "XO_GAME" ? { color: "#080F17", fontWeight: "900" } : null]}>
+          <Text numberOfLines={1} style={[styles.tabBtnText, selectedTab === "XO_GAME" ? { color: "#080F17", fontWeight: "900" } : null]}>
             {isEN ? "XO" : "ኤክስ ኦ"}
           </Text>
         </TouchableOpacity>
@@ -794,6 +816,9 @@ export const GameCoverCarousel: React.FC<GameCoverCarouselProps> = ({
         <TouchableOpacity
           activeOpacity={0.82}
           onPress={() => handleTabPress("RPS")}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: selectedTab === "RPS" || selectedTab === "COMING_SOON" }}
+          accessibilityLabel="RPS"
           style={[styles.tabBtn, (selectedTab === "RPS" || selectedTab === "COMING_SOON") && styles.tabActiveRPS]}
         >
           <FontAwesome5
@@ -801,7 +826,7 @@ export const GameCoverCarousel: React.FC<GameCoverCarouselProps> = ({
             size={13}
             color={(selectedTab === "RPS" || selectedTab === "COMING_SOON") ? "#080F17" : "#8893a7"}
           />
-          <Text style={[styles.tabBtnText, (selectedTab === "RPS" || selectedTab === "COMING_SOON") ? { color: "#080F17", fontWeight: "900" } : null]}>
+          <Text numberOfLines={1} style={[styles.tabBtnText, (selectedTab === "RPS" || selectedTab === "COMING_SOON") ? { color: "#080F17", fontWeight: "900" } : null]}>
             RPS
           </Text>
         </TouchableOpacity>
@@ -820,7 +845,7 @@ export const GameCoverCarousel: React.FC<GameCoverCarouselProps> = ({
           itemAnimation={itemAnimation}
           animation={{
             type: "timing",
-            duration: 380,
+            duration: reducedMotion ? 0 : 300,
             easing: Easing.out(Easing.poly(4)),
           }}
           progress={progress}
@@ -874,11 +899,12 @@ const styles = StyleSheet.create({
   },
   tabBtn: {
     flex: 1,
-    height: 36,
+    minHeight: 40,
+    paddingHorizontal: 6,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
+    gap: 5,
     borderRadius: 12,
     backgroundColor: "transparent",
   },
@@ -902,7 +928,8 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "800",
     color: "#8893a7",
-    letterSpacing: 0.5,
+    letterSpacing: 0.3,
+    flexShrink: 1,
   },
   tabBtnTextActive: {
     color: "#FFFFFF",

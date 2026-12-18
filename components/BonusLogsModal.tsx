@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useCallback, memo } from 'react';
-import { View, Text, TouchableOpacity, TextInput, ActivityIndicator, StyleSheet, ScrollView, Modal, Pressable, useWindowDimensions } from 'react-native';
+import { View, Text, TouchableOpacity, TextInput, ActivityIndicator, StyleSheet, ScrollView, Modal, Pressable, Platform, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../context/authContext';
 import { API_URL } from '../config';
+import { colors } from '../theme/tokens';
 
 const BonusLogsModal = memo(function BonusLogsModal({ 
   visible, 
@@ -44,6 +45,15 @@ const BonusLogsModal = memo(function BonusLogsModal({
       fetchLogs();
     }
   }, [visible, fetchLogs]);
+
+  useEffect(() => {
+    if (!visible || Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [visible, onClose]);
 
   const handleRedeem = async () => {
     if (!promoCode.trim() || !token) return;
@@ -87,10 +97,15 @@ const BonusLogsModal = memo(function BonusLogsModal({
   }, [visible, token]);
 
   return (
-    <Modal visible={visible} transparent animationType="fade">
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={[styles.modalOverlay, isDesktop && { justifyContent: 'center', alignItems: 'center' }]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View style={[styles.bonusSheet, isDesktop && { width: '90%', maxWidth: 480, alignSelf: 'center', borderRadius: 32 }]}>
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel={isEN ? "Close modal" : "ዝጋ"}
+        />
+        <View style={[styles.bonusSheet, isDesktop && { width: '90%', maxWidth: 480, alignSelf: 'center', borderRadius: 24 }]}>
           {!isDesktop && <View style={styles.bonusSheetHandle} />}
           <View style={styles.bonusHeader}>
 
@@ -98,12 +113,17 @@ const BonusLogsModal = memo(function BonusLogsModal({
               <LinearGradient colors={["#00daf3", "#00838F"]} style={StyleSheet.absoluteFill} />
               <Ionicons name="gift-outline" size={20} color="#0B0B0F" />
             </View>
-            <View style={{ flex: 1 }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={styles.bonusSheetTitle}>{isEN ? "Bonus Tracking Log" : "የቦነስ መከታተያ ታሪክ"}</Text>
               <Text style={styles.bonusSheetSub}>{isEN ? "View your reward history" : "የሽልማት ታሪክዎን ይመልከቱ"}</Text>
             </View>
-            <TouchableOpacity onPress={onClose} style={styles.bonusCloseBtn}>
-              <Ionicons name="close" size={20} color="rgba(255,255,255,0.4)" />
+            <TouchableOpacity
+              onPress={onClose}
+              style={styles.bonusCloseBtn}
+              accessibilityRole="button"
+              accessibilityLabel={isEN ? "Close" : "ዝጋ"}
+            >
+              <Ionicons name="close" size={20} color={colors.textMuted} />
             </TouchableOpacity>
           </View>
 
@@ -121,6 +141,8 @@ const BonusLogsModal = memo(function BonusLogsModal({
               onPress={handleRedeem}
               disabled={redeeming || !promoCode.trim()}
               style={[styles.promoBtn, (!promoCode.trim() || redeeming) && { opacity: 0.5 }]}
+              accessibilityRole="button"
+              accessibilityLabel={isEN ? "Redeem gift code" : "የስጦታ ኮድ ተቀበል"}
             >
               <LinearGradient colors={["#00daf3", "#00a3ff"]} style={styles.promoBtnInner}>
                 {redeeming ? <ActivityIndicator size="small" color="#0B0B0F" /> : <Ionicons name="gift" size={18} color="#0B0B0F" />}
@@ -138,14 +160,14 @@ const BonusLogsModal = memo(function BonusLogsModal({
                 <Text style={styles.emptyBonusText}>{isEN ? "No logs recorded yet." : "እስካሁን ምንም ታሪክ የለም"}</Text>
               </View>
             ) : (
-              <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 400 }}>
+              <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 360 }}>
                 {logs.map((log, i) => (
                   <View key={i} style={styles.bonusItem}>
                     <View style={styles.bonusItemLeft}>
                       <Text style={styles.bonusItemReason}>{log.reason}</Text>
                       <Text style={styles.bonusItemDate}>{log.created_at && !isNaN(new Date(log.created_at).getTime()) ? new Date(log.created_at).toLocaleString() : '—'}</Text>
                     </View>
-                    <View style={{ alignItems: 'flex-end' }}>
+                    <View style={{ alignItems: 'flex-end', flexShrink: 0 }}>
                       <Text style={styles.bonusItemAmount}>+ETB {Number(log.amount || 0).toFixed(2)}</Text>
                       <Text style={{ color: '#34d399', fontSize: 10, fontWeight: '700', marginTop: 2 }}>{isEN ? 'CLAIMED' : 'ተወስዷል'}</Text>
                     </View>
@@ -155,9 +177,14 @@ const BonusLogsModal = memo(function BonusLogsModal({
             )}
           </View>
 
-          <TouchableOpacity onPress={onClose} style={styles.bonusDoneBtn}>
+          <TouchableOpacity
+            onPress={onClose}
+            style={styles.bonusDoneBtn}
+            accessibilityRole="button"
+            accessibilityLabel={isEN ? "Close" : "ዝጋ"}
+          >
             <LinearGradient colors={["#00daf3", "#00a3ff"]} style={styles.bonusDoneInner}>
-              <Text style={styles.bonusDoneText}>{isEN ? "CLOSE" : "ዝጋ"}</Text>
+              <Text style={styles.bonusDoneText}>{isEN ? "Close" : "ዝጋ"}</Text>
             </LinearGradient>
           </TouchableOpacity>
         </View>
@@ -173,13 +200,13 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   bonusSheet: {
-    backgroundColor: '#121226',
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
-    padding: 24,
-    minHeight: 400,
+    backgroundColor: colors.card,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 20,
+    maxHeight: '90%',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: colors.borderStrong,
   },
   bonusSheetHandle: {
     width: 40,
@@ -187,31 +214,32 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.15)',
     borderRadius: 2,
     alignSelf: 'center',
-    marginBottom: 20,
+    marginBottom: 16,
   },
-  bonusHeader: { flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 24 },
-  bonusIconBox: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  bonusSheetTitle: { color: '#fff', fontSize: 18, fontWeight: '900' },
-  bonusSheetSub: { color: 'rgba(255,255,255,0.5)', fontSize: 12, fontWeight: '600', marginTop: 2 },
-  bonusCloseBtn: { padding: 8 },
-  bonusList: { flex: 1 },
-  emptyBonus: { alignItems: 'center', justifyContent: 'center', paddingVertical: 60 },
-  emptyBonusText: { color: 'rgba(255,255,255,0.3)', marginTop: 12, fontWeight: '700', fontSize: 13 },
+  bonusHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 20 },
+  bonusIconBox: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', flexShrink: 0 },
+  bonusSheetTitle: { color: colors.text, fontSize: 18, fontWeight: '800' },
+  bonusSheetSub: { color: colors.textMuted, fontSize: 12, fontWeight: '600', marginTop: 2 },
+  bonusCloseBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.cardRaised, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  bonusList: { flexShrink: 1 },
+  emptyBonus: { alignItems: 'center', justifyContent: 'center', paddingVertical: 48 },
+  emptyBonusText: { color: colors.textMuted, marginTop: 12, fontWeight: '700', fontSize: 13 },
   bonusItem: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 16,
+    gap: 12,
+    paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.04)',
+    borderBottomColor: colors.divider,
   },
-  bonusItemLeft: { flex: 1 },
-  bonusItemReason: { color: '#fff', fontSize: 14, fontWeight: '800' },
-  bonusItemDate: { color: 'rgba(255,255,255,0.4)', fontSize: 11, marginTop: 4, fontWeight: '600' },
-  bonusItemAmount: { color: '#00daf3', fontSize: 15, fontWeight: '900' },
-  bonusDoneBtn: { marginTop: 20, borderRadius: 16, overflow: 'hidden' },
-  bonusDoneInner: { paddingVertical: 16, alignItems: 'center', justifyContent: 'center' },
-  bonusDoneText: { color: '#fff', fontWeight: '900', letterSpacing: 1.5 },
+  bonusItemLeft: { flex: 1, minWidth: 0 },
+  bonusItemReason: { color: colors.text, fontSize: 14, fontWeight: '700' },
+  bonusItemDate: { color: colors.textMuted, fontSize: 11, marginTop: 4, fontWeight: '600' },
+  bonusItemAmount: { color: colors.primary, fontSize: 15, fontWeight: '800' },
+  bonusDoneBtn: { marginTop: 16, borderRadius: 12, overflow: 'hidden' },
+  bonusDoneInner: { minHeight: 46, paddingVertical: 12, alignItems: 'center', justifyContent: 'center' },
+  bonusDoneText: { color: colors.bgDeep, fontSize: 14, fontWeight: '800' },
   promoInputBox: {
     flexDirection: 'row',
     alignItems: 'center',

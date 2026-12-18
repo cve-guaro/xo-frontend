@@ -43,6 +43,9 @@ import { WebPressable } from "../../../components/WebPressable";
 import { BoardCell, CellSymbol } from "../../../components/game/XOCell";
 import { PlayerHeroBadge as PlayerBadge } from "../../../components/game/PlayerHeroBadge";
 import { RematchOfferModal } from "../../../components/game/RematchOfferModal";
+import EmojiBar, { FloatingEmojiReaction } from "../../../components/game/EmojiBar";
+import { colors } from "../../../theme/tokens";
+import { useReducedMotion } from "../../../lib/motion";
 
 const { width } = Dimensions.get("window");
 const BOARD_SIZE = 3;
@@ -129,6 +132,7 @@ export default function GameRoom() {
 
   const toastRef = useRef<MatchFoundToastHandle>(null);
   const isFocused = useIsFocused();
+  const reducedMotion = useReducedMotion();
 
   const DEFAULT_TIMERS: Timers = { X: timerParam, O: timerParam };
 
@@ -232,8 +236,53 @@ export default function GameRoom() {
   // Vibration guard
   const vibrationRef = useRef(false);
 
-  // Emoji state
-  // Voice chat state (replaces emoji)
+  // Emoji state (5 quick reactions)
+  const XO_EMOJIS = ["😂", "🔥", "👏", "😮", "😎"] as const;
+  const [youReaction, setYouReaction] = useState<{ key: number; emoji: string } | null>(null);
+  const [opponentReaction, setOpponentReaction] = useState<{ key: number; emoji: string } | null>(null);
+  const lastEmojiAtRef = useRef<number>(0);
+  const youEmojiTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const oppEmojiTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (youEmojiTimerRef.current) clearTimeout(youEmojiTimerRef.current);
+      if (oppEmojiTimerRef.current) clearTimeout(oppEmojiTimerRef.current);
+    };
+  }, []);
+
+  const triggerFloatingEmoji = useCallback(
+    (emoji: string, from: "me" | "opponent") => {
+      const next = { key: Date.now() + Math.random(), emoji };
+      if (from === "me") {
+        if (youEmojiTimerRef.current) clearTimeout(youEmojiTimerRef.current);
+        setYouReaction(next);
+        youEmojiTimerRef.current = setTimeout(() => setYouReaction(null), 1900);
+      } else {
+        if (oppEmojiTimerRef.current) clearTimeout(oppEmojiTimerRef.current);
+        setOpponentReaction(next);
+        oppEmojiTimerRef.current = setTimeout(() => setOpponentReaction(null), 1900);
+      }
+    },
+    []
+  );
+
+  const handleSendEmoji = useCallback(
+    (emoji: string) => {
+      if (!matchId || matchId === "undefined") return;
+      const now = Date.now();
+      if (now - lastEmojiAtRef.current < 800) return;
+      lastEmojiAtRef.current = now;
+      try {
+        haptics.tap();
+      } catch {}
+      send("send_emoji", { matchId, emoji });
+      triggerFloatingEmoji(emoji, "me");
+    },
+    [matchId, send, triggerFloatingEmoji]
+  );
+
+  // Voice chat state
   const [micMuted, setMicMuted] = useState(true);
   const [speakerMuted, setSpeakerMuted] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
@@ -243,33 +292,42 @@ export default function GameRoom() {
   // Initialize and join Agora voice channel on match start
   useEffect(() => {
     if (!matchId || matchId === "undefined") return;
+    let cancelled = false;
     const voiceUid = voiceService.stringToUid(user?.id || "");
     let unsubscribeSpeaking: (() => void) | null = null;
 
     voiceService.initialize(AGORA_APP_ID).then(async (initialized) => {
-      if (initialized) {
-        try {
-          const joined = await voiceService.joinChannel(`xo_${matchId}`, voiceUid, undefined, token || undefined);
-          if (joined) {
-            setVoiceConnected(true);
-            await voiceService.setMute(true);
-            setMicMuted(true);
-
-            unsubscribeSpeaking = voiceService.onSpeaking((speakers) => {
-              const selfUidStr = String(voiceUid);
-              const mySpeaking = speakers.some(s => String(s) === selfUidStr);
-              const oppSpeaking = speakers.some(s => String(s) !== selfUidStr);
-              setIsSpeaking(mySpeaking);
-              setOpponentSpeaking(oppSpeaking);
-            });
-          }
-        } catch (e) {
-          console.warn("[XO Voice] Join channel failed:", e);
+      if (!initialized || cancelled) return;
+      try {
+        const joined = await voiceService.joinChannel(`xo_${matchId}`, voiceUid, undefined, token || undefined);
+        if (cancelled) {
+          if (joined) voiceService.leaveChannel();
+          return;
         }
+        if (joined) {
+          setVoiceConnected(true);
+          await voiceService.setMute(true);
+          if (cancelled) {
+            voiceService.leaveChannel();
+            return;
+          }
+          setMicMuted(true);
+
+          unsubscribeSpeaking = voiceService.onSpeaking((speakers) => {
+            const selfUidStr = String(voiceUid);
+            const mySpeaking = speakers.some(s => String(s) === selfUidStr);
+            const oppSpeaking = speakers.some(s => String(s) !== selfUidStr);
+            setIsSpeaking(mySpeaking);
+            setOpponentSpeaking(oppSpeaking);
+          });
+        }
+      } catch (e) {
+        console.warn("[XO Voice] Join channel failed:", e);
       }
     }).catch(() => {});
 
     return () => {
+      cancelled = true;
       if (unsubscribeSpeaking) unsubscribeSpeaking();
       voiceService.leaveChannel();
       setVoiceConnected(false);
@@ -448,8 +506,8 @@ export default function GameRoom() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [matchId]);
 
-  // turn banner static opacity (animation removed for performance)
-  const bannerGlowOpacity = 0.32;
+  // turn banner legible contrast opacity
+  const bannerGlowOpacity = 1;
 
   const triggerDrawFlash = useCallback(() => {
     setDrawFlash(true);
@@ -492,16 +550,18 @@ export default function GameRoom() {
   // ---------- Health check and Visibility auto-reconnect ----------
   useEffect(() => {
     if (!isFocused || !matchId) return;
+    let cancelled = false;
+    let redirectTimer: ReturnType<typeof setTimeout> | null = null;
 
     const runHealthCheck = async () => {
-      if (gameEndedRef.current || resultVisibleRef.current) return;
+      if (cancelled || gameEndedRef.current || resultVisibleRef.current) return;
       try {
         const connected = await ensureConnected();
-        if (!connected || gameEndedRef.current || resultVisibleRef.current) return;
+        if (cancelled || !connected || gameEndedRef.current || resultVisibleRef.current) return;
 
         // Fetch fresh game state
         const res = await emitAck("get_game_state", { token, matchId }, 4000);
-        if (gameEndedRef.current || resultVisibleRef.current) return;
+        if (cancelled || gameEndedRef.current || resultVisibleRef.current) return;
         if (res && res.ok && res.data) {
           const p = res.data;
           // Sync state
@@ -517,6 +577,7 @@ export default function GameRoom() {
           }
           if (p.opponentUsername) setOpponent(p.opponentUsername);
           if (p.opponentId) setOpponentId(p.opponentId);
+          setLocked(false);
           stopSyncGuard();
         } else if (res && !res.ok) {
           const err = String(res.error || "").toLowerCase();
@@ -528,8 +589,9 @@ export default function GameRoom() {
               icon: "alert-circle"
             });
             refreshProfile?.();
-            setTimeout(() => {
-              safeReplace("/home/gameplay");
+            if (redirectTimer) clearTimeout(redirectTimer);
+            redirectTimer = setTimeout(() => {
+              if (!cancelled) safeReplace("/home/gameplay");
             }, 2000);
           }
         }
@@ -555,7 +617,9 @@ export default function GameRoom() {
     runHealthCheck();
 
     return () => {
+      cancelled = true;
       clearInterval(interval);
+      if (redirectTimer) clearTimeout(redirectTimer);
       sub.remove();
     };
   }, [isFocused, matchId, token, ensureConnected, emitAck, send, refreshProfile, safeReplace, stopSyncGuard]);
@@ -800,7 +864,7 @@ export default function GameRoom() {
             setResult({ visible: true, outcome: "win", amount: p.prizeAmount || amt });
 
             setToast({
-              msg: languageRef.current === "en" ? "Opponent forfeited. You win!" : "ተጫዋቹ ተሸንፏል! አሸነፋሽ!",
+              msg: languageRef.current === "en" ? "Opponent forfeited. You win." : "ተጋጣሚው ወጥቷል። አሸንፈዋል።",
               color: "#00ffae",
               icon: "checkmark-done",
             });
@@ -849,8 +913,8 @@ export default function GameRoom() {
             if (!p.accepted) {
               setWaitingForRematch(false);
               const declinedMsg = languageRef.current === 'am' 
-                ? `${opponentRef.current || 'Opponent'} ሸሽቷል! 🏃‍♂️💨` 
-                : `${opponentRef.current || 'Opponent'} ran away scared! 🏃‍♂️💨`;
+                ? `${opponentRef.current || 'ተጋጣሚ'} እንደገና መጫወትን አልተቀበለም` 
+                : `${opponentRef.current || 'Opponent'} declined the rematch`;
               setToast({ msg: declinedMsg, color: "#FF4B4B", icon: "walk" });
               // Keep user on the Result Overlay so they decide whether to go home
               setResult((r) => ({ ...r, visible: true }));
@@ -892,8 +956,10 @@ export default function GameRoom() {
           }
 
           case "emoji_received": {
-
-
+            const incomingEmoji = msg.payload?.emoji;
+            if (typeof incomingEmoji === "string" && incomingEmoji.length > 0) {
+              triggerFloatingEmoji(incomingEmoji, "opponent");
+            }
             break;
           }
 
@@ -915,12 +981,16 @@ export default function GameRoom() {
     params?.amount,
     playLose,
     playWin,
+    refreshProfile,
     resetForNewGame,
     safeReplace,
+    setIsGameActive,
     showGameStartAlert,
     startSyncGuard,
     stopSyncGuard,
+    token,
     triggerDrawFlash,
+    triggerFloatingEmoji,
     triggerVibration,
   ]);
 
@@ -1152,9 +1222,25 @@ export default function GameRoom() {
         <Text style={{ position: 'absolute', bottom: '20%', right: '-15%', fontSize: 280, fontWeight: '900', color: '#00daf3', opacity: 0.02, transform: [{ rotate: '25deg' }] }}>O</Text>
       </View>
 
-      <FlashToast amount={parseInt(amountParam)} ref={toastRef} message="Match Found! 🎉" />
+      <FlashToast amount={parseInt(amountParam)} ref={toastRef} message={language === "am" ? "ተጋጣሚ ተገኝቷል" : "Match Found"} />
 
       <MainWrapper style={styles.safe}>
+        {/* Shared Interactive Floating Emoji Reactions (aligned above player sides) */}
+        <FloatingEmojiReaction
+          reaction={youReaction}
+          senderLabel={language === "am" ? "እርስዎ" : "You"}
+          side="you"
+          accentColor={mySymbol === "X" ? colors.danger : colors.primary}
+          style={isDesktop ? { top: 96, left: "14%" } : { top: 86, left: 12 }}
+        />
+        <FloatingEmojiReaction
+          reaction={opponentReaction}
+          senderLabel={oppName}
+          side="opponent"
+          accentColor={mySymbol === "X" ? colors.primary : colors.danger}
+          style={isDesktop ? { top: 96, right: "14%" } : { top: 86, right: 12 }}
+        />
+
         <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: isDesktop ? 'center' : 'flex-start', paddingBottom: isDesktop ? 16 : 24 }} showsVerticalScrollIndicator={false}>
 
           {/* MAIN GAME LAYOUT */}
@@ -1173,10 +1259,12 @@ export default function GameRoom() {
               />
 
               {!isDesktop && (
-                <View style={styles.betWrapper}>
-                  <View style={[styles.betPill, { backgroundColor: 'rgba(255,215,0,0.1)' }]}>
-                    <Ionicons name="trophy" size={14} color="#ffd700" />
-                    <Text style={styles.betText}>PRIZE: {calculateWinAmount(Number(amountParam))} ETB</Text>
+                <View style={[styles.betWrapper, windowWidth < 385 && { paddingHorizontal: 2 }]}>
+                  <View style={[styles.betPill, windowWidth < 385 && { paddingHorizontal: 7, paddingVertical: 6, gap: 4 }, { backgroundColor: 'rgba(255,215,0,0.1)' }]}>
+                    <Ionicons name="trophy" size={windowWidth < 385 ? 12 : 14} color="#ffd700" />
+                    <Text style={[styles.betText, windowWidth < 385 && { fontSize: 9.5 }]} numberOfLines={1}>
+                      {language === "am" ? "ሽልማት" : "PRIZE"}: {calculateWinAmount(Number(amountParam))} ETB
+                    </Text>
                   </View>
                 </View>
               )}
@@ -1210,8 +1298,8 @@ export default function GameRoom() {
                 style={[
                   styles.turnBanner,
                   {
-                    backgroundColor: isMyTurn ? "rgba(0,218,243,0.08)" : "rgba(0, 200, 255, 0.08)",
-                    borderColor: isMyTurn ? "rgba(0,218,243,0.2)" : "rgba(0, 200, 255, 0.2)",
+                    backgroundColor: isMyTurn ? "rgba(0,218,243,0.14)" : "rgba(255, 255, 255, 0.05)",
+                    borderColor: isMyTurn ? "rgba(0,218,243,0.42)" : "rgba(255, 255, 255, 0.14)",
                     opacity: bannerGlowOpacity,
                     maxWidth: isDesktop ? 420 : 'auto',
                     alignSelf: isDesktop ? 'center' : 'auto',
@@ -1220,8 +1308,8 @@ export default function GameRoom() {
                   },
                 ]}
               >
-                <Ionicons name={isMyTurn ? "sparkles" : "hourglass"} size={16} color="#00daf3" />
-                <Text style={[styles.turnText, { color: isMyTurn ? "#00daf3" : "rgba(255,255,255,0.8)" }]}>
+                <Ionicons name={isMyTurn ? "sparkles" : "hourglass-outline"} size={16} color={isMyTurn ? "#00daf3" : "#94a3b8"} />
+                <Text style={[styles.turnText, { color: isMyTurn ? "#00daf3" : "rgba(255,255,255,0.88)" }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
                   {isMyTurn ? t("your_turn") : t("opponent_turn")}
                 </Text>
               </View>
@@ -1330,49 +1418,61 @@ export default function GameRoom() {
               paddingVertical: 12,
               paddingHorizontal: 20,
               marginTop: 20,
+              marginHorizontal: 16,
               flexDirection: 'row',
               alignItems: 'center',
               gap: 12
             }}>
               <ActivityIndicator color="#00daf3" />
-              <Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>
-                Waiting for {opponent} to accept...
+              <Text style={{ color: '#fff', fontSize: 14, fontWeight: '700', flexShrink: 1 }}>
+                {language === "am" ? `${opponent} እንዲቀበል በመጠበቅ ላይ...` : `Waiting for ${opponent} to accept...`}
               </Text>
             </View>
           )}
 
-          {/* XO Real-time Voice Chat HUD (replaces emoji bar) */}
+          {/* XO Real-time Voice Chat HUD + Interactive 5-Emoji Bar */}
           {!result.visible && !waitingForRematch && (
             <View style={{
-              marginVertical: 14,
-              paddingHorizontal: 16,
-              paddingVertical: 10,
-              borderRadius: 20,
-              backgroundColor: "rgba(15, 23, 42, 0.65)",
-              borderWidth: 1,
-              borderColor: isSpeaking || opponentSpeaking ? "rgba(34, 197, 94, 0.4)" : "rgba(255, 255, 255, 0.08)",
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
+              marginVertical: 10,
               alignSelf: "center",
               width: "100%",
-              maxWidth: 360,
-              shadowColor: "#000",
-              shadowOffset: { width: 0, height: 4 },
-              shadowOpacity: 0.3,
-              shadowRadius: 8,
+              maxWidth: 384,
+              paddingHorizontal: 12,
+              gap: 10,
             }}>
+              <EmojiBar
+                emojis={XO_EMOJIS}
+                onSend={handleSendEmoji}
+                cooldownMs={1000}
+                compact
+                renderMode="text"
+                accentColor={mySymbol === "X" ? colors.danger : colors.primary}
+              />
+
+              <View style={{
+                paddingHorizontal: 14,
+                paddingVertical: 10,
+                borderRadius: 20,
+                backgroundColor: "rgba(15, 23, 42, 0.72)",
+                borderWidth: 1,
+                borderColor: isSpeaking || opponentSpeaking ? "rgba(34, 197, 94, 0.45)" : "rgba(255, 255, 255, 0.10)",
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 8,
+              }}>
               {/* Voice status info & speaking waves */}
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flex: 1, minWidth: 0 }}>
                 <View style={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: 16,
+                  width: 34,
+                  height: 34,
+                  borderRadius: 17,
                   backgroundColor: !micMuted ? "rgba(34, 197, 94, 0.15)" : "rgba(100, 116, 139, 0.15)",
                   borderWidth: 1,
                   borderColor: !micMuted ? "#22c55e" : "rgba(255, 255, 255, 0.1)",
                   alignItems: "center",
                   justifyContent: "center",
+                  flexShrink: 0,
                 }}>
                   <Ionicons
                     name={!micMuted ? "mic" : "mic-off"}
@@ -1380,24 +1480,41 @@ export default function GameRoom() {
                     color={!micMuted ? "#22c55e" : "#94a3b8"}
                   />
                 </View>
-                <View>
-                  <Text style={{ fontSize: 11, fontWeight: "700", color: "#f8fafc" }}>
-                    Voice Chat {voiceConnected ? "• Live" : "• Ready"}
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={{ fontSize: 11.5, fontWeight: "700", color: "#f8fafc" }} numberOfLines={1}>
+                    {language === "am"
+                      ? `ድምፅ ${voiceConnected ? "• ቀጥታ" : "• ዝግጁ"}`
+                      : `Voice Chat ${voiceConnected ? "• Live" : "• Ready"}`}
                   </Text>
-                  <Text style={{ fontSize: 9.5, color: opponentSpeaking ? "#22c55e" : isSpeaking ? "#38bdf8" : "#94a3b8" }}>
-                    {opponentSpeaking ? "Opponent speaking..." : isSpeaking ? "You are speaking..." : micMuted ? "Tap mic to unmute" : "Mic is open"}
+                  <Text
+                    style={{ fontSize: 10.5, color: opponentSpeaking ? "#22c55e" : isSpeaking ? "#38bdf8" : "#94a3b8" }}
+                    numberOfLines={1}
+                  >
+                    {opponentSpeaking
+                      ? (language === "am" ? "ተጋጣሚ እየተናገረ ነው..." : "Opponent speaking...")
+                      : isSpeaking
+                      ? (language === "am" ? "እየተናገሩ ነው..." : "You are speaking...")
+                      : micMuted
+                      ? (language === "am" ? "ለመናገር ማይክ ይንኩ" : "Tap mic to unmute")
+                      : (language === "am" ? "ማይክ ክፍት ነው" : "Mic is open")}
                   </Text>
                 </View>
               </View>
 
-              {/* Action buttons: Mic and Speaker toggles */}
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              {/* Action buttons: Mic and Speaker toggles (>=44px touch targets) */}
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 0 }}>
                 <TouchableOpacity
                   onPress={toggleSpeaker}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    speakerMuted
+                      ? (language === "am" ? "የተጋጣሚ ድምፅ ክፈት" : "Unmute opponent audio")
+                      : (language === "am" ? "የተጋጣሚ ድምፅ ዝጋ" : "Mute opponent audio")
+                  }
                   style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: 18,
+                    width: 44,
+                    height: 44,
+                    borderRadius: 22,
                     backgroundColor: speakerMuted ? "rgba(239, 68, 68, 0.15)" : "rgba(255, 255, 255, 0.08)",
                     borderWidth: 1,
                     borderColor: speakerMuted ? "#ef4444" : "rgba(255, 255, 255, 0.15)",
@@ -1408,53 +1525,78 @@ export default function GameRoom() {
                 >
                   <Ionicons
                     name={speakerMuted ? "volume-mute" : "volume-high"}
-                    size={16}
+                    size={17}
                     color={speakerMuted ? "#ef4444" : "#e2e8f0"}
                   />
                 </TouchableOpacity>
 
                 <TouchableOpacity
                   onPress={toggleMic}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    micMuted
+                      ? (language === "am" ? "ማይክ ክፈት" : "Unmute microphone")
+                      : (language === "am" ? "ማይክ ዝጋ" : "Mute microphone")
+                  }
                   style={{
-                    paddingHorizontal: 12,
-                    paddingVertical: 7,
-                    borderRadius: 16,
+                    minHeight: 44,
+                    paddingHorizontal: 14,
+                    borderRadius: 22,
                     backgroundColor: !micMuted ? "#22c55e" : "rgba(255, 255, 255, 0.1)",
                     borderWidth: 1,
                     borderColor: !micMuted ? "#4ade80" : "rgba(255, 255, 255, 0.2)",
                     flexDirection: "row",
                     alignItems: "center",
+                    justifyContent: "center",
                     gap: 6,
                   }}
                   activeOpacity={0.8}
                 >
                   <Ionicons
                     name={!micMuted ? "mic" : "mic-off"}
-                    size={14}
+                    size={15}
                     color={!micMuted ? "#052e16" : "#ffffff"}
                   />
                   <Text style={{
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: "800",
                     color: !micMuted ? "#052e16" : "#ffffff",
                   }}>
-                    {!micMuted ? "MUTE" : "UNMUTE"}
+                    {!micMuted
+                      ? (language === "am" ? "ዝጋ" : "Mute")
+                      : (language === "am" ? "ክፈት" : "Unmute")}
                   </Text>
                 </TouchableOpacity>
               </View>
             </View>
+            </View>
           )}
 
           {/* BOTTOM UI */}
-          <View style={[styles.bottomBar, isDesktop && { width: 520, alignSelf: 'center', borderTopWidth: 0, paddingTop: 40, paddingBottom: 40 }]}>
-            <WebPressable onPress={handleToggleSound} style={styles.iconMini}>
-              <Ionicons name={bgMusicOn ? "volume-high" : "volume-mute"} size={14} color="#a8a7d4" />
+          <View style={[styles.bottomBar, isDesktop && { width: 520, alignSelf: 'center', borderTopWidth: 0, paddingTop: 24, paddingBottom: 32 }]}>
+            <WebPressable
+              onPress={handleToggleSound}
+              style={styles.iconMini}
+              accessibilityRole="button"
+              accessibilityLabel={bgMusicOn ? (language === "am" ? "ድምፅ አጥፋ" : "Mute sound") : (language === "am" ? "ድምፅ አብራ" : "Unmute sound")}
+            >
+              <Ionicons name={bgMusicOn ? "volume-high" : "volume-mute"} size={16} color="#a8a7d4" />
             </WebPressable>
-            <WebPressable onPress={handleLanguageToggle} style={styles.languageBtn}>
+            <WebPressable
+              onPress={handleLanguageToggle}
+              style={styles.languageBtn}
+              accessibilityRole="button"
+              accessibilityLabel={language === "en" ? "Switch language to Amharic" : "Switch language to English"}
+            >
               <Text style={styles.languageText}>{language === "en" ? "EN" : "አማ"}</Text>
             </WebPressable>
-            <WebPressable onPress={leaveMatch} style={styles.leaveBtn}>
-              <Ionicons name="exit-outline" size={14} color="#fd6f85" />
+            <WebPressable
+              onPress={leaveMatch}
+              style={styles.leaveBtn}
+              accessibilityRole="button"
+              accessibilityLabel={t("leave_match")}
+            >
+              <Ionicons name="exit-outline" size={16} color="#fd6f85" />
               <Text style={styles.leaveText}>{t("leave_match")}</Text>
             </WebPressable>
           </View>
@@ -1565,8 +1707,8 @@ function GameStartAlert({
             </View>
 
             <View style={styles.gameStartContent}>
-              <Text style={styles.gameStartTitle}>{language === "en" ? "Game Started!" : "ጨዋታው ጀመር!"}</Text>
-              <Text style={styles.gameStartSubtitle}>{language === "en" ? "Good luck! 🎯" : "መልካም ዕድል! 🎯"}</Text>
+              <Text style={styles.gameStartTitle}>{language === "en" ? "Game Started" : "ጨዋታው ጀምሯል"}</Text>
+              <Text style={styles.gameStartSubtitle}>{language === "en" ? "Good luck" : "መልካም ዕድል"}</Text>
 
               {betAmount && (
                 <View style={styles.betAmountContainer}>
@@ -1602,7 +1744,7 @@ const styles = StyleSheet.create({
     flexDirection: "row", 
     alignItems: "flex-start", 
     justifyContent: 'space-between',
-    gap: 4, 
+    gap: 6, 
     marginHorizontal: 8,
     marginTop: 8,
   },
@@ -1978,6 +2120,7 @@ const styles = StyleSheet.create({
   },
   gameStartAlert: {
     width: 280,
+    maxWidth: "90%",
     borderRadius: 24,
     overflow: "hidden",
   },

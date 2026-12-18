@@ -1,5 +1,4 @@
 import React, { memo } from "react";
-import { LinearGradient } from "expo-linear-gradient";
 import { StyleSheet, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -14,7 +13,7 @@ function ScreenWrapperBase({ children, bottomPad = 0, edges = ["top", "left", "r
 
   return (
     <View style={styles.background}>
-      <LinearGradient colors={["#060614", "#0c0c1f"]} style={StyleSheet.absoluteFill} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: "#0A0D14" }]} />
       <SafeAreaView style={styles.safe} edges={edges}>
           {children}
       </SafeAreaView>

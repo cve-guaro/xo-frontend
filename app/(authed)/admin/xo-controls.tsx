@@ -17,6 +17,7 @@ import { useAuth } from '../../../context/authContext';
 import { API_URL } from '../../../config';
 import { useAdminTheme } from './_layout';
 import { SkeletonRow } from '../../../components/SkeletonLoading';
+import { SETTING_KEYS } from '../../../../shared/settingKeys';
 
 const fmt = (n: number) => Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -52,10 +53,10 @@ export default function XOControlsPage() {
       if (res.ok) {
         const data = await res.json();
         const config = data.config || data;
-        const lockAll = config.xo_lock_all === true || config.xo_lock_all === 'true' || config.rooms_locked === true || config.rooms_locked === 'true';
+        const lockAll = config[SETTING_KEYS.XO_LOCK_ALL] === true || config[SETTING_KEYS.XO_LOCK_ALL] === 'true' || config[SETTING_KEYS.ROOMS_LOCKED] === true || config[SETTING_KEYS.ROOMS_LOCKED] === 'true';
         setXoLockAll(lockAll);
-        setXoLockRooms(config.xo_lock_rooms === true || config.xo_lock_rooms === 'true');
-        setXoLockFriends(config.xo_lock_friends === true || config.xo_lock_friends === 'true');
+        setXoLockRooms(config[SETTING_KEYS.XO_LOCK_ROOMS] === true || config[SETTING_KEYS.XO_LOCK_ROOMS] === 'true');
+        setXoLockFriends(config[SETTING_KEYS.XO_LOCK_FRIENDS] === true || config[SETTING_KEYS.XO_LOCK_FRIENDS] === 'true');
       }
     } catch (e) {
       console.error('[XO Controls] Fetch settings config failed:', e);
@@ -71,8 +72,8 @@ export default function XOControlsPage() {
     setSaving(true);
     try {
       const payload: any = { [key]: value };
-      if (key === 'xo_lock_all') {
-        payload.rooms_locked = value; // Keep backward compatibility
+      if (key === SETTING_KEYS.XO_LOCK_ALL) {
+        payload[SETTING_KEYS.ROOMS_LOCKED] = value; // Keep backward compatibility
       }
       const res = await fetch(`${API_URL}/admin/settings`, {
         method: 'PATCH',
@@ -171,14 +172,20 @@ export default function XOControlsPage() {
   };
 
   return (
-    <ScrollView style={s.container} contentContainerStyle={{ paddingBottom: 60 }} showsVerticalScrollIndicator={false}>
+    <ScrollView style={[s.container, isMobile && { padding: 14 }]} contentContainerStyle={{ paddingBottom: 60 }} showsVerticalScrollIndicator={false}>
       {/* Header */}
       <View style={[s.headerBar, isMobile && { flexDirection: 'column', alignItems: 'flex-start', gap: 12 }]}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <TouchableOpacity onPress={() => router.back()} style={s.backCircle}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, width: '100%' }}>
+          <TouchableOpacity
+            onPress={() => router.back()}
+            style={s.backCircle}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+          >
             <Ionicons name="arrow-back" size={18} color={C.primary} />
           </TouchableOpacity>
-          <View>
+          <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={s.headerTitle}>XO Game Controls</Text>
             <Text style={s.headerSub}>MATCHMAKING & 3-SWITCH GRANULAR ROOM REGULATION</Text>
           </View>
@@ -189,7 +196,7 @@ export default function XOControlsPage() {
       <View style={s.lockSectionCard}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16 }}>
           <Ionicons name="lock-closed" size={20} color={xoLockAll ? C.error : C.primary} />
-          <View>
+          <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={s.sectionHeaderTitle}>XO 3-SWITCH LOCK CONTROL PANEL</Text>
             <Text style={s.sectionHeaderSub}>Manage global emergency locks for matchmaking rooms and friend requests.</Text>
           </View>
@@ -198,8 +205,8 @@ export default function XOControlsPage() {
         <View style={{ gap: 14 }}>
           {/* Switch 1: Lock ALL XO */}
           <View style={[s.switchRowBox, xoLockAll && s.switchRowBoxActive]}>
-            <View style={{ flex: 1, paddingRight: 12 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <View style={{ flex: 1, minWidth: 0, paddingRight: 12 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
                 <Text style={[s.switchTitle, xoLockAll && { color: C.error }]}>Switch 1: Lock ALL XO Games</Text>
                 {xoLockAll && <View style={s.activeLockBadge}><Text style={s.activeLockText}>LOCKED</Text></View>}
               </View>
@@ -208,34 +215,36 @@ export default function XOControlsPage() {
             <Switch
               value={xoLockAll}
               disabled={!isSuperAdmin || saving}
-              onValueChange={(val) => toggleXoLockSetting('xo_lock_all', val, setXoLockAll)}
+              accessibilityLabel="Lock ALL XO Games"
+              onValueChange={(val) => toggleXoLockSetting(SETTING_KEYS.XO_LOCK_ALL, val, setXoLockAll)}
               trackColor={{ false: isDark ? 'rgba(68,68,107,0.4)' : '#CBD5E1', true: 'rgba(239,68,68,0.35)' }}
-              thumbColor={xoLockAll ? C.error : '#f4f3f4'}
+              thumbColor={xoLockAll ? C.error : '#ffffff'}
             />
           </View>
 
           {/* Switch 2: Lock Rooms Only */}
           <View style={[s.switchRowBox, xoLockRooms && s.switchRowBoxActive]}>
-            <View style={{ flex: 1, paddingRight: 12 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Text style={[s.switchTitle, xoLockRooms && { color: C.accentGold }]}>Switch 2: Lock Rooms Only</Text>
-                {xoLockRooms && <View style={[s.activeLockBadge, { backgroundColor: 'rgba(245,158,11,0.2)' }]}><Text style={[s.activeLockText, { color: C.accentGold }]}>LOCKED</Text></View>}
+            <View style={{ flex: 1, minWidth: 0, paddingRight: 12 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+                <Text style={[s.switchTitle, xoLockRooms && { color: isDark ? C.accentGold : '#B45309' }]}>Switch 2: Lock Rooms Only</Text>
+                {xoLockRooms && <View style={[s.activeLockBadge, { backgroundColor: isDark ? 'rgba(245,158,11,0.2)' : 'rgba(180,83,9,0.12)' }]}><Text style={[s.activeLockText, { color: isDark ? C.accentGold : '#B45309' }]}>LOCKED</Text></View>}
               </View>
               <Text style={s.switchDesc}>Locks public matchmaking lobbies only. Direct friend requests remain open.</Text>
             </View>
             <Switch
               value={xoLockRooms}
               disabled={!isSuperAdmin || saving}
-              onValueChange={(val) => toggleXoLockSetting('xo_lock_rooms', val, setXoLockRooms)}
+              accessibilityLabel="Lock Rooms Only"
+              onValueChange={(val) => toggleXoLockSetting(SETTING_KEYS.XO_LOCK_ROOMS, val, setXoLockRooms)}
               trackColor={{ false: isDark ? 'rgba(68,68,107,0.4)' : '#CBD5E1', true: 'rgba(245,158,11,0.35)' }}
-              thumbColor={xoLockRooms ? C.accentGold : '#f4f3f4'}
+              thumbColor={xoLockRooms ? (isDark ? C.accentGold : '#B45309') : '#ffffff'}
             />
           </View>
 
           {/* Switch 3: Lock Friend Requests Only */}
           <View style={[s.switchRowBox, xoLockFriends && s.switchRowBoxActive]}>
-            <View style={{ flex: 1, paddingRight: 12 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <View style={{ flex: 1, minWidth: 0, paddingRight: 12 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
                 <Text style={[s.switchTitle, xoLockFriends && { color: C.primary }]}>Switch 3: Lock Friend Requests Only</Text>
                 {xoLockFriends && <View style={[s.activeLockBadge, { backgroundColor: C.lightPrimary }]}><Text style={[s.activeLockText, { color: C.primary }]}>LOCKED</Text></View>}
               </View>
@@ -244,9 +253,10 @@ export default function XOControlsPage() {
             <Switch
               value={xoLockFriends}
               disabled={!isSuperAdmin || saving}
-              onValueChange={(val) => toggleXoLockSetting('xo_lock_friends', val, setXoLockFriends)}
+              accessibilityLabel="Lock Friend Requests Only"
+              onValueChange={(val) => toggleXoLockSetting(SETTING_KEYS.XO_LOCK_FRIENDS, val, setXoLockFriends)}
               trackColor={{ false: isDark ? 'rgba(68,68,107,0.4)' : '#CBD5E1', true: 'rgba(255,45,85,0.35)' }}
-              thumbColor={xoLockFriends ? C.primary : '#f4f3f4'}
+              thumbColor={xoLockFriends ? C.primary : '#ffffff'}
             />
           </View>
         </View>
@@ -268,9 +278,9 @@ export default function XOControlsPage() {
             return (
               <View style={[s.card, { flex: 1 }]}>
                 <View style={s.roomHeader}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
                     <View style={[s.statusDot, { backgroundColor: C.primary }]} />
-                    <Text style={s.cardTitle}>Room 1 — Beginner (10 - 100 ETB)</Text>
+                    <Text style={[s.cardTitle, { flex: 1 }]}>Room 1 — Beginner (10 - 100 ETB)</Text>
                   </View>
                 </View>
                 <View style={s.statsGrid}>
@@ -294,9 +304,9 @@ export default function XOControlsPage() {
             return (
               <View style={[s.card, { flex: 1 }]}>
                 <View style={s.roomHeader}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
                     <View style={[s.statusDot, { backgroundColor: C.secondary }]} />
-                    <Text style={s.cardTitle}>Room 2 — Intermediate (100 - 1,000 ETB)</Text>
+                    <Text style={[s.cardTitle, { flex: 1 }]}>Room 2 — Intermediate (100 - 1,000 ETB)</Text>
                   </View>
                 </View>
                 <View style={s.statsGrid}>
@@ -320,9 +330,9 @@ export default function XOControlsPage() {
             return (
               <View style={[s.card, { flex: 1 }]}>
                 <View style={s.roomHeader}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <View style={[s.statusDot, { backgroundColor: C.accentGold }]} />
-                    <Text style={s.cardTitle}>Room 3 — Advanced (1,000 - 10,000 ETB)</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
+                    <View style={[s.statusDot, { backgroundColor: isDark ? C.accentGold : '#B45309' }]} />
+                    <Text style={[s.cardTitle, { flex: 1 }]}>Room 3 — Advanced (1,000 - 10,000 ETB)</Text>
                   </View>
                 </View>
                 <View style={s.statsGrid}>
@@ -358,8 +368,8 @@ const getStyles = (C: any, isDark: boolean) => StyleSheet.create({
     marginBottom: 24,
   },
   backCircle: {
-    width: 36,
-    height: 36,
+    width: 40,
+    height: 40,
     borderRadius: 8,
     backgroundColor: C.surfaceContainerHighest,
     alignItems: 'center',

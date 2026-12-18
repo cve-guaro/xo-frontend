@@ -160,17 +160,20 @@ function ResultOverlay({
                   !onPlayAgain
                     ? { backgroundColor: "#00DAF3" }
                     : {
-                        backgroundColor: "transparent",
+                        backgroundColor: "rgba(255, 255, 255, 0.06)",
                         borderWidth: 1,
-                        borderColor: "rgba(255, 255, 255, 0.16)",
+                        borderColor: "rgba(255, 255, 255, 0.2)",
                       },
                 ]}
                 accessibilityRole="button"
               >
                 <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
                   style={[
                     styles.actionBtnText,
-                    { color: isWin || !onPlayAgain ? "#07090E" : "#CBD5E1" },
+                    { color: !onPlayAgain ? "#07090E" : "#F8FAFC" },
                   ]}
                 >
                   Back to lobby

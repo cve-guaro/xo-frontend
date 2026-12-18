@@ -1,8 +1,24 @@
 // components/rps/HandFigure.tsx
-// Articulated SVG Hand Figure matching rock-paper-scissors-ui-design timeline
-import React, { memo, useEffect, useRef } from 'react';
-import { View, StyleSheet, Animated, Easing, Platform } from 'react-native';
-import Svg, { G, Rect, Path, Defs, RadialGradient, Stop, Circle } from 'react-native-svg';
+// Articulated stylized SVG Hand Figure for XOET Rock Paper Scissors
+import React, { memo, useEffect, useId, useRef, useState } from 'react';
+import {
+  View,
+  StyleSheet,
+  Animated,
+  Easing,
+  Platform,
+  AccessibilityInfo,
+} from 'react-native';
+import Svg, {
+  G,
+  Rect,
+  Path,
+  Defs,
+  RadialGradient,
+  LinearGradient,
+  Stop,
+  Circle,
+} from 'react-native-svg';
 import { Pose, Phase, RoundOutcome } from '../../lib/rps/rpsTypes';
 import { rpsPalette } from './rpsDesignTokens';
 
@@ -18,33 +34,33 @@ interface HandFigureProps {
   edgeInset?: number;
   selectionPulse?: number;
   mode: 'hud' | 'play' | 'result';
+  hudShift?: number;
   playShift: number;
   resultShift: number;
   finalLift: number;
 }
 
-const FINGERS = [
-  { name: 'pinky', x: 56, y: 68, w: 19, h: 62, pivotX: 65.5, pivotY: 122 },
-  { name: 'ring', x: 78, y: 58, w: 19, h: 72, pivotX: 87.5, pivotY: 122 },
-  { name: 'middle', x: 100, y: 51, w: 20, h: 79, pivotX: 110, pivotY: 122 },
-  { name: 'index', x: 123, y: 62, w: 21, h: 68, pivotX: 133.5, pivotY: 122 },
-] as const;
+const STRIKE_DISTANCES = [26, 32, 40];
 
-const ANGLES: Record<Pose, readonly number[]> = {
-  fist: [70, 70, -70, -70],
-  rock: [95, 95, -95, -95],
-  paper: [0, 0, 0, 0],
-  scissors: [95, 95, -11, 7],
-};
-
-const THUMB: Record<Pose, number> = {
-  fist: 0,
-  rock: -70,
-  paper: 45,
-  scissors: -70,
-};
-
-const STRIKE_DISTANCES = [24, 30, 36];
+function useReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(false);
+  useEffect(() => {
+    let active = true;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((val) => {
+        if (active) setReduced(Boolean(val));
+      })
+      .catch(() => {});
+    const sub = AccessibilityInfo.addEventListener?.('reduceMotionChanged', (val) => {
+      setReduced(Boolean(val));
+    });
+    return () => {
+      active = false;
+      sub?.remove?.();
+    };
+  }, []);
+  return reduced;
+}
 
 export const HandFigure = memo(function HandFigure({
   side,
@@ -58,16 +74,21 @@ export const HandFigure = memo(function HandFigure({
   edgeInset = 40,
   selectionPulse = 0,
   mode,
+  hudShift = 0,
   playShift,
   resultShift,
   finalLift,
 }: HandFigureProps) {
+  const rawUid = useId();
+  const uid = rawUid.replace(/[^a-zA-Z0-9_-]/g, '');
+  const reducedMotion = useReducedMotion();
+
   const isTop = side === 'top';
   const toward = isTop ? 1 : -1;
   const useNative = Platform.OS !== 'web';
 
   const rimColor = isTop ? rpsPalette.cyan : rpsPalette.crimson;
-  const fillColor = rpsPalette.offwhite;
+  const rimDeep = isTop ? rpsPalette.cyanDeep : rpsPalette.crimsonDeep;
   const inkColor = rpsPalette.handInk;
 
   const resolved = pose !== 'fist' && (phase === 'roundResult' || phase === 'final');
@@ -75,7 +96,7 @@ export const HandFigure = memo(function HandFigure({
   const isLoser = resolved && (isTop ? outcome === 'win' : outcome === 'lose');
   const isDraw = resolved && outcome === 'draw';
 
-  // Stage vertical rest shift matching --play-shift, --result-shift, --final-lift
+  // Stage vertical rest shift
   const targetStageY =
     phase === 'final'
       ? isTop
@@ -85,29 +106,29 @@ export const HandFigure = memo(function HandFigure({
       ? toward * playShift
       : mode === 'result'
       ? toward * resultShift
-      : 0;
+      : toward * hudShift;
   const targetStageScale = phase === 'final' ? 0.8 : 1;
 
   // Outcome push/retract + opacity
   const targetOutcomeY =
     phase === 'final'
       ? isWinner
-        ? -12
+        ? -14
         : isLoser
-        ? 24
+        ? 22
         : 0
       : isWinner
-      ? toward * 14
+      ? toward * 18
       : isLoser
-      ? -toward * 16
+      ? -toward * 18
       : isDraw
-      ? toward * 6
+      ? toward * 8
       : 0;
-  const targetVisualOpacity = isLoser ? 0.4 : 1;
+  const targetVisualOpacity = isLoser ? 0.42 : 1;
 
   // Anticipation pull back when both locked / shaking
   const anticipating = (phase === 'locked' && bothLocked) || phase === 'reveal';
-  const targetAnticipationY = anticipating ? -toward * 12 : 0;
+  const targetAnticipationY = anticipating && !reducedMotion ? -toward * 14 : 0;
 
   const stageY = useRef(new Animated.Value(targetStageY)).current;
   const stageScale = useRef(new Animated.Value(targetStageScale)).current;
@@ -123,34 +144,37 @@ export const HandFigure = memo(function HandFigure({
 
   // Smooth stage position / outcome transitions
   useEffect(() => {
+    const durFast = reducedMotion ? 120 : 160;
+    const durStage = reducedMotion ? 140 : mode === 'result' || phase === 'final' ? 280 : 200;
+
     Animated.parallel([
       Animated.timing(stageY, {
         toValue: targetStageY,
-        duration: mode === 'result' || phase === 'final' ? 300 : 200,
+        duration: durStage,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: useNative,
       }),
       Animated.timing(stageScale, {
         toValue: targetStageScale,
-        duration: 300,
+        duration: durStage,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: useNative,
       }),
       Animated.timing(outcomeY, {
         toValue: targetOutcomeY,
-        duration: 300,
+        duration: durStage,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: useNative,
       }),
       Animated.timing(anticipationY, {
         toValue: targetAnticipationY,
-        duration: 150,
+        duration: durFast,
         easing: anticipating ? Easing.in(Easing.cubic) : Easing.out(Easing.cubic),
         useNativeDriver: useNative,
       }),
       Animated.timing(visualOpacity, {
         toValue: targetVisualOpacity,
-        duration: 300,
+        duration: durStage,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: useNative,
       }),
@@ -164,6 +188,7 @@ export const HandFigure = memo(function HandFigure({
     mode,
     phase,
     anticipating,
+    reducedMotion,
     useNative,
     stageY,
     stageScale,
@@ -172,9 +197,9 @@ export const HandFigure = memo(function HandFigure({
     visualOpacity,
   ]);
 
-  // Gentle alive float when choosing / unlocked
+  // Gentle alive float when choosing / unlocked (skipped under reduced motion)
   useEffect(() => {
-    const alive = (phase === 'choose' || phase === 'locked') && !locked;
+    const alive = (phase === 'choose' || phase === 'locked') && !locked && !reducedMotion;
     if (!alive) {
       motionX.setValue(0);
       motionY.setValue(0);
@@ -186,19 +211,19 @@ export const HandFigure = memo(function HandFigure({
       ? Animated.loop(
           Animated.sequence([
             Animated.parallel([
-              Animated.timing(motionX, { toValue: 10, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: useNative }),
-              Animated.timing(motionY, { toValue: 6, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: useNative }),
-              Animated.timing(motionRot, { toValue: 3, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: useNative }),
+              Animated.timing(motionX, { toValue: 8, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: useNative }),
+              Animated.timing(motionY, { toValue: 5, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: useNative }),
+              Animated.timing(motionRot, { toValue: 2.5, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: useNative }),
             ]),
             Animated.parallel([
-              Animated.timing(motionX, { toValue: -10, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: useNative }),
-              Animated.timing(motionY, { toValue: -6, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: useNative }),
-              Animated.timing(motionRot, { toValue: -3, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: useNative }),
+              Animated.timing(motionX, { toValue: -8, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: useNative }),
+              Animated.timing(motionY, { toValue: -5, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: useNative }),
+              Animated.timing(motionRot, { toValue: -2.5, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: useNative }),
             ]),
             Animated.parallel([
-              Animated.timing(motionX, { toValue: 0, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: useNative }),
-              Animated.timing(motionY, { toValue: 0, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: useNative }),
-              Animated.timing(motionRot, { toValue: 0, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: useNative }),
+              Animated.timing(motionX, { toValue: 0, duration: 1000, easing: Easing.inOut(Easing.sin), useNativeDriver: useNative }),
+              Animated.timing(motionY, { toValue: 0, duration: 1000, easing: Easing.inOut(Easing.sin), useNativeDriver: useNative }),
+              Animated.timing(motionRot, { toValue: 0, duration: 1000, easing: Easing.inOut(Easing.sin), useNativeDriver: useNative }),
             ]),
           ])
         )
@@ -206,11 +231,11 @@ export const HandFigure = memo(function HandFigure({
           Animated.sequence([
             Animated.parallel([
               Animated.timing(motionY, { toValue: -3, duration: 900, easing: Easing.inOut(Easing.sin), useNativeDriver: useNative }),
-              Animated.timing(motionRot, { toValue: -1, duration: 900, easing: Easing.inOut(Easing.sin), useNativeDriver: useNative }),
+              Animated.timing(motionRot, { toValue: -1.2, duration: 900, easing: Easing.inOut(Easing.sin), useNativeDriver: useNative }),
             ]),
             Animated.parallel([
               Animated.timing(motionY, { toValue: 3, duration: 900, easing: Easing.inOut(Easing.sin), useNativeDriver: useNative }),
-              Animated.timing(motionRot, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.sin), useNativeDriver: useNative }),
+              Animated.timing(motionRot, { toValue: 1.2, duration: 900, easing: Easing.inOut(Easing.sin), useNativeDriver: useNative }),
             ]),
             Animated.parallel([
               Animated.timing(motionY, { toValue: 0, duration: 800, easing: Easing.inOut(Easing.sin), useNativeDriver: useNative }),
@@ -221,42 +246,65 @@ export const HandFigure = memo(function HandFigure({
 
     loop.start();
     return () => loop.stop();
-  }, [phase, locked, isTop, useNative, motionX, motionY, motionRot]);
+  }, [phase, locked, isTop, reducedMotion, useNative, motionX, motionY, motionRot]);
 
-  // Selection pulse (tapping a move gives tactile 100ms squeeze)
+  // Selection pulse (tactile squeeze + bounce on move select)
   useEffect(() => {
     if (isTop || !selectionPulse || phase !== 'choose') return;
+    if (reducedMotion) {
+      squeezeScale.setValue(1);
+      return;
+    }
     Animated.sequence([
-      Animated.timing(squeezeScale, { toValue: 0.96, duration: 55, useNativeDriver: useNative }),
-      Animated.timing(squeezeScale, { toValue: 1, duration: 75, useNativeDriver: useNative }),
+      Animated.timing(squeezeScale, { toValue: 0.94, duration: 60, easing: Easing.out(Easing.quad), useNativeDriver: useNative }),
+      Animated.spring(squeezeScale, { toValue: 1, tension: 280, friction: 10, useNativeDriver: useNative }),
     ]).start();
-  }, [selectionPulse, isTop, phase, useNative, squeezeScale]);
+  }, [selectionPulse, isTop, phase, reducedMotion, useNative, squeezeScale]);
 
-  // 3-beat rhythmic fist shake during 'reveal' (3000ms) matching strikeFrames
+  // 3-beat punchy rhythmic fist shake during 'reveal' (3000ms)
   useEffect(() => {
     if (phase !== 'reveal') {
       impactGlowOpacity.setValue(0);
       return;
     }
 
+    if (reducedMotion) {
+      motionY.setValue(0);
+      motionRot.setValue(0);
+      const pulse = Animated.loop(
+        Animated.sequence([
+          Animated.timing(impactGlowOpacity, { toValue: 0.45, duration: 450, useNativeDriver: useNative }),
+          Animated.timing(impactGlowOpacity, { toValue: 0.1, duration: 450, useNativeDriver: useNative }),
+        ])
+      );
+      pulse.start();
+      return () => pulse.stop();
+    }
+
     const beats = STRIKE_DISTANCES.map((dist) =>
       Animated.sequence([
+        // Wind-up pull back
         Animated.parallel([
-          Animated.timing(motionY, { toValue: -toward * dist, duration: 300, easing: Easing.out(Easing.quad), useNativeDriver: useNative }),
-          Animated.timing(motionRot, { toValue: -toward, duration: 300, easing: Easing.out(Easing.quad), useNativeDriver: useNative }),
+          Animated.timing(motionY, { toValue: -toward * dist * 0.9, duration: 280, easing: Easing.out(Easing.quad), useNativeDriver: useNative }),
+          Animated.timing(motionRot, { toValue: -toward * 3.5, duration: 280, easing: Easing.out(Easing.quad), useNativeDriver: useNative }),
+          Animated.timing(squeezeScale, { toValue: 0.95, duration: 280, easing: Easing.out(Easing.quad), useNativeDriver: useNative }),
         ]),
+        // Accelerating slam down/up
         Animated.parallel([
-          Animated.timing(motionY, { toValue: toward * dist, duration: 150, easing: Easing.in(Easing.quad), useNativeDriver: useNative }),
-          Animated.timing(motionRot, { toValue: toward * 2, duration: 150, easing: Easing.in(Easing.quad), useNativeDriver: useNative }),
+          Animated.timing(motionY, { toValue: toward * dist, duration: 150, easing: Easing.in(Easing.cubic), useNativeDriver: useNative }),
+          Animated.timing(motionRot, { toValue: toward * 4.5, duration: 150, easing: Easing.in(Easing.cubic), useNativeDriver: useNative }),
+          Animated.timing(squeezeScale, { toValue: 1.07, duration: 150, easing: Easing.out(Easing.quad), useNativeDriver: useNative }),
           Animated.sequence([
-            Animated.timing(impactGlowOpacity, { toValue: 0.55, duration: 50, useNativeDriver: useNative }),
-            Animated.timing(impactGlowOpacity, { toValue: 0, duration: 100, useNativeDriver: useNative }),
+            Animated.timing(impactGlowOpacity, { toValue: 0.72, duration: 60, useNativeDriver: useNative }),
+            Animated.timing(impactGlowOpacity, { toValue: 0, duration: 140, useNativeDriver: useNative }),
           ]),
         ]),
-        Animated.delay(100),
+        // Rebound settle
+        Animated.delay(110),
         Animated.parallel([
-          Animated.timing(motionY, { toValue: 0, duration: 450, easing: Easing.out(Easing.quad), useNativeDriver: useNative }),
-          Animated.timing(motionRot, { toValue: 0, duration: 450, easing: Easing.out(Easing.quad), useNativeDriver: useNative }),
+          Animated.timing(motionY, { toValue: 0, duration: 460, easing: Easing.out(Easing.cubic), useNativeDriver: useNative }),
+          Animated.timing(motionRot, { toValue: 0, duration: 460, easing: Easing.out(Easing.cubic), useNativeDriver: useNative }),
+          Animated.timing(squeezeScale, { toValue: 1, duration: 300, easing: Easing.out(Easing.cubic), useNativeDriver: useNative }),
         ]),
       ])
     );
@@ -264,27 +312,186 @@ export const HandFigure = memo(function HandFigure({
     const seq = Animated.sequence(beats);
     seq.start();
     return () => seq.stop();
-  }, [phase, toward, useNative, motionY, motionRot, impactGlowOpacity]);
+  }, [phase, toward, reducedMotion, useNative, motionY, motionRot, squeezeScale, impactGlowOpacity]);
 
-  // Rock reveal clench pulse
+  // Expressive reveal snap when transitioning into roundResult
   useEffect(() => {
-    if (pose === 'rock' && phase === 'roundResult') {
-      Animated.sequence([
-        Animated.timing(squeezeScale, { toValue: 1.06, duration: 80, easing: Easing.out(Easing.cubic), useNativeDriver: useNative }),
-        Animated.timing(squeezeScale, { toValue: 1, duration: 100, easing: Easing.out(Easing.cubic), useNativeDriver: useNative }),
-      ]).start();
+    if (phase !== 'roundResult') return;
+    if (reducedMotion) {
+      squeezeScale.setValue(isLoser ? 0.95 : 1);
+      return;
     }
-  }, [pose, phase, useNative, squeezeScale]);
+
+    if (isLoser) {
+      Animated.timing(squeezeScale, {
+        toValue: 0.94,
+        duration: 200,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: useNative,
+      }).start();
+    } else {
+      squeezeScale.setValue(0.86);
+      Animated.spring(squeezeScale, {
+        toValue: isWinner ? 1.05 : 1,
+        tension: 260,
+        friction: 8,
+        useNativeDriver: useNative,
+      }).start();
+    }
+  }, [phase, isWinner, isLoser, reducedMotion, useNative, squeezeScale]);
+
+  // Reset squeezeScale when returning to choose/countdown
+  useEffect(() => {
+    if (phase === 'choose' || phase === 'countdown') {
+      Animated.timing(squeezeScale, {
+        toValue: 1,
+        duration: 150,
+        useNativeDriver: useNative,
+      }).start();
+    }
+  }, [phase, useNative, squeezeScale]);
 
   const effectivePose: Pose = phase === 'reveal' ? 'fist' : pose;
-  const angles = effectivePose === 'fist' && locked ? ANGLES.rock : ANGLES[effectivePose];
-  const thumbAngle = effectivePose === 'fist' && locked ? -15 : THUMB[effectivePose];
+  const isFistOrRock = effectivePose === 'fist' || effectivePose === 'rock';
+  const isClenched = effectivePose === 'rock' || (effectivePose === 'fist' && locked);
+
   const rotDeg = motionRot.interpolate({
-    inputRange: [-10, 10],
-    outputRange: ['-10deg', '10deg'],
+    inputRange: [-12, 12],
+    outputRange: ['-12deg', '12deg'],
   });
 
   const rimGlowOpacity = isWinner ? 1 : isDraw ? 0.45 : 0;
+
+  // Shared two-pass silhouette shapes (Pass 1: outer neon contour, Pass 2: smooth 3D ivory fill)
+  const renderForearm = (isOutline: boolean) => {
+    const fill = isOutline ? `url(#rimFade_${uid})` : `url(#forearmFade_${uid})`;
+    const stroke = isOutline ? `url(#rimFade_${uid})` : 'none';
+    const sw = isOutline ? 7 : 0;
+
+    return (
+      <Path
+        d="M 83 184 C 81 235, 75 305, 71 384 L 149 384 C 145 305, 139 235, 137 184 Z"
+        fill={fill}
+        stroke={stroke}
+        strokeWidth={sw}
+        strokeLinejoin="round"
+      />
+    );
+  };
+
+  const renderPalm = (isOutline: boolean) => {
+    const fill = isOutline ? rimColor : `url(#handBody_${uid})`;
+    const stroke = isOutline ? rimColor : 'none';
+    const sw = isOutline ? 7 : 0;
+
+    return (
+      <Path
+        d="M 63 142 C 61 121, 73 111, 93 111 H 127 C 147 111, 159 121, 157 142 L 152 170 C 149 185, 138 192, 124 192 H 96 C 82 192, 71 185, 68 170 Z"
+        fill={fill}
+        stroke={stroke}
+        strokeWidth={sw}
+        strokeLinejoin="round"
+      />
+    );
+  };
+
+  const renderForearmAndPalm = (isOutline: boolean) => (
+    <G>
+      {renderForearm(isOutline)}
+      {renderPalm(isOutline)}
+    </G>
+  );
+
+  const renderPoseSilhouette = (isOutline: boolean) => {
+    const fill = isOutline ? rimColor : `url(#handBody_${uid})`;
+    const stroke = isOutline ? rimColor : 'none';
+    const sw = isOutline ? 7 : 0;
+
+    if (effectivePose === 'paper') {
+      return (
+        <G>
+          {renderForearmAndPalm(isOutline)}
+          {/* Fanned 4 Fingers (Pinky, Ring, Middle, Index) */}
+          <G transform="rotate(-12, 73, 124)">
+            <Rect x={64.5} y={62} width={17} height={66} rx={8.5} fill={fill} stroke={stroke} strokeWidth={sw} strokeLinejoin="round" />
+          </G>
+          <G transform="rotate(-4, 96, 120)">
+            <Rect x={87} y={42} width={18} height={82} rx={9} fill={fill} stroke={stroke} strokeWidth={sw} strokeLinejoin="round" />
+          </G>
+          <G transform="rotate(2, 120, 118)">
+            <Rect x={110.5} y={32} width={19} height={90} rx={9.5} fill={fill} stroke={stroke} strokeWidth={sw} strokeLinejoin="round" />
+          </G>
+          <G transform="rotate(9, 144, 122)">
+            <Rect x={134.5} y={46} width={19} height={80} rx={9.5} fill={fill} stroke={stroke} strokeWidth={sw} strokeLinejoin="round" />
+          </G>
+          {/* Natural Outstretched Thumb with smooth webbing */}
+          <Path
+            d="M 148 150 C 156 135, 168 118, 179 111 C 187 106, 195 112, 192 121 C 188 134, 174 156, 152 174 Z"
+            fill={fill}
+            stroke={stroke}
+            strokeWidth={sw}
+            strokeLinejoin="round"
+          />
+        </G>
+      );
+    }
+
+    if (effectivePose === 'scissors') {
+      return (
+        <G>
+          {renderForearmAndPalm(isOutline)}
+          {/* Curled Ring & Pinky Fingers (visible folded pads) */}
+          <Rect x={62} y={114} width={22} height={30} rx={10.5} fill={fill} stroke={stroke} strokeWidth={sw} strokeLinejoin="round" />
+          <Rect x={84} y={108} width={22} height={33} rx={10.5} fill={fill} stroke={stroke} strokeWidth={sw} strokeLinejoin="round" />
+
+          {/* Extended Middle Finger (Left arm of V) */}
+          <G transform="rotate(-12, 114, 120)">
+            <Rect x={104} y={32} width={20} height={92} rx={10} fill={fill} stroke={stroke} strokeWidth={sw} strokeLinejoin="round" />
+          </G>
+
+          {/* Extended Index Finger (Right arm of V) */}
+          <G transform="rotate(13, 141, 122)">
+            <Rect x={131} y={38} width={20} height={86} rx={10} fill={fill} stroke={stroke} strokeWidth={sw} strokeLinejoin="round" />
+          </G>
+
+          {/* Thumb folded cleanly across curled ring/pinky */}
+          <Path
+            d="M 155 152 C 161 134, 149 123, 129 126 L 94 134 C 84 137, 83 149, 93 155 C 107 162, 136 163, 153 159 Z"
+            fill={fill}
+            stroke={stroke}
+            strokeWidth={sw}
+            strokeLinejoin="round"
+          />
+        </G>
+      );
+    }
+
+    // FIST / ROCK
+    const knuckleLift = isClenched ? -2 : 0;
+    return (
+      <G>
+        {renderForearmAndPalm(isOutline)}
+        {/* 4 Sculpted Curled Knuckle Pads across the top of the fist */}
+        <Rect x={62} y={104 + knuckleLift} width={23} height={34} rx={11} fill={fill} stroke={stroke} strokeWidth={sw} strokeLinejoin="round" />
+        <Rect x={85} y={96 + knuckleLift} width={24} height={38} rx={11.5} fill={fill} stroke={stroke} strokeWidth={sw} strokeLinejoin="round" />
+        <Rect x={109} y={92 + knuckleLift} width={25} height={40} rx={12} fill={fill} stroke={stroke} strokeWidth={sw} strokeLinejoin="round" />
+        <Rect x={134} y={98 + knuckleLift} width={24} height={37} rx={11.5} fill={fill} stroke={stroke} strokeWidth={sw} strokeLinejoin="round" />
+
+        {/* Tucked Thumb clamped across front-bottom */}
+        <Path
+          d={
+            isClenched
+              ? 'M 158 148 C 164 130, 153 118, 134 122 L 102 129 C 92 132, 91 144, 102 150 C 118 158, 144 158, 157 152 Z'
+              : 'M 157 152 C 164 134, 154 122, 136 125 L 108 132 C 98 135, 97 146, 107 152 C 122 159, 145 159, 156 155 Z'
+          }
+          fill={fill}
+          stroke={stroke}
+          strokeWidth={sw}
+          strokeLinejoin="round"
+        />
+      </G>
+    );
+  };
 
   return (
     <Animated.View
@@ -326,12 +533,13 @@ export const HandFigure = memo(function HandFigure({
         >
           <Svg width="100%" height="100%" viewBox="0 0 100 100">
             <Defs>
-              <RadialGradient id={`rimGlow_${side}`} cx="50%" cy="50%" r="50%">
-                <Stop offset="0%" stopColor={rimColor} stopOpacity={0.36} />
+              <RadialGradient id={`rimGlow_${uid}`} cx="50%" cy="50%" r="50%">
+                <Stop offset="0%" stopColor={rimColor} stopOpacity={0.42} />
+                <Stop offset="55%" stopColor={rimColor} stopOpacity={0.14} />
                 <Stop offset="100%" stopColor={rimColor} stopOpacity={0} />
               </RadialGradient>
             </Defs>
-            <Circle cx={50} cy={50} r={48} fill={`url(#rimGlow_${side})`} />
+            <Circle cx={50} cy={50} r={48} fill={`url(#rimGlow_${uid})`} />
           </Svg>
         </View>
       )}
@@ -349,103 +557,170 @@ export const HandFigure = memo(function HandFigure({
       >
         <Svg width="100%" height="100%" viewBox="0 0 100 100">
           <Defs>
-            <RadialGradient id={`impactGlow_${side}`} cx="50%" cy="50%" r="50%">
-              <Stop offset="0%" stopColor={rimColor} stopOpacity={0.5} />
+            <RadialGradient id={`impactGlow_${uid}`} cx="50%" cy="50%" r="50%">
+              <Stop offset="0%" stopColor={rimColor} stopOpacity={0.55} />
               <Stop offset="100%" stopColor={rimColor} stopOpacity={0} />
             </RadialGradient>
           </Defs>
-          <Circle cx={50} cy={50} r={48} fill={`url(#impactGlow_${side})`} />
+          <Circle cx={50} cy={50} r={48} fill={`url(#impactGlow_${uid})`} />
         </Svg>
       </Animated.View>
 
-      <Svg width={handWidth} height={handHeight} viewBox="0 0 200 320">
-        {/* Forearm */}
+      <Svg width={handWidth} height={handHeight} viewBox="0 0 220 380">
+        <Defs>
+          <LinearGradient id={`handBody_${uid}`} x1="0.15" y1="0" x2="0.85" y2="1">
+            <Stop offset="0%" stopColor="#FFFFFF" />
+            <Stop offset="45%" stopColor={rpsPalette.offwhite} />
+            <Stop offset="100%" stopColor="#D7D2C6" />
+          </LinearGradient>
+          <LinearGradient id={`forearmFade_${uid}`} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0%" stopColor={rpsPalette.offwhite} stopOpacity="1" />
+            <Stop offset="55%" stopColor="#E4DFD4" stopOpacity="0.96" />
+            <Stop offset="85%" stopColor="#D7D2C6" stopOpacity="0.45" />
+            <Stop offset="100%" stopColor="#D7D2C6" stopOpacity="0" />
+          </LinearGradient>
+          <LinearGradient id={`rimFade_${uid}`} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0%" stopColor={rimColor} stopOpacity="1" />
+            <Stop offset="55%" stopColor={rimColor} stopOpacity="0.95" />
+            <Stop offset="85%" stopColor={rimColor} stopOpacity="0.4" />
+            <Stop offset="100%" stopColor={rimColor} stopOpacity="0" />
+          </LinearGradient>
+          <LinearGradient id={`cuffGrad_${uid}`} x1="0" y1="0" x2="1" y2="0">
+            <Stop offset="0%" stopColor="#121024" />
+            <Stop offset="50%" stopColor="#1E1B38" />
+            <Stop offset="100%" stopColor="#0E0D1C" />
+          </LinearGradient>
+        </Defs>
+
+        {/* Pass 1: Continuous Neon Rim Contour */}
+        {renderPoseSilhouette(true)}
+
+        {/* Pass 2: Clean 3D Ivory Interior Fill */}
+        {renderPoseSilhouette(false)}
+
+        {/* Pass 3: Interior Anatomical Details & Cyber Wrist Cuff */}
         <G>
-          <Rect
-            x={76}
-            y={155}
-            width={52}
-            height={180}
-            rx={22}
-            fill={fillColor}
+          {/* Forearm subtle edge shade & cyber wrist cuff */}
+          <Path
+            d="M 88 232 L 83 328"
+            stroke="rgba(255,255,255,0.55)"
+            strokeWidth={3}
+            strokeLinecap="round"
+          />
+          <Path
+            d="M 78 202 Q 110 209 142 202 L 143 224 Q 110 231 77 224 Z"
+            fill={`url(#cuffGrad_${uid})`}
             stroke={rimColor}
-            strokeWidth={5}
+            strokeWidth={2.2}
             strokeLinejoin="round"
           />
-        </G>
+          {/* Cuff Neon Energy Bar */}
+          <Rect x={97} y={211} width={26} height={6} rx={3} fill={rimColor} />
+          <Rect x={103} y={212.5} width={14} height={3} rx={1.5} fill="#FFFFFF" opacity={0.85} />
 
-        {/* 4 Articulated Fingers */}
-        {FINGERS.map((finger, i) => {
-          const rot = angles[i] || 0;
-          return (
-            <G key={finger.name} transform={`rotate(${rot}, ${finger.pivotX}, ${finger.pivotY})`}>
-              <Rect
-                x={finger.x}
-                y={finger.y}
-                width={finger.w}
-                height={finger.h}
-                rx={finger.w / 2}
-                fill={fillColor}
-                stroke={rimColor}
-                strokeWidth={5}
-                strokeLinejoin="round"
-              />
+          {/* Palm Life-line & Heel Crease */}
+          <Path
+            d="M 80 174 Q 108 182 138 172"
+            fill="none"
+            stroke={inkColor}
+            strokeWidth={2.4}
+            strokeLinecap="round"
+          />
+
+          {/* Pose-specific crisp details */}
+          {effectivePose === 'paper' && (
+            <G>
+              {/* Finger separation shadows & phalanx creases */}
+              <G transform="rotate(-12, 73, 124)">
+                <Path d="M 68 85 Q 73 88 78 85 M 68 104 Q 73 107 78 104" stroke={inkColor} strokeWidth={1.8} strokeLinecap="round" fill="none" />
+                <Rect x={68} y={66} width={10} height={8} rx={4} fill="rgba(255,255,255,0.55)" />
+              </G>
+              <G transform="rotate(-4, 96, 120)">
+                <Path d="M 91 68 Q 96 71 101 68 M 91 90 Q 96 93 101 90" stroke={inkColor} strokeWidth={1.8} strokeLinecap="round" fill="none" />
+                <Rect x={91} y={46} width={10} height={9} rx={4.5} fill="rgba(255,255,255,0.55)" />
+              </G>
+              <G transform="rotate(2, 120, 118)">
+                <Path d="M 115 60 Q 120 63 125 60 M 115 84 Q 120 87 125 84" stroke={inkColor} strokeWidth={1.8} strokeLinecap="round" fill="none" />
+                <Rect x={115} y={36} width={10} height={9} rx={4.5} fill="rgba(255,255,255,0.55)" />
+              </G>
+              <G transform="rotate(9, 144, 122)">
+                <Path d="M 139 72 Q 144 75 149 72 M 139 94 Q 144 97 149 94" stroke={inkColor} strokeWidth={1.8} strokeLinecap="round" fill="none" />
+                <Rect x={139} y={50} width={10} height={9} rx={4.5} fill="rgba(255,255,255,0.55)" />
+              </G>
+              {/* Thumb crease */}
+              <Path d="M 164 134 Q 170 139 175 137" stroke={inkColor} strokeWidth={2} strokeLinecap="round" fill="none" />
+            </G>
+          )}
+
+          {effectivePose === 'scissors' && (
+            <G>
+              {/* Curled ring/pinky division strokes */}
               <Path
-                d={`M${finger.x + 5} ${finger.y + finger.h - 18} Q${finger.x + finger.w / 2} ${finger.y + finger.h - 14} ${finger.x + finger.w - 5} ${finger.y + finger.h - 18}`}
-                fill="none"
+                d="M 62 118 C 62 111, 84 111, 84 118 V 136 M 84 114 C 84 106, 106 106, 106 114 V 134"
                 stroke={inkColor}
-                strokeWidth={2}
+                strokeWidth={2.2}
+                strokeLinecap="round"
+                fill="none"
+              />
+              {/* Extended Middle & Index joint creases & nail highlights */}
+              <G transform="rotate(-12, 114, 120)">
+                <Path d="M 109 60 Q 114 63 119 60 M 109 85 Q 114 88 119 85" stroke={inkColor} strokeWidth={1.8} strokeLinecap="round" fill="none" />
+                <Rect x={109} y={36} width={10} height={9} rx={4.5} fill="rgba(255,255,255,0.55)" />
+              </G>
+              <G transform="rotate(13, 141, 122)">
+                <Path d="M 136 65 Q 141 68 146 65 M 136 89 Q 141 92 146 89" stroke={inkColor} strokeWidth={1.8} strokeLinecap="round" fill="none" />
+                <Rect x={136} y={42} width={10} height={9} rx={4.5} fill="rgba(255,255,255,0.55)" />
+              </G>
+              {/* Tucked thumb contour line */}
+              <Path
+                d="M 153 152 C 159 135, 148 124, 129 127 L 95 135 C 86 138, 86 149, 95 154"
+                stroke={rimDeep}
+                strokeWidth={2.2}
+                strokeLinecap="round"
+                fill="none"
+                opacity={0.55}
+              />
+              <Path d="M 125 136 Q 128 144 123 151" stroke={inkColor} strokeWidth={2} strokeLinecap="round" fill="none" />
+            </G>
+          )}
+
+          {isFistOrRock && (
+            <G>
+              {/* Crisp separation lines between curled knuckle pads */}
+              <Path
+                d="M 85 104 V 128 M 109 98 V 126 M 134 102 V 126"
+                stroke={inkColor}
+                strokeWidth={2.2}
                 strokeLinecap="round"
               />
+              {/* Knuckle ridge arcs */}
+              <Path
+                d="M 67 110 Q 73 106 80 110 M 90 102 Q 97 98 104 102 M 114 98 Q 121 94 129 98 M 139 104 Q 146 100 153 104"
+                stroke={inkColor}
+                strokeWidth={2.2}
+                strokeLinecap="round"
+                fill="none"
+                opacity={isClenched ? 0.85 : 0.45}
+              />
+              {/* Tucked thumb contour */}
+              <Path
+                d="M 156 148 C 162 132, 152 120, 134 123 L 103 130 C 94 133, 94 144, 104 149"
+                stroke={rimDeep}
+                strokeWidth={2.2}
+                strokeLinecap="round"
+                fill="none"
+                opacity={0.55}
+              />
+              <Path d="M 129 132 Q 132 140 127 147" stroke={inkColor} strokeWidth={2} strokeLinecap="round" fill="none" />
+
+              {/* Subtle Rock impact crown lines when revealed as Rock */}
+              {effectivePose === 'rock' && (
+                <G opacity={0.75}>
+                  <Path d="M 110 76 L 110 83 M 84 82 L 88 88 M 136 82 L 132 88" stroke={rimColor} strokeWidth={2.6} strokeLinecap="round" />
+                </G>
+              )}
             </G>
-          );
-        })}
-
-        {/* Palm (masks curled finger shafts while open fingertips stay visible) */}
-        <G>
-          <Path
-            d="M55 121 Q55 104 75 104 H128 Q149 104 149 124 V151 Q149 180 121 180 H82 Q55 180 55 153 Z"
-            fill={fillColor}
-            stroke={rimColor}
-            strokeWidth={5}
-            strokeLinejoin="round"
-          />
-          <Path
-            d="M77 165 Q98 172 125 164"
-            fill="none"
-            stroke={inkColor}
-            strokeWidth={2.5}
-            strokeLinecap="round"
-          />
-        </G>
-
-        {/* Thumb */}
-        <G transform={`rotate(${thumbAngle}, 146, 150)`}>
-          <Path
-            d="M144 142 C142 127 145 111 153 103 C162 98 170 105 170 115 V144 C170 159 158 166 146 159 Z"
-            fill={fillColor}
-            stroke={rimColor}
-            strokeWidth={5}
-            strokeLinejoin="round"
-          />
-          <Path
-            d="M149 131 Q154 137 162 135"
-            fill="none"
-            stroke={inkColor}
-            strokeWidth={2.5}
-            strokeLinecap="round"
-          />
-        </G>
-
-        {/* Knuckles */}
-        <G opacity={effectivePose === 'rock' ? 0.7 : locked ? 0.35 : 0}>
-          <Path
-            d="M68 106 Q75 102 82 106 M89 102 Q97 99 104 103 M111 101 Q119 99 126 104 M132 109 Q139 105 145 110"
-            fill="none"
-            stroke={inkColor}
-            strokeWidth={2.75}
-            strokeLinecap="round"
-          />
+          )}
         </G>
       </Svg>
     </Animated.View>

@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { haptics } from "../../lib/haptcs";
+import { useReducedMotion } from "../../lib/motion";
 
 export interface CellSymbolProps {
   symbol: string;
@@ -23,10 +24,16 @@ export const CellSymbol = React.memo<CellSymbolProps>(({
   isDesktop,
   isWinning = false,
 }) => {
-  const scaleAnim = useRef(new Animated.Value(0.2)).current;
-  const opacityAnim = useRef(new Animated.Value(0)).current;
+  const reducedMotion = useReducedMotion();
+  const scaleAnim = useRef(new Animated.Value(reducedMotion ? 1 : 0.2)).current;
+  const opacityAnim = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
 
   useEffect(() => {
+    if (reducedMotion) {
+      scaleAnim.setValue(1);
+      opacityAnim.setValue(1);
+      return;
+    }
     scaleAnim.setValue(0.65);
     opacityAnim.setValue(0);
     Animated.parallel([
@@ -43,7 +50,7 @@ export const CellSymbol = React.memo<CellSymbolProps>(({
         useNativeDriver: Platform.OS !== "web",
       }),
     ]).start();
-  }, [symbol]);
+  }, [symbol, reducedMotion, scaleAnim, opacityAnim]);
 
   const isX = symbol === "X";
   const iconColor = isX ? "#ef4444" : "#00DAF3";
@@ -98,11 +105,13 @@ export const BoardCell = React.memo<BoardCellProps>(({
   onPress,
 }) => {
   const [isHovered, setIsHovered] = useState(false);
+  const reducedMotion = useReducedMotion();
   const pressAnim = useRef(new Animated.Value(1)).current;
 
   const handlePressIn = () => {
     if (symbol === "_" && isMyTurn) {
       haptics.tap();
+      if (reducedMotion) return;
       Animated.spring(pressAnim, {
         toValue: 0.92,
         tension: 400,
@@ -113,6 +122,10 @@ export const BoardCell = React.memo<BoardCellProps>(({
   };
 
   const handlePressOut = () => {
+    if (reducedMotion) {
+      pressAnim.setValue(1);
+      return;
+    }
     Animated.spring(pressAnim, {
       toValue: 1,
       tension: 300,
@@ -123,10 +136,14 @@ export const BoardCell = React.memo<BoardCellProps>(({
 
   const isEmpty = symbol === "_";
   const canPlay = isEmpty && isMyTurn;
+  const row = Math.floor(index / 3) + 1;
+  const col = (index % 3) + 1;
 
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={`Row ${row} column ${col}, ${isEmpty ? (canPlay ? `empty, place ${mySymbol}` : "empty") : symbol}`}
+      accessibilityState={{ disabled: !canPlay }}
       onPress={() => onPress(index)}
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
