@@ -254,7 +254,9 @@ export default function LeaderboardScreen() {
         setIsLeaderboardDisabled(false);
         setWeeklyPrizes(data.prizes || []);
         setSecondsRemaining(data.secondsRemaining || 0);
-        setTotalParticipants(Number(data.total) || 0);
+        if (timeframe === "weekly") {
+          setTotalParticipants(Number(data.total) || 0);
+        }
         if (data.previousWeekWin) {
           setPreviousWeekWin(data.previousWeekWin);
           setShowCongrats(true);
@@ -263,7 +265,7 @@ export default function LeaderboardScreen() {
     } catch (e) {
       console.error("Weekly metadata fetch error:", e);
     }
-  }, [token]);
+  }, [token, timeframe]);
 
   // Fetch timeframe leaderboard (monthly or alltime)
   const fetchLeaderboardData = useCallback(async () => {
@@ -291,6 +293,11 @@ export default function LeaderboardScreen() {
         setLeaderboard(resolvedLeaderboard);
         setTop3(resolvedTop3);
         setMyRank(data.myRank || null);
+        if (typeof data.total === "number") {
+          setTotalParticipants(data.total);
+        } else {
+          setTotalParticipants(resolvedLeaderboard.length);
+        }
       } else {
         setIsLeaderboardDisabled(false);
         setLeaderboard([]);
@@ -454,7 +461,10 @@ export default function LeaderboardScreen() {
                         </Text>
                         <Ionicons name="chevron-forward" size={16} color="rgba(255,255,255,0.45)" />
                         <View style={s.lbPlayersPill}>
-                          <Text style={s.lbPlayersPillText}>{totalParticipants} {isEN ? "players" : "ተጫዋቾች"}</Text>
+                          <Text style={s.lbPlayersPillText}>
+                            {totalParticipants}{" "}
+                            {isEN ? (totalParticipants === 1 ? "player" : "players") : "ተጫዋቾች"}
+                          </Text>
                         </View>
                       </View>
                     </View>
