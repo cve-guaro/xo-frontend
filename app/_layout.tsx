@@ -287,12 +287,22 @@ function RootLayout() {
     }
 
     if (Platform.OS === 'web' && 'serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
+      const registerSW = () => {
+        const hadController = Boolean(navigator.serviceWorker.controller);
+        let refreshing = false;
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (!hadController || refreshing) return;
+          refreshing = true;
+          try {
+            if (window.sessionStorage.getItem('xoet_sw_reloaded') === '1') return;
+            window.sessionStorage.setItem('xoet_sw_reloaded', '1');
+          } catch {}
+          window.location.reload();
+        });
+
         navigator.serviceWorker.register('/service-worker.js', { updateViaCache: 'none' })
           .then((registration) => {
-            // Force check for updates immediately
             registration.update().catch(() => {});
-            // When a new SW is waiting, activate it immediately
             if (registration.waiting) {
               registration.waiting.postMessage({ type: 'SKIP_WAITING' });
             }
@@ -300,9 +310,8 @@ function RootLayout() {
               const newWorker = registration.installing;
               if (newWorker) {
                 newWorker.addEventListener('statechange', () => {
-                  if (newWorker.state === 'activated') {
-                    // New SW activated — reload to get fresh assets
-                    window.location.reload();
+                  if (newWorker.state === 'activated' && hadController && !refreshing) {
+                    newWorker.postMessage?.({ type: 'SKIP_WAITING' });
                   }
                 });
               }
@@ -311,7 +320,13 @@ function RootLayout() {
           .catch((err) => {
             console.error('ServiceWorker registration failed: ', err);
           });
-      });
+      };
+
+      if (document.readyState === 'complete') {
+        registerSW();
+      } else {
+        window.addEventListener('load', registerSW, { once: true });
+      }
     }
   }, []);
 
@@ -322,7 +337,7 @@ function RootLayout() {
         <BackgroundMusicProvider>
           <ToastProvider>
             <SmoothScroll>
-              <SafeAreaProvider style={{ flex: 1, backgroundColor: '#07070E', ...(Platform.OS === 'web' ? { height: '100vh', width: '100vw' } : {}) } as any}>
+              <SafeAreaProvider style={{ flex: 1, backgroundColor: '#07070E', ...(Platform.OS === 'web' ? { height: '100dvh', maxHeight: '100dvh', width: '100%' } : {}) } as any}>
                 <StatusBar style="light" />
                 <ThemeProvider value={XoetDarkTheme}><AuthGate>
                   <FeatureGate>

@@ -261,7 +261,7 @@ export const HandFigure = memo(function HandFigure({
     ]).start();
   }, [selectionPulse, isTop, phase, reducedMotion, useNative, squeezeScale]);
 
-  // 3-beat punchy rhythmic fist shake during 'reveal' (3000ms)
+  // Realistic escalating 3-beat "Rock... Paper... Scissors... SHOOT!" wrist-pivot fist shake (3000ms)
   useEffect(() => {
     if (phase !== 'reveal') {
       impactGlowOpacity.setValue(0);
@@ -269,6 +269,7 @@ export const HandFigure = memo(function HandFigure({
     }
 
     if (reducedMotion) {
+      motionX.setValue(0);
       motionY.setValue(0);
       motionRot.setValue(0);
       const pulse = Animated.loop(
@@ -281,38 +282,51 @@ export const HandFigure = memo(function HandFigure({
       return () => pulse.stop();
     }
 
-    const beats = STRIKE_DISTANCES.map((dist) =>
+    const beatConfigs = [
+      { dist: 24, tilt: 5.5, sway: 4, pullMs: 280, slamMs: 145, hangMs: 70, settleMs: 410, glow: 0.58, punchScale: 1.05 },
+      { dist: 34, tilt: 7.2, sway: -5, pullMs: 260, slamMs: 130, hangMs: 65, settleMs: 390, glow: 0.72, punchScale: 1.08 },
+      { dist: 48, tilt: 9.5, sway: 7, pullMs: 260, slamMs: 115, hangMs: 85, settleMs: 420, glow: 0.90, punchScale: 1.12 },
+    ];
+
+    const beats = beatConfigs.map((cfg) =>
       Animated.sequence([
-        // Wind-up pull back
+        // Wind-up cocking wrist back with subtle lateral torque
         Animated.parallel([
-          Animated.timing(motionY, { toValue: -toward * dist * 0.9, duration: 280, easing: Easing.out(Easing.quad), useNativeDriver: useNative }),
-          Animated.timing(motionRot, { toValue: -toward * 3.5, duration: 280, easing: Easing.out(Easing.quad), useNativeDriver: useNative }),
-          Animated.timing(squeezeScale, { toValue: 0.95, duration: 280, easing: Easing.out(Easing.quad), useNativeDriver: useNative }),
+          Animated.timing(motionY, { toValue: -toward * cfg.dist * 0.92, duration: cfg.pullMs, easing: Easing.out(Easing.cubic), useNativeDriver: useNative }),
+          Animated.timing(motionX, { toValue: -toward * cfg.sway, duration: cfg.pullMs, easing: Easing.out(Easing.quad), useNativeDriver: useNative }),
+          Animated.timing(motionRot, { toValue: -toward * cfg.tilt * 0.85, duration: cfg.pullMs, easing: Easing.out(Easing.cubic), useNativeDriver: useNative }),
+          Animated.timing(squeezeScale, { toValue: 0.93, duration: cfg.pullMs, easing: Easing.out(Easing.quad), useNativeDriver: useNative }),
         ]),
-        // Accelerating slam down/up
+        // Brief apex hang before throw
+        Animated.delay(cfg.hangMs),
+        // Accelerating wrist-snap slam forward
         Animated.parallel([
-          Animated.timing(motionY, { toValue: toward * dist, duration: 150, easing: Easing.in(Easing.cubic), useNativeDriver: useNative }),
-          Animated.timing(motionRot, { toValue: toward * 4.5, duration: 150, easing: Easing.in(Easing.cubic), useNativeDriver: useNative }),
-          Animated.timing(squeezeScale, { toValue: 1.07, duration: 150, easing: Easing.out(Easing.quad), useNativeDriver: useNative }),
+          Animated.timing(motionY, { toValue: toward * cfg.dist, duration: cfg.slamMs, easing: Easing.in(Easing.cubic), useNativeDriver: useNative }),
+          Animated.timing(motionX, { toValue: toward * (cfg.sway * 0.55), duration: cfg.slamMs, easing: Easing.in(Easing.quad), useNativeDriver: useNative }),
+          Animated.timing(motionRot, { toValue: toward * cfg.tilt, duration: cfg.slamMs, easing: Easing.in(Easing.cubic), useNativeDriver: useNative }),
+          Animated.timing(squeezeScale, { toValue: cfg.punchScale, duration: cfg.slamMs, easing: Easing.out(Easing.quad), useNativeDriver: useNative }),
           Animated.sequence([
-            Animated.timing(impactGlowOpacity, { toValue: 0.72, duration: 60, useNativeDriver: useNative }),
-            Animated.timing(impactGlowOpacity, { toValue: 0, duration: 140, useNativeDriver: useNative }),
+            Animated.timing(impactGlowOpacity, { toValue: cfg.glow, duration: 55, useNativeDriver: useNative }),
+            Animated.timing(impactGlowOpacity, { toValue: 0, duration: 180, useNativeDriver: useNative }),
           ]),
         ]),
-        // Rebound settle
-        Animated.delay(110),
+        // Elastic forearm recoil & settle
         Animated.parallel([
-          Animated.timing(motionY, { toValue: 0, duration: 460, easing: Easing.out(Easing.cubic), useNativeDriver: useNative }),
-          Animated.timing(motionRot, { toValue: 0, duration: 460, easing: Easing.out(Easing.cubic), useNativeDriver: useNative }),
-          Animated.timing(squeezeScale, { toValue: 1, duration: 300, easing: Easing.out(Easing.cubic), useNativeDriver: useNative }),
+          Animated.timing(motionY, { toValue: 0, duration: cfg.settleMs, easing: Easing.out(Easing.back(1.25)), useNativeDriver: useNative }),
+          Animated.timing(motionX, { toValue: 0, duration: cfg.settleMs, easing: Easing.out(Easing.cubic), useNativeDriver: useNative }),
+          Animated.timing(motionRot, { toValue: 0, duration: cfg.settleMs, easing: Easing.out(Easing.back(1.15)), useNativeDriver: useNative }),
+          Animated.timing(squeezeScale, { toValue: 1, duration: Math.round(cfg.settleMs * 0.72), easing: Easing.out(Easing.cubic), useNativeDriver: useNative }),
         ]),
       ])
     );
 
     const seq = Animated.sequence(beats);
     seq.start();
-    return () => seq.stop();
-  }, [phase, toward, reducedMotion, useNative, motionY, motionRot, squeezeScale, impactGlowOpacity]);
+    return () => {
+      seq.stop();
+      motionX.setValue(0);
+    };
+  }, [phase, toward, reducedMotion, useNative, motionX, motionY, motionRot, squeezeScale, impactGlowOpacity]);
 
   // Expressive reveal snap when transitioning into roundResult
   useEffect(() => {

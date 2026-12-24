@@ -246,6 +246,90 @@ export function playClickSound(): void {
 }
 
 /**
+ * Escalating RPS fist-pump thump ("3... 2... 1... SHOOT!") with subtle wrist whoosh.
+ */
+export function playRpsBeatSound(beat: 3 | 2 | 1 = 3): void {
+  const ctx = getAudioContext();
+  if (Platform.OS !== 'web') {
+    const style = beat === 1 ? Haptics.ImpactFeedbackStyle.Heavy : Haptics.ImpactFeedbackStyle.Medium;
+    try { Haptics.impactAsync(style).catch(() => {}); } catch {}
+  }
+  if (!ctx) return;
+  try {
+    const t = ctx.currentTime;
+    const baseFreq = beat === 3 ? 135 : beat === 2 ? 175 : 230;
+    const endFreq = beat === 3 ? 48 : beat === 2 ? 56 : 68;
+    const peakGain = beat === 3 ? 0.34 : beat === 2 ? 0.40 : 0.48;
+
+    // Low kinetic fist thump
+    const thump = ctx.createOscillator();
+    const thumpGain = ctx.createGain();
+    thump.type = 'triangle';
+    thump.frequency.setValueAtTime(baseFreq, t);
+    thump.frequency.exponentialRampToValueAtTime(endFreq, t + 0.14);
+    thumpGain.gain.setValueAtTime(0.001, t);
+    thumpGain.gain.linearRampToValueAtTime(peakGain, t + 0.012);
+    thumpGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+    thump.connect(thumpGain);
+    thumpGain.connect(ctx.destination);
+    thump.start(t);
+    thump.stop(t + 0.2);
+
+    // Crisp slap/air transient for tactile weight
+    const bufLen = Math.floor(ctx.sampleRate * 0.085);
+    const noiseBuf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+    const data = noiseBuf.getChannelData(0);
+    for (let i = 0; i < bufLen; i++) {
+      data[i] = (Math.random() * 2 - 1) * (1 - i / bufLen);
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = noiseBuf;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(beat === 1 ? 1100 : 780, t);
+    filter.Q.setValueAtTime(1.4, t);
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(beat === 1 ? 0.24 : 0.15, t);
+    nGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.085);
+    noise.connect(filter);
+    filter.connect(nGain);
+    nGain.connect(ctx.destination);
+    noise.start(t);
+  } catch {}
+}
+
+/**
+ * Snappy hand-throw reveal swoosh when Rock / Paper / Scissors opens simultaneously.
+ */
+export function playRpsRevealSound(): void {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  try {
+    const t = ctx.currentTime;
+    const bufLen = Math.floor(ctx.sampleRate * 0.16);
+    const noiseBuf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+    const data = noiseBuf.getChannelData(0);
+    for (let i = 0; i < bufLen; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.sin((Math.PI * i) / bufLen);
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = noiseBuf;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(420, t);
+    filter.frequency.exponentialRampToValueAtTime(1800, t + 0.09);
+    filter.Q.setValueAtTime(1.8, t);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.28, t);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    noise.start(t);
+  } catch {}
+}
+
+/**
  * Harmonic 2-tone uplifting fintech success chime.
  */
 export function playSuccessSound(): void {

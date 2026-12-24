@@ -20,13 +20,43 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo) {
-    console.error('[ErrorBoundary]', error?.message || error, info?.componentStack);
+    const msg = String(error?.message || error || '');
+    console.error('[ErrorBoundary]', msg, info?.componentStack);
+
+    // Self-heal stale deploy chunk mismatches once per session
+    if (
+      Platform.OS === 'web' &&
+      typeof window !== 'undefined' &&
+      /unexpected token '<'|requiring unknown module|chunkloaderror|loading chunk|failed to fetch dynamically imported module/i.test(msg)
+    ) {
+      try {
+        if (!window.sessionStorage.getItem('xoet_chunk_reload')) {
+          window.sessionStorage.setItem('xoet_chunk_reload', '1');
+          void this.clearCachesAndReload();
+        }
+      } catch {}
+    }
   }
+
+  clearCachesAndReload = async () => {
+    try {
+      if ('caches' in window) {
+        const keys = await window.caches.keys();
+        await Promise.all(keys.map((k) => window.caches.delete(k)));
+      }
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.update().catch(() => {})));
+      }
+    } catch {}
+    window.location.reload();
+  };
 
   handleReload = () => {
     this.setState({ hasError: false });
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
-      window.location.reload();
+      try { window.sessionStorage.removeItem('xoet_chunk_reload'); } catch {}
+      void this.clearCachesAndReload();
     }
   };
 

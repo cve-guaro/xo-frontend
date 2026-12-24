@@ -21,7 +21,7 @@ import { useAuth } from '../../../context/authContext';
 import { useSocketActions } from '../../../context/socketContext';
 import { useToast } from '../../../context/ToastContext';
 import { colors } from '../../../theme/tokens';
-import { playWinSound, playLoseSound, playTickSound } from '../../../lib/pinTickAudio';
+import { playWinSound, playLoseSound, playTickSound, playRpsBeatSound, playRpsRevealSound } from '../../../lib/pinTickAudio';
 import { triggerWinCelebration } from '../../../components/ui/confetti';
 import { voiceService } from '../../../lib/voiceService';
 import { AGORA_APP_ID } from '../../../config';
@@ -392,6 +392,7 @@ export default function RPSScreen() {
         }
 
         case 'rps:round_reveal': {
+          try { playRpsRevealSound(); } catch {}
           const p = msg.payload;
           const isP1 = (matchRef.current?.youAre || params.youAre) === 'p1';
           const yourChoice = isP1 ? p.choiceP1 : p.choiceP2;
@@ -565,9 +566,9 @@ export default function RPSScreen() {
       return;
     }
     setShakeTick(null);
-    const t1 = setTimeout(() => { setShakeTick(3); playTickSound(); }, 450);
-    const t2 = setTimeout(() => { setShakeTick(2); playTickSound(); }, 1450);
-    const t3 = setTimeout(() => { setShakeTick(1); playTickSound(); }, 2450);
+    const t1 = setTimeout(() => { setShakeTick(3); playRpsBeatSound(3); }, 430);
+    const t2 = setTimeout(() => { setShakeTick(2); playRpsBeatSound(2); }, 1380);
+    const t3 = setTimeout(() => { setShakeTick(1); playRpsBeatSound(1); }, 2280);
     const t4 = setTimeout(() => setShakeTick(null), 2950);
     return () => {
       clearTimeout(t1);

@@ -1,6 +1,6 @@
 // XO ET — Service Worker (PWA offline support + caching)
-// v11: Pre-cache root shell for offline launch + keep network-first freshness when online.
-const CACHE_NAME = "xoet-v11";
+// v12: Flush stale v11 caches, never cache HTML as JS/CSS, always revalidate entry manifest.
+const CACHE_NAME = "xoet-v12";
 const STATIC_ASSETS = [
   "/",
   "/manifest.json",
@@ -112,12 +112,19 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // For JS and CSS bundles: NETWORK-FIRST to always serve fresh code
+  // For JS and CSS bundles: NETWORK-FIRST to always serve fresh code.
+  // Never cache text/html responses (SPA fallback) as JS/CSS.
   if (url.pathname.match(/\.(js|css)$/) || url.pathname.startsWith("/_expo/static/")) {
+    const isEntryManifest = /\/entry-[a-f0-9]+\.js$/i.test(url.pathname);
     event.respondWith(
-      fetch(event.request)
+      fetch(isEntryManifest ? new Request(event.request, { cache: "no-store" }) : event.request)
         .then((response) => {
-          if (response && response.status === 200) {
+          const ct = (response.headers.get("content-type") || "").toLowerCase();
+          const isHtmlForAsset = ct.includes("text/html");
+          if (isHtmlForAsset) {
+            return new Response("", { status: 404, statusText: "Chunk Not Found" });
+          }
+          if (response && response.status === 200 && !isEntryManifest) {
             const clone = response.clone();
             caches
               .open(CACHE_NAME)
@@ -128,7 +135,10 @@ self.addEventListener("fetch", (event) => {
         })
         .catch(async () => {
           const cached = await caches.match(event.request);
-          if (cached) return cached;
+          if (cached) {
+            const ct = (cached.headers.get("content-type") || "").toLowerCase();
+            if (!ct.includes("text/html")) return cached;
+          }
           return new Response("", { status: 503, statusText: "Service Unavailable" });
         })
     );
