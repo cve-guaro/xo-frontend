@@ -18,7 +18,7 @@ import { SlidingNumber } from '../../../components/game/SlidingNumber';
 import Avatar from '../../../components/ui/Avatar';
 
 /* ── helpers ─────────────────────────────────────────── */
-const fmtInt = (n: number) => n.toLocaleString('en-US');
+const fmtInt = (n: number) => Number(n || 0).toLocaleString('en-US');
 const fmtETB = (n: number) => `ETB ${fmtInt(n)}`;
 const fmtDay = (iso: string) => {
   if (!iso) return '--';
@@ -75,7 +75,7 @@ function LeaderboardHeroCountdown({
               Weekly <Text style={{ color: '#F5B642' }}>champions</Text>
             </Text>
             <View style={heroSt.playersPill}>
-              <Text style={heroSt.playersPillText}>{totalParticipants} players</Text>
+              <Text style={heroSt.playersPillText}>{totalParticipants} {totalParticipants === 1 ? 'player' : 'players'}</Text>
             </View>
           </View>
           <Text style={heroSt.cycleText}>
@@ -273,7 +273,7 @@ export default function AdminLeaderboardPage() {
   const weekEndMs = weekEnd ? new Date(weekEnd).getTime() : 0;
   const leader = standings[0];
   const pendingSnapshots = snapshots.filter(s => s.prize_status === 'pending');
-  const pendingTotal = pendingSnapshots.reduce((s, r) => s + (r.prize_amount || 0), 0);
+  const pendingTotal = pendingSnapshots.reduce((s, r) => s + Number(r.prize_amount || 0), 0);
   const paidCount = snapshots.filter(s => s.prize_status === 'approved' || s.prize_status === 'paid').length;
 
   // Last week winners (from snapshots)
@@ -650,7 +650,7 @@ export default function AdminLeaderboardPage() {
                         );
                       })}
                       <Text style={{ fontSize: 10.5, color: C.onSurfaceVariant, marginTop: 4 }}>
-                        {`Total paid ${fmtETB(lastWeekWinners.reduce((s, r) => s + r.prize_amount, 0))}`}
+                        {`Total paid ${fmtETB(lastWeekWinners.reduce((s, r) => s + Number(r.prize_amount || 0), 0))}`}
                       </Text>
                     </View>
                   )}
