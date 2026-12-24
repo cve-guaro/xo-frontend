@@ -337,7 +337,7 @@ export default function ProfileScreen() {
                     {/* Meta details */}
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
-                        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1, minWidth: 0 }}>
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 1, minWidth: 0 }}>
                           <Text style={s.profileUsernameText} numberOfLines={1}>{user?.username || (user?.number ? `User ${user.number.slice(-4)}` : "Set Your Name")}</Text>
                           <TouchableOpacity
                             onPress={() => {
@@ -355,26 +355,18 @@ export default function ProfileScreen() {
                           >
                             <Ionicons name="create-outline" size={18} color="#94A3B8" />
                           </TouchableOpacity>
+                          {(user?.role === "admin" || user?.username === "guest_5" || isSuperAdmin) && (
+                            <View style={s.adminRoleBadge}>
+                              <Text style={s.adminRoleBadgeText}>ADMIN</Text>
+                            </View>
+                          )}
                         </View>
 
-                        {/* Admin Panel Entry Button for Admin Accounts (e.g. Guest 5) */}
-                        {(user?.role === "admin" || user?.username === "guest_5" || isSuperAdmin) && (
-                          <TouchableOpacity
-                            activeOpacity={0.85}
-                            onPress={() => {
-                              playTickSound();
-                              haptics.impact();
-                              router.push("/(authed)/admin");
-                            }}
-                            accessibilityRole="button"
-                            accessibilityLabel={isEN ? "Open admin control panel" : "የአስተዳዳሪ ገጽ ክፈት"}
-                            style={s.adminControlPill}
-                          >
-                            <Ionicons name="shield-checkmark" size={15} color="#ffffff" />
-                            <Text style={s.adminControlPillText}>{isEN ? "ADMIN CONTROL PANEL" : "የአስተዳዳሪ ገጽ"}</Text>
-                            <Ionicons name="arrow-forward" size={13} color="#ffffff" />
-                          </TouchableOpacity>
-                        )}
+                        {/* Right-side Verification Pill matching img 4 */}
+                        <View style={s.verifiedPillBadge}>
+                          <Ionicons name="shield-checkmark-outline" size={13} color="#00DAF3" />
+                          <Text style={s.verifiedPillBadgeText}>{isEN ? "Level 2 Verified" : "ደረጃ 2 የተረጋገጠ"}</Text>
+                        </View>
                       </View>
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6 }}>
                         <Text style={s.profileMemberSinceText}>{isEN ? `Member since ${memberSince}` : `አባል ከ ${memberSince}`}</Text>
@@ -410,7 +402,13 @@ export default function ProfileScreen() {
 
                 {/* 3. Account Details Card */}
                 <View style={s.card}>
-                  <Text style={s.cardHeaderTitle}>{isEN ? "Account details" : "የመለያ ዝርዝሮች"}</Text>
+                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }}>
+                    <Text style={s.cardHeaderTitle}>{isEN ? "Account details" : "የመለያ ዝርዝሮች"}</Text>
+                    <View style={s.accountActivePill}>
+                      <View style={s.accountActiveDot} />
+                      <Text style={s.accountActiveText}>{accountBanned ? (isEN ? "Restricted" : "ተገድቧል") : (isEN ? "Account Active" : "መለያ ንቁ")}</Text>
+                    </View>
+                  </View>
                   
                   <View style={s.detailRowsGroup}>
                     {/* Masked Phone */}
@@ -530,7 +528,10 @@ export default function ProfileScreen() {
                           isEN ? "Tic-Tac-Toe, Spin & RPS outcomes are verified server-side." : "የጨዋታ ውጤቶች ፍትሃዊ እና በቴክኖሎጂ የተረጋገጡ ናቸው።"
                         );
                       }}
-                      style={[s.settingsListRow, { borderBottomWidth: 0 }]}
+                      style={[
+                        s.settingsListRow,
+                        !(user?.role === "admin" || user?.username === "guest_5" || isSuperAdmin) && { borderBottomWidth: 0 },
+                      ]}
                       activeOpacity={0.8}
                       accessibilityRole="button"
                     >
@@ -542,6 +543,29 @@ export default function ProfileScreen() {
                       </View>
                       <Ionicons name="chevron-forward" size={16} color="#64748B" />
                     </TouchableOpacity>
+
+                    {/* Row 3: Admin Control Panel (moved under settings list per img 4 request) */}
+                    {(user?.role === "admin" || user?.username === "guest_5" || isSuperAdmin) && (
+                      <TouchableOpacity
+                        onPress={() => {
+                          playTickSound();
+                          haptics.impact();
+                          router.push("/(authed)/admin");
+                        }}
+                        style={[s.settingsListRow, { borderBottomWidth: 0 }]}
+                        activeOpacity={0.8}
+                        accessibilityRole="button"
+                        accessibilityLabel={isEN ? "Open admin control panel" : "የአስተዳዳሪ ገጽ ክፈት"}
+                      >
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1, minWidth: 0, paddingRight: 8 }}>
+                          <View style={[s.settingsIconWrap, { backgroundColor: "rgba(0, 218, 243, 0.12)", borderColor: "rgba(0, 218, 243, 0.28)" }]}>
+                            <Ionicons name="shield-outline" size={17} color="#00DAF3" />
+                          </View>
+                          <Text style={[s.settingsRowLabel, { color: "#00DAF3" }]}>{isEN ? "Admin control panel" : "የአስተዳዳሪ ገጽ"}</Text>
+                        </View>
+                        <Ionicons name="chevron-forward" size={16} color="#00DAF3" />
+                      </TouchableOpacity>
+                    )}
                   </View>
                 </View>
 
@@ -1281,13 +1305,11 @@ const s = StyleSheet.create({
   // Sidebar Layout (Same as gameplay & history left sidebars)
   leftSidebar: { width: 280, gap: 20 },
   card: {
-    backgroundColor: "transparent",
-    borderRadius: 0,
-    borderWidth: 0,
-    borderTopWidth: 1,
-    borderTopColor: "rgba(255, 255, 255, 0.08)",
-    paddingVertical: 20,
-    paddingHorizontal: 4,
+    backgroundColor: "#0F1623",
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.08)",
+    padding: 20,
   },
   userCardHeader: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 14 },
   userCardAvatar: {
@@ -1402,15 +1424,13 @@ const s = StyleSheet.create({
   // Center column
   centerColumn: { flex: 1.2, minWidth: 280, gap: 16 },
 
-  // ── Profile Header (clean flat layout matching img 5) ──
+  // ── Profile Header Card (matches img 4 rounded card) ──
   profileHeaderCard: {
-    backgroundColor: "transparent",
-    borderRadius: 0,
-    borderWidth: 0,
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(255, 255, 255, 0.08)",
-    paddingVertical: 18,
-    paddingHorizontal: 4,
+    backgroundColor: "#0F1623",
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.08)",
+    padding: 22,
   },
   profileCardInfoRow: {
     flexDirection: "row",
@@ -1423,9 +1443,61 @@ const s = StyleSheet.create({
     backgroundColor: "transparent",
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 1.5,
-    borderColor: "rgba(255, 255, 255, 0.2)",
+    borderWidth: 2,
+    borderColor: "#00DAF3",
   } as any,
+  adminRoleBadge: {
+    backgroundColor: "rgba(239, 68, 68, 0.16)",
+    borderWidth: 1,
+    borderColor: "rgba(239, 68, 68, 0.40)",
+    borderRadius: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
+  adminRoleBadgeText: {
+    color: "#F87171",
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.5,
+  },
+  verifiedPillBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "rgba(0, 218, 243, 0.10)",
+    borderWidth: 1,
+    borderColor: "rgba(0, 218, 243, 0.30)",
+    borderRadius: 10,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+  },
+  verifiedPillBadgeText: {
+    color: "#00DAF3",
+    fontSize: 11.5,
+    fontWeight: "700",
+  },
+  accountActivePill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "rgba(16, 185, 129, 0.12)",
+    borderWidth: 1,
+    borderColor: "rgba(16, 185, 129, 0.28)",
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  accountActiveDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#10B981",
+  },
+  accountActiveText: {
+    color: "#34D399",
+    fontSize: 10.5,
+    fontWeight: "700",
+  },
   cameraBadgeOverlay: {
     position: "absolute",
     bottom: 0,
@@ -1536,18 +1608,19 @@ const s = StyleSheet.create({
     fontWeight: "600",
   },
 
-  // ── Stat Row (flat hairline strip matching img 5) ──
-  statsGrid: { flexDirection: "row", flexWrap: "wrap", gap: 16, paddingVertical: 8 },
+  // ── Stat Row (2 separate rounded cards matching img 4) ──
+  statsGrid: { flexDirection: "row", flexWrap: "wrap", gap: 14 },
   statCard: {
     flex: 1,
     minWidth: 160,
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "transparent",
-    borderRadius: 0,
-    borderWidth: 0,
-    paddingHorizontal: 4,
-    paddingVertical: 10,
+    backgroundColor: "#0F1623",
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.08)",
+    paddingHorizontal: 18,
+    paddingVertical: 16,
   },
   statIconCircle: {
     width: 40,

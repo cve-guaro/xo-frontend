@@ -790,9 +790,11 @@ export default function FriendsSection({ token, isEN, disabled = false }: Friend
 
 const s = StyleSheet.create({
   sectionContainer: {
-    backgroundColor: "transparent",
-    paddingVertical: space.xs,
-    marginBottom: space.sm,
+    backgroundColor: "#0F1623",
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.08)",
+    padding: 18,
   },
   headerRow: {
     flexDirection: "row",

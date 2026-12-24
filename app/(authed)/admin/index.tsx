@@ -833,7 +833,7 @@ export default function AdminOverview() {
         {/* Recent transactions */}
         <AdminPanel
           title="Recent transactions"
-          kicker="Latest deposits and withdrawals"
+          kicker="Latest deposits, withdrawals, and game prizes"
           style={{ flex: 1.2 }}
           right={
             <TouchableOpacity onPress={() => router.push('/admin/ledger' as any)}>
@@ -844,22 +844,32 @@ export default function AdminOverview() {
           <View style={{ gap: 0 }}>
             {txs.slice(0, 5).map((tx: any, i: number) => {
               const typeUpper = String(tx.type || '').toUpperCase();
-              const isCredit = ['DEPOSIT', 'GIFT', 'BONUS', 'WELCOME_BONUS', 'PROMO', 'GIVEAWAY', 'REFERRAL', 'REFERRAL_BONUS', 'REFUND', 'WIN', 'ADMIN_CREDIT'].includes(typeUpper);
+              const isPrize = ['PRIZE', 'WIN', 'GAME_WIN', 'SPIN_WIN', 'MATCH_WIN', 'LEADERBOARD_PRIZE'].includes(typeUpper);
+              const isWithdrawal = ['WITHDRAW', 'WITHDRAW_REQUEST', 'WITHDRAW_SETTLED', 'WITHDRAWAL', 'ADMIN_DEBIT', 'STAKE', 'BET'].includes(typeUpper);
+              const isCredit = isPrize || ['DEPOSIT', 'GIFT', 'BONUS', 'WELCOME_BONUS', 'PROMO', 'GIVEAWAY', 'REFERRAL', 'REFERRAL_BONUS', 'REFUND', 'ADMIN_CREDIT', 'PAYOUT'].includes(typeUpper) || !isWithdrawal;
               const isSucc = tx.status === 'COMPLETED' || tx.status === 'success' || tx.status === 'SUCCESS';
-              const statusColor = isSucc ? C.success : (String(tx.status).toUpperCase() === 'PENDING' ? C.accentGold : C.error);
+              const amountColor = isPrize ? (isDark ? C.accentGold : darkenHex(C.accentGold, 0.38)) : (isCredit ? C.success : C.error);
+              const iconName = isPrize ? 'trophy-outline' : (isCredit ? 'arrow-down' : 'arrow-up');
+              const typeLabel = isPrize
+                ? 'Game win (Prize)'
+                : typeUpper === 'WITHDRAW_REQUEST' || typeUpper === 'WITHDRAW_SETTLED'
+                ? 'Withdrawal'
+                : typeUpper === 'DEPOSIT'
+                ? 'Deposit'
+                : tx.type;
               return (
                 <View key={i} style={[st.txRow, { borderBottomColor: C.border, gap: 10 }]}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }}>
                     <View style={[st.txIcon, { backgroundColor: C.surfaceContainerHighest, flexShrink: 0 }]}>
-                      <Ionicons name={isCredit ? 'arrow-down' : 'arrow-up'} color={isCredit ? C.success : C.error} size={15} />
+                      <Ionicons name={iconName} color={amountColor} size={15} />
                     </View>
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <Text style={{ color: C.onSurface, fontSize: 12, fontWeight: '600' }} numberOfLines={1}>{tx.username || 'User'}</Text>
-                      <Text style={{ color: C.onSurfaceVariant, fontSize: 10 }} numberOfLines={1}>{tx.type} · {timeSince(tx.created_at)}</Text>
+                      <Text style={{ color: C.onSurfaceVariant, fontSize: 10 }} numberOfLines={1}>{typeLabel} · {timeSince(tx.created_at)}</Text>
                     </View>
                   </View>
                   <View style={{ alignItems: 'flex-end', flexShrink: 0 }}>
-                    <Text style={{ color: isCredit ? C.success : C.error, fontSize: 12, fontWeight: '700' }}>
+                    <Text style={{ color: amountColor, fontSize: 12, fontWeight: '700' }}>
                       {isCredit ? '+' : '-'}{fmt(tx.amount)} ETB
                     </Text>
                     <AdminPill tone={isSucc ? 'positive' : 'gold'}>{tx.status}</AdminPill>
