@@ -31,6 +31,7 @@ const xoPhBannerImg = require("../../assets/dashboard/xo-ph-banner.jpeg");
 const xoArtImg = require("../../assets/dashboard/xo-foreground.webp");
 const realSpinArtImg = require("../../assets/dashboard/spin-win-foreground.png");
 const fivePSpinArtImg = require("../../assets/images/3d-5p-spin.png");
+const rpsPhTopBannerImg = require("../../assets/dashboard/rps-ph-top-banner.jpeg");
 const rpsArtImg = require("../../assets/dashboard/rps-foreground.webp");
 const trophyArtImg = require("../../assets/promotions/promo-trophy-object-v2.webp");
 
@@ -140,8 +141,8 @@ export const MobileHomeView: React.FC<MobileHomeViewProps> = memo(function Mobil
         badgeBg: "rgba(0, 210, 255, 0.18)",
         badgeBorder: "rgba(0, 210, 255, 0.35)",
         glow: "rgba(0, 210, 255, 0.16)",
-        art: rpsArtImg,
-        fullBleedArt: false,
+        art: rpsPhTopBannerImg,
+        fullBleedArt: true,
       },
     ],
     [isEN]

@@ -62,6 +62,8 @@ const spinBg = require("../../assets/images/spin-background-red-desktop.webp");
 const spinFg = require("../../assets/images/spin-card bord.webp");
 const rpsBg = require("../../assets/dashboard/rps-background.webp");
 const rpsFg = require("../../assets/dashboard/rps-foreground.webp");
+const rpsPcBanner = require("../../assets/dashboard/rps-pc-banner.jpeg");
+const rpsPcTopBanner = require("../../assets/dashboard/rps-pc-top-banner.jpeg");
 
 type LeaderboardEntry = {
   id?: string;
@@ -144,7 +146,7 @@ type ShowcaseCardProps = {
   title: string;
   subtitle: string;
   bgImage: any;
-  fgImage: any;
+  fgImage?: any;
   accentColor: string;
   buttonColors: [string, string];
   buttonTextColor?: string;
@@ -311,9 +313,11 @@ function DesktopGameShowcaseCard({
         </View>
 
         {/* Centered floating foreground artwork */}
-        <Animated.View style={[s.showcaseArtCenter, { transform: [{ scale: artScale }] }]} pointerEvents="none">
-          <Image source={fgImage} style={s.showcaseArtImg} resizeMode="contain" />
-        </Animated.View>
+        {fgImage ? (
+          <Animated.View style={[s.showcaseArtCenter, { transform: [{ scale: artScale }] }]} pointerEvents="none">
+            <Image source={fgImage} style={s.showcaseArtImg} resizeMode="contain" />
+          </Animated.View>
+        ) : null}
 
         {/* Bottom Info + Full-Width Primary CTA Button */}
         <View style={s.showcaseFooterInner} pointerEvents="box-none">
@@ -683,20 +687,15 @@ export default function DesktopLayout(props: DesktopLayoutProps) {
           isCenter && s.featuredCardCenter,
         ]}
       >
-        <Image source={rpsBg} style={s.cardBackgroundImg} resizeMode="cover" />
-        <View style={[StyleSheet.absoluteFillObject, { backgroundColor: "rgba(5, 8, 15, 0.28)" }]} />
+        {/* Exact Custom PC Top RPS Banner Artwork */}
+        <Image source={rpsPcTopBanner} style={s.cardBackgroundImg} resizeMode="cover" />
+        <View style={[StyleSheet.absoluteFillObject, { backgroundColor: "rgba(5, 8, 15, 0.24)" }]} />
 
         <View style={s.cardBadgeRowEmpty} />
 
-        <View style={s.featuredArtWrap}>
-          <Image
-            source={rpsFg}
-            style={{ width: rpsArtSize, height: rpsArtSize }}
-            resizeMode="contain"
-          />
-        </View>
+        <View style={s.featuredArtWrap} />
 
-        <View style={s.featuredTextWrap}>
+        <View style={[s.featuredTextWrap, { backgroundColor: "rgba(6, 10, 20, 0.56)", borderRadius: 12, paddingVertical: 6, paddingHorizontal: 10 }]}>
           <Text style={s.cardTitle}>RPS BATTLE</Text>
           <Text style={s.cardSubtitle}>{slide.subtitle}</Text>
         </View>
@@ -1182,8 +1181,7 @@ export default function DesktopLayout(props: DesktopLayoutProps) {
                         badgeDotColor="#00D2FF"
                         title="RPS BATTLE"
                         subtitle={isEN ? "10 – 500 ETB • Best of 3" : "10 – 500 ብር • ከ3 ምርጥ"}
-                        bgImage={rpsBg}
-                        fgImage={rpsFg}
+                        bgImage={rpsPcBanner}
                         accentColor="#00D2FF"
                         buttonColors={["#00D2FF", "#00B8D9"]}
                         buttonTextColor="#04131A"
