@@ -488,13 +488,13 @@ export default function SpinGameScreen() {
   const { width: screenW, height: screenH } = useWindowDimensions();
   const isDesktop = Platform.OS === "web" && screenW >= 900;
   const isCompactScreen = screenH < 740;
-  // Dynamic mobile wheel sizing: precisely scales so header, pot, wheel, stake controls, and players bar fit comfortably
-  const availableWheelH = Math.max(190, screenH - 380);
+  // Dynamic mobile wheel sizing: precisely scales so header, pot, wheel, stake controls, and players bar fit inside 100dvh mobile browsers
+  const availableWheelH = Math.max(175, screenH - 430);
   const mobileWheelSize = Math.max(
-    200,
+    180,
     Math.min(
-      screenW - 36,
-      Math.min(isCompactScreen ? 250 : 300, availableWheelH)
+      screenW - 44,
+      Math.min(isCompactScreen ? 235 : 285, availableWheelH)
     )
   );
   const { token, user, refreshProfile, language, switchLanguage, setLanguage, showAlert } = useAuth();

@@ -172,6 +172,7 @@ export default function AdminOverview() {
       ]);
       let sJson: any = null;
       let lJson: any = null;
+      const anyFailed = !sR.ok || !rR.ok || !lR.ok || !dR.ok || !qR.ok;
       if (sR.ok) {
         sJson = await sR.json();
         setStats(sJson);
@@ -184,22 +185,32 @@ export default function AdminOverview() {
       if (dR.ok) { const d = await dR.json(); setDauData(d.dauList || []); }
       if (qR.ok) setLiveQueueStats(await qR.json());
       if (showR) {
-        const online = Number(lJson?.onlineUsers ?? live?.onlineUsers ?? 0);
-        const matches = Number(lJson?.activeMatches ?? sJson?.activeGames ?? live?.activeMatches ?? 0);
-        const pending = Number(sJson?.pendingWithdrawals ?? stats?.pendingWithdrawals ?? 0);
-        const failed = Number(sJson?.failedWithdrawals ?? stats?.failedWithdrawals ?? 0);
-        showTopBanner({
-          variant: failed > 0 ? 'red' : 'dark',
-          title: failed > 0 ? 'Attention: Failed Payouts Detected' : 'Live Platform Snapshot',
-          subtitle: `${online} online players • ${matches} live matches • ${pending} pending cashouts${failed > 0 ? ` • ${failed} failed` : ''}`,
-          actionLabel: pending > 0 || failed > 0 ? 'Review' : 'Engine',
-          onActionPress: () => router.push((pending > 0 || failed > 0 ? '/admin/financial' : '/admin/controls') as any),
-          iconName: failed > 0 ? 'warning-outline' : 'pulse-outline',
+        if (anyFailed) {
+          notify({
+            type: 'warning',
+            title: 'Partially refreshed',
+            subtitle: 'Some dashboard data could not be reached. Check connection.',
+          });
+        } else {
+          notify({
+            type: 'success',
+            title: 'Refreshed successfully',
+            subtitle: 'Latest live overview data loaded.',
+          });
+        }
+      }
+    } catch (e) {
+      console.log(e);
+      if (showR) {
+        notify({
+          type: 'error',
+          title: 'Offline — could not refresh',
+          subtitle: 'Could not reach the server. Check your internet connection.',
         });
       }
-    } catch (e) { console.log(e); }
+    }
     finally { setLoading(false); setRefreshing(false); }
-  }, [token, timeframe, showTopBanner, router]);
+  }, [token, timeframe, notify]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
   useEffect(() => { const id = setInterval(() => fetchData(), 15000); return () => clearInterval(id); }, [fetchData]);
@@ -902,40 +913,96 @@ export default function AdminOverview() {
 
       {/* ─── DAU list + System status ──────────────────────────── */}
       <View style={[st.row, isMobile && { flexDirection: 'column' }]}>
-        {/* Active users today */}
+        {/* Active users today — Online now first, then earlier today with time */}
         <AdminPanel
-          title={`Active users today (${dauData.length})`}
+          title="Active users today"
+          kicker={`${dauData.filter((u: any) => u.is_online).length} online now · ${dauData.filter((u: any) => !u.is_online).length} earlier today`}
           style={{ flex: 1.2 }}
-          right={<Ionicons name="people-outline" size={16} color={C.primary} />}
+          right={
+            <AdminPill tone={dauData.some((u: any) => u.is_online) ? 'positive' : 'muted'} dot>
+              {`${dauData.filter((u: any) => u.is_online).length} live`}
+            </AdminPill>
+          }
         >
-          <ScrollView nestedScrollEnabled style={{ maxHeight: 240 }} showsVerticalScrollIndicator={false}>
-            <View style={{ gap: 0 }}>
-              {dauData.slice(0, 10).map((usr: any, i: number) => (
+          <ScrollView nestedScrollEnabled style={{ maxHeight: 280 }} showsVerticalScrollIndicator={false}>
+            {(() => {
+              const onlineUsers = dauData.filter((u: any) => u.is_online);
+              const earlierToday = dauData.filter((u: any) => !u.is_online);
+              const fmtClock = (iso?: string) => {
+                if (!iso) return '—';
+                const dt = new Date(iso);
+                if (isNaN(dt.getTime())) return '—';
+                return dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+              };
+              const renderUserRow = (usr: any, i: number, isOnline: boolean) => (
                 <TouchableOpacity
-                  key={usr.id || i}
+                  key={`${isOnline ? 'on' : 'off'}-${usr.id || i}`}
                   style={[st.txRow, { borderBottomColor: C.border }]}
                   onPress={() => router.push(`/admin/user-detail?id=${usr.id}` as any)}
                 >
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
-                    <View style={[st.txIcon, { backgroundColor: C.surfaceContainerHighest }]}>
-                      <Ionicons name="person-outline" color={C.onSurfaceVariant} size={14} />
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
+                    <View style={[st.txIcon, { backgroundColor: isOnline ? 'rgba(16,185,129,0.14)' : C.surfaceContainerHighest, position: 'relative' }]}>
+                      <Ionicons name="person-outline" color={isOnline ? C.success : C.onSurfaceVariant} size={14} />
+                      <View style={{
+                        position: 'absolute',
+                        bottom: 1,
+                        right: 1,
+                        width: 7,
+                        height: 7,
+                        borderRadius: 4,
+                        backgroundColor: isOnline ? '#10B981' : '#64748B',
+                        borderWidth: 1,
+                        borderColor: C.surface,
+                      }} />
                     </View>
                     <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text numberOfLines={1} style={{ color: C.onSurface, fontSize: 12, fontWeight: '600' }}>
-                        {usr.username || `User ${usr.number?.slice(-4)}`}
+                      <Text numberOfLines={1} style={{ color: C.onSurface, fontSize: 12, fontWeight: '700' }}>
+                        {usr.username || `User ${usr.number?.slice(-4) || ''}`}
                       </Text>
-                      <Text style={{ color: C.onSurfaceVariant, fontSize: 10 }}>{timeSince(usr.last_seen)}</Text>
+                      <Text style={{ color: isOnline ? C.success : C.onSurfaceVariant, fontSize: 10, fontWeight: isOnline ? '600' : '400' }}>
+                        {isOnline ? 'Online now' : `${timeSince(usr.last_seen)} · ${fmtClock(usr.last_seen)}`}
+                      </Text>
                     </View>
                   </View>
-                  <Text style={{ color: C.primary, fontSize: 11, fontWeight: '600' }}>Details</Text>
+                  {isOnline ? (
+                    <AdminPill tone="positive" dot>Live</AdminPill>
+                  ) : (
+                    <Text style={{ color: C.onSurfaceVariant, fontSize: 10.5, fontWeight: '600' }}>{fmtClock(usr.last_seen)}</Text>
+                  )}
                 </TouchableOpacity>
-              ))}
-              {dauData.length === 0 && (
-                <Text style={{ color: C.onSurfaceVariant, fontSize: 12, textAlign: 'center', paddingVertical: 20 }}>
-                  No active users recorded today yet.
-                </Text>
-              )}
-            </View>
+              );
+
+              if (dauData.length === 0) {
+                return (
+                  <Text style={{ color: C.onSurfaceVariant, fontSize: 12, textAlign: 'center', paddingVertical: 20 }}>
+                    No active users recorded today yet.
+                  </Text>
+                );
+              }
+              return (
+                <View style={{ gap: 2 }}>
+                  <Text style={{ color: C.success, fontSize: 10, fontWeight: '800', letterSpacing: 0.6, textTransform: 'uppercase', marginBottom: 4 }}>
+                    Online now ({onlineUsers.length})
+                  </Text>
+                  {onlineUsers.length > 0 ? (
+                    onlineUsers.map((usr: any, i: number) => renderUserRow(usr, i, true))
+                  ) : (
+                    <Text style={{ color: C.onSurfaceVariant, fontSize: 11, paddingVertical: 8 }}>
+                      No players currently online.
+                    </Text>
+                  )}
+
+                  {earlierToday.length > 0 && (
+                    <>
+                      <Text style={{ color: C.onSurfaceVariant, fontSize: 10, fontWeight: '800', letterSpacing: 0.6, textTransform: 'uppercase', marginTop: 12, marginBottom: 4 }}>
+                        Active earlier today ({earlierToday.length})
+                      </Text>
+                      {earlierToday.slice(0, 15).map((usr: any, i: number) => renderUserRow(usr, i, false))}
+                    </>
+                  )}
+                </View>
+              );
+            })()}
           </ScrollView>
         </AdminPanel>
 

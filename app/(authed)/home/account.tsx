@@ -1281,11 +1281,13 @@ const s = StyleSheet.create({
   // Sidebar Layout (Same as gameplay & history left sidebars)
   leftSidebar: { width: 280, gap: 20 },
   card: {
-    backgroundColor: "#0D1320",
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.08)",
-    padding: 20,
+    backgroundColor: "transparent",
+    borderRadius: 0,
+    borderWidth: 0,
+    borderTopWidth: 1,
+    borderTopColor: "rgba(255, 255, 255, 0.08)",
+    paddingVertical: 20,
+    paddingHorizontal: 4,
   },
   userCardHeader: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 14 },
   userCardAvatar: {
@@ -1400,13 +1402,15 @@ const s = StyleSheet.create({
   // Center column
   centerColumn: { flex: 1.2, minWidth: 280, gap: 16 },
 
-  // ── Profile Header Card ──
+  // ── Profile Header (clean flat layout matching img 5) ──
   profileHeaderCard: {
-    backgroundColor: "#0D1320",
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.08)",
-    padding: 24,
+    backgroundColor: "transparent",
+    borderRadius: 0,
+    borderWidth: 0,
+    borderBottomWidth: 1,
+    borderBottomColor: "rgba(255, 255, 255, 0.08)",
+    paddingVertical: 18,
+    paddingHorizontal: 4,
   },
   profileCardInfoRow: {
     flexDirection: "row",
@@ -1532,19 +1536,18 @@ const s = StyleSheet.create({
     fontWeight: "600",
   },
 
-  // ── Stat Cards Grid (Same as history page stats grid) ──
-  statsGrid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+  // ── Stat Row (flat hairline strip matching img 5) ──
+  statsGrid: { flexDirection: "row", flexWrap: "wrap", gap: 16, paddingVertical: 8 },
   statCard: {
     flex: 1,
     minWidth: 160,
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#0D1320",
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.08)",
-    paddingHorizontal: 16,
-    paddingVertical: 16,
+    backgroundColor: "transparent",
+    borderRadius: 0,
+    borderWidth: 0,
+    paddingHorizontal: 4,
+    paddingVertical: 10,
   },
   statIconCircle: {
     width: 40,

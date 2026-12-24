@@ -696,13 +696,92 @@ const SpinWheel = memo(function SpinWheel({
                       );
                     })()
                   ) : (
-                    /* Rail Mode Clean Geometric Pill & Shadow Typography */
+                    /* Rail Mode Clean Geometric Pill & Shadow Typography (progressive detail for narrow slices) */
                     (() => {
+                      if (angle < 12) return null;
+                      const isTinySlice = angle < 28;
+                      const isCompactSlice = angle < 48;
                       const wedgeScale = Math.min(1, size / 300);
-                      const pillW = Math.min(Math.max(cleanUsername.length * 6.8 * wedgeScale + 16, Math.round(52 * wedgeScale)), Math.round(98 * wedgeScale));
-                      const stakeFs = Math.min(size * 0.046, 15);
-                      const nameFs = Math.min(size * 0.034, 11.5);
-                      const pctFs = Math.min(size * 0.032, 11);
+                      const shortName = cleanUsername.length > 8 ? `${cleanUsername.slice(0, 7)}…` : cleanUsername;
+                      const labelText = isCompactSlice ? shortName : cleanUsername;
+                      const pillW = Math.min(Math.max(labelText.length * 6.2 * wedgeScale + 14, Math.round(44 * wedgeScale)), Math.round((isCompactSlice ? 76 : 98) * wedgeScale));
+                      const stakeFs = Math.min(size * 0.044, 14.5);
+                      const nameFs = Math.min(size * (isCompactSlice ? 0.028 : 0.034), isCompactSlice ? 9.5 : 11.5);
+                      const pctFs = Math.min(size * (isTinySlice ? 0.029 : 0.032), isTinySlice ? 9.5 : 11);
+                      if (isTinySlice) {
+                        return (
+                          <G transform={`translate(${centerPos.x}, ${centerPos.y}) rotate(${rot})`}>
+                            {isWinningSlice && (
+                              <Path
+                                d="M -6 -20 L -8 -27 L -2 -24 L 0 -29 L 2 -24 L 8 -27 L 6 -20 Z"
+                                fill="#facc15"
+                                stroke="#ca8a04"
+                                strokeWidth={0.8}
+                              />
+                            )}
+                            <SvgText
+                              x={0}
+                              y={0}
+                              fill="#ffffff"
+                              fontSize={pctFs}
+                              fontWeight="800"
+                              fontFamily="'Plus Jakarta Sans', 'Inter', system-ui, sans-serif"
+                              textAnchor="middle"
+                              alignmentBaseline="central"
+                            >
+                              {percentStr}
+                            </SvgText>
+                          </G>
+                        );
+                      }
+                      if (isCompactSlice) {
+                        return (
+                          <G transform={`translate(${centerPos.x}, ${centerPos.y}) rotate(${rot})`}>
+                            {isWinningSlice && (
+                              <Path
+                                d="M -6 -24 L -8 -32 L -2 -28 L 0 -34 L 2 -28 L 8 -32 L 6 -24 Z"
+                                fill="#facc15"
+                                stroke="#ca8a04"
+                                strokeWidth={0.8}
+                              />
+                            )}
+                            <Rect
+                              x={-pillW / 2}
+                              y={-12}
+                              width={pillW}
+                              height={15}
+                              rx={7.5}
+                              fill="rgba(7, 11, 24, 0.72)"
+                              stroke="rgba(255, 255, 255, 0.16)"
+                              strokeWidth={0.8}
+                            />
+                            <SvgText
+                              x={0}
+                              y={-4.5}
+                              fill="#ffffff"
+                              fontSize={nameFs}
+                              fontWeight="700"
+                              fontFamily="'Plus Jakarta Sans', 'Inter', system-ui, sans-serif"
+                              textAnchor="middle"
+                              alignmentBaseline="central"
+                            >
+                              {labelText}
+                            </SvgText>
+                            <SvgText
+                              x={0}
+                              y={11}
+                              fill="#fde047"
+                              fontSize={pctFs}
+                              fontWeight="800"
+                              fontFamily="'Plus Jakarta Sans', 'Inter', system-ui, sans-serif"
+                              textAnchor="middle"
+                              alignmentBaseline="central"
+                            >
+                              {percentStr}
+                            </SvgText>
+                          </G>
+                        );
+                      }
                       return (
                         <G transform={`translate(${centerPos.x}, ${centerPos.y}) rotate(${rot})`}>
                           {isWinningSlice && (

@@ -111,15 +111,15 @@ export const MobileSpinRoom: React.FC<MobileSpinRoomProps> = ({
       style={{
         flex: 1,
         backgroundColor: "transparent",
-        ...(Platform.OS === "web" ? { height: "100vh", maxHeight: "100vh" } as any : {}),
+        ...(Platform.OS === "web" ? { height: "100dvh", maxHeight: "100dvh" } as any : {}),
       }}
       contentContainerStyle={{
         flexGrow: 1,
         minHeight: "100%",
-        ...(Platform.OS === "web" ? { minHeight: "100vh" } as any : {}),
-        paddingHorizontal: 16,
-        paddingTop: 8,
-        paddingBottom: 16,
+        ...(Platform.OS === "web" ? { minHeight: "100dvh" } as any : {}),
+        paddingHorizontal: 14,
+        paddingTop: 6,
+        paddingBottom: 12,
         justifyContent: "space-between",
       }}
       showsVerticalScrollIndicator={false}
@@ -234,7 +234,7 @@ export const MobileSpinRoom: React.FC<MobileSpinRoomProps> = ({
         <Text style={{ color: "#94a3b8", fontSize: 9.5, fontWeight: "800", letterSpacing: 1.1, textTransform: "uppercase", marginTop: 1 }}>
           {isAM ? "ጠቅላላ ገንዳ" : "CURRENT POT"}
         </Text>
-        <Text style={{ color: "#ef4444", fontSize: 26, fontWeight: "900", fontFamily: "Space Grotesk, Inter, sans-serif", marginTop: 1 }}>
+        <Text style={{ color: "#ef4444", fontSize: 23, fontWeight: "900", fontFamily: "Space Grotesk, Inter, sans-serif", marginTop: 1 }}>
           {Number(previewPot || 0).toLocaleString()} ETB
         </Text>
       </View>

@@ -272,9 +272,29 @@ export default function AdminLeaderboardPage() {
 
   const weekEndMs = weekEnd ? new Date(weekEnd).getTime() : 0;
   const leader = standings[0];
-  const pendingSnapshots = snapshots.filter(s => s.prize_status === 'pending');
-  const pendingTotal = pendingSnapshots.reduce((s, r) => s + Number(r.prize_amount || 0), 0);
-  const paidCount = snapshots.filter(s => s.prize_status === 'approved' || s.prize_status === 'paid').length;
+  const TIER_PRIZES = [500, 300, 200];
+  const currentWeekKey = weekStart ? weekStart.slice(0, 10) : '';
+  const currentWeekSnapshots = currentWeekKey
+    ? snapshots.filter(s => String(s.week_start || '').slice(0, 10) === currentWeekKey)
+    : [];
+  const olderPendingSnapshots = snapshots.filter(
+    s => s.prize_status === 'pending' && String(s.week_start || '').slice(0, 10) !== currentWeekKey
+  );
+  const olderPendingTotal = olderPendingSnapshots.reduce((s, r) => s + Number(r.prize_amount || 0), 0);
+
+  const pendingSnapshots = currentWeekSnapshots.filter(s => s.prize_status === 'pending');
+  const liveProjectedWinners = standings.slice(0, 3).map((row, idx) => ({
+    id: `live-${row.id}`,
+    rank: idx + 1,
+    username: row.username,
+    prize_amount: TIER_PRIZES[idx] || 0,
+  }));
+  const modalPayoutRows = pendingSnapshots.length > 0 ? pendingSnapshots : liveProjectedWinners;
+  const pendingTotal = currentWeekSnapshots.length > 0
+    ? pendingSnapshots.reduce((s, r) => s + Number(r.prize_amount || 0), 0)
+    : liveProjectedWinners.reduce((s, r) => s + r.prize_amount, 0);
+  const paidCount = currentWeekSnapshots.filter(s => s.prize_status === 'approved' || s.prize_status === 'paid').length;
+  const cycleTotalCount = currentWeekSnapshots.length > 0 ? currentWeekSnapshots.length : liveProjectedWinners.length;
 
   // Last week winners (from snapshots)
   const lastWeekWinners = snapshots
@@ -357,6 +377,11 @@ export default function AdminLeaderboardPage() {
                       <Text style={{ fontSize: 17, fontWeight: '800', color: isDark ? '#F5B642' : '#B45309', marginTop: 6 }}>
                         {fmtETB(pendingTotal)}
                       </Text>
+                      {olderPendingSnapshots.length > 0 && (
+                        <Text style={{ fontSize: 9.5, color: C.onSurfaceVariant, marginTop: 3 }}>
+                          {olderPendingSnapshots.length} older unpaid ({fmtETB(olderPendingTotal)})
+                        </Text>
+                      )}
                     </View>
                     <View style={{
                       flex: 1, borderRadius: 14, backgroundColor: C.surfaceContainerLow,
@@ -379,7 +404,10 @@ export default function AdminLeaderboardPage() {
                         <Text style={{ fontSize: 11, fontWeight: '700', color: C.onSurfaceVariant }}>Paid</Text>
                       </View>
                       <Text style={{ fontSize: 17, fontWeight: '800', color: C.onSurface, marginTop: 6 }}>
-                        {`${paidCount}/${snapshots.length}`}
+                        {`${paidCount}/${cycleTotalCount}`}
+                      </Text>
+                      <Text style={{ fontSize: 9.5, color: C.onSurfaceVariant, marginTop: 3 }}>
+                        {currentWeekSnapshots.length > 0 ? 'Current snapshot' : 'Live cycle'}
                       </Text>
                     </View>
                   </View>
@@ -449,8 +477,10 @@ export default function AdminLeaderboardPage() {
                     <View style={{ paddingHorizontal: 14, paddingBottom: 12, gap: 8 }}>
                       {standings.map((row, idx) => {
                         const globalIdx = (page - 1) * LIMIT + idx;
-                        const snap = snapshots.find(s => s.user_id === row.id);
-                        const status = snap?.prize_status || 'PENDING';
+                        const snap = currentWeekSnapshots.find(s => s.user_id === row.id);
+                        const liveTierPrize = globalIdx < 3 ? TIER_PRIZES[globalIdx] : 0;
+                        const displayPrize = snap ? Number(snap.prize_amount || 0) : liveTierPrize;
+                        const status = snap?.prize_status || (liveTierPrize > 0 ? 'LIVE' : '—');
                         const medal = globalIdx < 3 ? medalColors[globalIdx] : null;
                         return (
                           <View
@@ -485,8 +515,8 @@ export default function AdminLeaderboardPage() {
                               <Text style={{ fontSize: 11, color: C.onSurfaceVariant }}>{fmtInt(row.wins)} wins</Text>
                             </View>
                             <View style={{ alignItems: 'flex-end', gap: 3 }}>
-                              <Text style={{ fontSize: 12, fontWeight: '800', color: snap ? (isDark ? '#F5B642' : '#B45309') : C.onSurfaceVariant }}>
-                                {snap ? fmtETB(snap.prize_amount) : '--'}
+                              <Text style={{ fontSize: 12, fontWeight: '800', color: displayPrize > 0 ? (isDark ? '#F5B642' : '#B45309') : C.onSurfaceVariant }}>
+                                {displayPrize > 0 ? fmtETB(displayPrize) : '--'}
                               </Text>
                               <AdminPill tone={status.toLowerCase().includes('paid') || status.toLowerCase().includes('approved') ? 'positive' : 'gold'}>
                                 {status.toUpperCase()}
@@ -526,8 +556,10 @@ export default function AdminLeaderboardPage() {
                       {/* Rows */}
                       {standings.map((row, idx) => {
                         const globalIdx = (page - 1) * LIMIT + idx;
-                        const snap = snapshots.find(s => s.user_id === row.id);
-                        const status = snap?.prize_status || 'PENDING';
+                        const snap = currentWeekSnapshots.find(s => s.user_id === row.id);
+                        const liveTierPrize = globalIdx < 3 ? TIER_PRIZES[globalIdx] : 0;
+                        const displayPrize = snap ? Number(snap.prize_amount || 0) : liveTierPrize;
+                        const status = snap?.prize_status || (liveTierPrize > 0 ? 'LIVE' : '—');
                         const medal = globalIdx < 3 ? medalColors[globalIdx] : null;
                         return (
                           <View
@@ -568,8 +600,8 @@ export default function AdminLeaderboardPage() {
                             <Text style={{ flex: 1, fontSize: 12, fontWeight: '700', color: C.onSurface, textAlign: 'right' }}>
                               {fmtInt(row.wins)}
                             </Text>
-                            <Text style={{ flex: 1, fontSize: 12, fontWeight: '800', color: snap ? (isDark ? '#F5B642' : '#B45309') : C.onSurfaceVariant, textAlign: 'right' }}>
-                              {snap ? fmtETB(snap.prize_amount) : '--'}
+                            <Text style={{ flex: 1, fontSize: 12, fontWeight: '800', color: displayPrize > 0 ? (isDark ? '#F5B642' : '#B45309') : C.onSurfaceVariant, textAlign: 'right' }}>
+                              {displayPrize > 0 ? fmtETB(displayPrize) : '--'}
                             </Text>
                             <View style={{ flex: 1, alignItems: 'flex-end' }}>
                               <AdminPill tone={status.toLowerCase().includes('paid') || status.toLowerCase().includes('approved') ? 'positive' : 'gold'}>
@@ -684,11 +716,11 @@ export default function AdminLeaderboardPage() {
               </TouchableOpacity>
             </View>
             <ScrollView style={{ maxHeight: 260, marginTop: 16, borderWidth: 1, borderColor: C.border, borderRadius: 12 }}>
-              {pendingSnapshots.map((r, i) => (
+              {modalPayoutRows.map((r, i) => (
                 <View key={r.id} style={{
                   flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
                   paddingHorizontal: 12, paddingVertical: 8,
-                  borderBottomWidth: i < pendingSnapshots.length - 1 ? 1 : 0, borderBottomColor: C.border,
+                  borderBottomWidth: i < modalPayoutRows.length - 1 ? 1 : 0, borderBottomColor: C.border,
                 }}>
                   <Text style={{ fontSize: 11, color: C.onSurfaceVariant }}>
                     <Text style={{ fontFamily: Platform.OS === 'web' ? 'monospace' : 'Courier', color: C.onSurfaceVariant }}>#{r.rank} </Text>

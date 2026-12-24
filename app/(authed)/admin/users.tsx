@@ -74,9 +74,12 @@ export default function AdminUsers() {
   const [total, setTotal] = useState(0);
   const [statusView, setStatusView] = useState<AccountStatus>('all');
   const [sort, setSort] = useState<SortKey>('wagered');
+  const [onlineIds, setOnlineIds] = useState<Set<string>>(new Set());
+  const [liveOnlineCount, setLiveOnlineCount] = useState(0);
+  const [activeTodayCount, setActiveTodayCount] = useState(0);
   const limit = 20;
 
-  const fetchUsers = useCallback(async (searchOverride?: string) => {
+  const fetchUsers = useCallback(async (searchOverride?: string, showToast = false) => {
     try {
       setLoading(true);
       const q = searchOverride !== undefined ? searchOverride : query;
@@ -86,28 +89,50 @@ export default function AdminUsers() {
       if (statusView === 'banned') url += '&status=banned';
       else if (statusView === 'active') url += '&status=active';
 
-      const res = await fetch(url, {
-        headers: { Authorization: `Bearer ${token}`, 'x-platform': 'web' },
-      });
+      const hdrs = { Authorization: `Bearer ${token}`, 'x-platform': 'web' };
+      const [res, dauRes] = await Promise.all([
+        fetch(url, { headers: hdrs }),
+        fetch(`${API_URL}/admin/dau-list`, { headers: hdrs }).catch(() => null),
+      ]);
       if (res.ok) {
         const d = await res.json();
         setUsers(d.users ?? []);
         setTotal(d.total ?? 0);
       }
+      if (dauRes && dauRes.ok) {
+        const dd = await dauRes.json();
+        const ids = Array.isArray(dd.onlineUserIds)
+          ? dd.onlineUserIds.map((id: any) => String(id))
+          : (dd.dauList || []).filter((r: any) => r.is_online).map((r: any) => String(r.id));
+        setOnlineIds(new Set(ids));
+        setLiveOnlineCount(Number(dd.onlineCount ?? ids.length ?? 0));
+        setActiveTodayCount(Number(dd.total ?? (dd.dauList || []).length ?? 0));
+      }
+      if (showToast) {
+        if (!res.ok) {
+          notify({ type: 'error', title: 'Offline — could not refresh', subtitle: 'Could not load the latest player roster.' });
+        } else {
+          notify({ type: 'success', title: 'Refreshed successfully', subtitle: 'Latest player & live activity data loaded.' });
+        }
+      }
     } catch (e) {
       console.log('[admin/users]', e);
+      if (showToast) {
+        notify({ type: 'error', title: 'Offline — could not refresh', subtitle: 'Check your connection and try again.' });
+      }
     } finally {
       setLoading(false);
     }
-  }, [token, page, statusView]);
-
-  useEffect(() => { fetchUsers(); }, [fetchUsers]);
+  }, [token, page, statusView, query, notify]);
 
   useEffect(() => {
-    if (!query.trim()) { fetchUsers(); return; }
-    const timer = setTimeout(() => { setPage(0); fetchUsers(query); }, 350);
+    const timer = setTimeout(() => {
+      if (query.trim()) setPage(0);
+      fetchUsers(query);
+    }, query.trim() ? 350 : 0);
     return () => clearTimeout(timer);
-  }, [query, fetchUsers]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, token, page, statusView]);
 
   useEffect(() => { setPage(0); }, [statusView]);
 
@@ -154,45 +179,86 @@ export default function AdminUsers() {
       }}
       showsVerticalScrollIndicator={false}
     >
-      {/* ─── Top Stats KPI Banner ─────────────────────────────────── */}
+      {/* ─── Top Bento Analytics (Live Active Users Hero + Stacked KPIs) ─── */}
       <View style={[st.kpiGrid, isMobile && { flexDirection: 'column' }]}>
-        <View style={[st.kpiCard, { backgroundColor: C.surface, borderColor: C.border }]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Text style={[st.kpiLabel, { color: C.onSurfaceVariant }]}>REGISTERED ACCOUNTS</Text>
-            <View style={[st.kpiIconBox, { backgroundColor: 'rgba(0, 218, 243, 0.12)' }]}>
-              <Ionicons name="people" size={16} color={C.primary} />
+        {/* Left wide card: Live Active Users (img 1 Bento style) */}
+        <View style={[st.kpiCard, { flex: 1.45, backgroundColor: C.surface, borderColor: C.border, justifyContent: 'space-between', minHeight: 168 }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={[st.kpiLabel, { color: C.onSurfaceVariant }]}>LIVE ACTIVE USERS</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10, marginTop: 8, flexWrap: 'wrap' }}>
+                <Text style={[st.kpiValue, { color: '#10B981', fontSize: 32, marginTop: 0 }]}>
+                  {fmt(liveOnlineCount)} Online
+                </Text>
+                <Text style={{ fontSize: 13, fontWeight: '700', color: C.onSurfaceVariant }}>
+                  {fmt(activeTodayCount)} active today
+                </Text>
+              </View>
+              <Text style={{ fontSize: 11, color: C.onSurfaceVariant, marginTop: 4 }}>
+                {Math.max(0, activeTodayCount - liveOnlineCount)} earlier today · Real-time socket &amp; game activity
+              </Text>
+            </View>
+            <View style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: 'rgba(16, 185, 129, 0.14)', borderWidth: 1, borderColor: 'rgba(16, 185, 129, 0.3)', flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#10B981' }} />
+              <Text style={{ color: '#10B981', fontSize: 11, fontWeight: '800' }}>Live</Text>
             </View>
           </View>
-          <Text style={[st.kpiValue, { color: C.onSurface }]}>{fmt(total)}</Text>
-          <Text style={{ fontSize: 11, color: C.onSurfaceVariant, marginTop: 4 }}>
-            Active: <Text style={{ color: C.success, fontWeight: '700' }}>{aggregates.active}</Text> · Banned: <Text style={{ color: C.error, fontWeight: '700' }}>{aggregates.banned}</Text>
-          </Text>
+
+          {/* 7-bar activity visualizer matching img 1 */}
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10, height: 64, marginTop: 18 }}>
+            {(() => {
+              const onlineRatio = Math.max(0.25, Math.min(1, liveOnlineCount / Math.max(1, activeTodayCount || 1)));
+              const baseBars = [0.34, 0.52, 0.28, 0.62, 0.44, 0.82, onlineRatio];
+              return baseBars.map((ratio, idx) => {
+                const isLast = idx >= 5;
+                const isMid = idx === 3 || idx === 4;
+                return (
+                  <View
+                    key={idx}
+                    style={{
+                      flex: 1,
+                      height: Math.max(16, Math.round(ratio * 60)),
+                      borderRadius: 6,
+                      backgroundColor: isLast
+                        ? '#10B981'
+                        : isMid
+                        ? 'rgba(16, 185, 129, 0.28)'
+                        : C.surfaceContainerHighest,
+                    }}
+                  />
+                );
+              });
+            })()}
+          </View>
         </View>
 
-        <View style={[st.kpiCard, { backgroundColor: C.surface, borderColor: C.border }]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Text style={[st.kpiLabel, { color: C.onSurfaceVariant }]}>PAGE WALLET LIQUIDITY</Text>
-            <View style={[st.kpiIconBox, { backgroundColor: 'rgba(34, 197, 94, 0.12)' }]}>
-              <Ionicons name="wallet" size={16} color={C.success} />
+        {/* Right column: 2 stacked compact KPI cards (img 1 Bento style) */}
+        <View style={{ flex: 1, gap: 14, justifyContent: 'space-between' }}>
+          <View style={[st.kpiCard, { backgroundColor: C.surface, borderColor: C.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={[st.kpiLabel, { color: C.onSurfaceVariant }]}>REGISTERED ACCOUNTS</Text>
+              <Text style={[st.kpiValue, { color: C.onSurface }]}>{fmt(total)}</Text>
+              <Text style={{ fontSize: 11, color: C.onSurfaceVariant, marginTop: 4 }}>
+                Online: <Text style={{ color: '#10B981', fontWeight: '700' }}>{liveOnlineCount}</Text> · Active: <Text style={{ color: C.success, fontWeight: '700' }}>{aggregates.active}</Text> · Banned: <Text style={{ color: C.error, fontWeight: '700' }}>{aggregates.banned}</Text>
+              </Text>
+            </View>
+            <View style={[st.kpiIconBox, { width: 40, height: 40, borderRadius: 12, backgroundColor: 'rgba(225, 29, 72, 0.14)' }]}>
+              <Ionicons name="people-outline" size={18} color="#FB7185" />
             </View>
           </View>
-          <Text style={[st.kpiValue, { color: C.success }]}>{fmtCompact(aggregates.totalBalance)} ETB</Text>
-          <Text style={{ fontSize: 11, color: C.onSurfaceVariant, marginTop: 4 }}>
-            Across {users.length} loaded records
-          </Text>
-        </View>
 
-        <View style={[st.kpiCard, { backgroundColor: C.surface, borderColor: C.border }]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Text style={[st.kpiLabel, { color: C.onSurfaceVariant }]}>PAGE WAGER HANDLE</Text>
-            <View style={[st.kpiIconBox, { backgroundColor: 'rgba(250, 204, 21, 0.12)' }]}>
-              <Ionicons name="flame" size={16} color={C.accentGold} />
+          <View style={[st.kpiCard, { backgroundColor: C.surface, borderColor: C.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={[st.kpiLabel, { color: C.onSurfaceVariant }]}>PAGE WALLET LIQUIDITY</Text>
+              <Text style={[st.kpiValue, { color: goldFg }]}>{fmtCompact(aggregates.totalBalance)} ETB</Text>
+              <Text style={{ fontSize: 11, color: C.onSurfaceVariant, marginTop: 4 }}>
+                Across {users.length} loaded · Wagered {fmtCompact(aggregates.totalWagered)} ETB
+              </Text>
+            </View>
+            <View style={[st.kpiIconBox, { width: 40, height: 40, borderRadius: 12, backgroundColor: 'rgba(245, 182, 66, 0.14)' }]}>
+              <Ionicons name="flame-outline" size={18} color={goldFg} />
             </View>
           </View>
-          <Text style={[st.kpiValue, { color: goldFg }]}>{fmtCompact(aggregates.totalWagered)} ETB</Text>
-          <Text style={{ fontSize: 11, color: C.onSurfaceVariant, marginTop: 4 }}>
-            Cumulative stakes recorded
-          </Text>
         </View>
       </View>
 
@@ -249,7 +315,7 @@ export default function AdminUsers() {
                 size="sm"
                 loading={loading}
                 onPress={() => {
-                  fetchUsers();
+                  fetchUsers(undefined, true);
                 }}
               >
                 Refresh
@@ -294,7 +360,7 @@ export default function AdminUsers() {
             {sorted.map(u => {
               const wr = winRate(u);
               const totalBalance = (u.available_balance || 0) + (u.withdrawable_balance || 0) + (u.bonus_balance || 0);
-              const isOnline = !u.banned;
+              const isOnline = !u.banned && onlineIds.has(String(u.id));
               return (
                 <TouchableOpacity
                   key={u.id}
@@ -313,7 +379,7 @@ export default function AdminUsers() {
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
                       <View style={{ position: 'relative', flexShrink: 0 }}>
                         <Avatar uri={u.avatar} name={u.display_name || u.username} size="sm" />
-                        <View style={[st.onlineDot, { borderColor: C.surfaceContainerLow, backgroundColor: isOnline ? C.success : C.tertiaryDim }]} />
+                        <View style={[st.onlineDot, { borderColor: C.surfaceContainerLow, backgroundColor: isOnline ? C.success : '#64748B' }]} />
                       </View>
                       <View style={{ flex: 1, minWidth: 0 }}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -401,7 +467,7 @@ export default function AdminUsers() {
               {sorted.map(u => {
                 const wr = winRate(u);
                 const totalBalance = (u.available_balance || 0) + (u.withdrawable_balance || 0) + (u.bonus_balance || 0);
-                const isOnline = !u.banned;
+                const isOnline = !u.banned && onlineIds.has(String(u.id));
 
                 return (
                   <TouchableOpacity
@@ -414,7 +480,7 @@ export default function AdminUsers() {
                     <View style={[st.tableCell, { flex: 2.3, minWidth: 190, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 12 }]}>
                       <View style={{ position: 'relative', flexShrink: 0 }}>
                         <Avatar uri={u.avatar} name={u.display_name || u.username} size="sm" />
-                        <View style={[st.onlineDot, { borderColor: C.surface, backgroundColor: isOnline ? C.success : C.tertiaryDim }]} />
+                        <View style={[st.onlineDot, { borderColor: C.surface, backgroundColor: isOnline ? C.success : '#64748B' }]} />
                       </View>
                       <View style={{ flex: 1, minWidth: 0 }}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>

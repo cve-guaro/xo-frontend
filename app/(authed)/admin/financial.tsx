@@ -10,6 +10,7 @@ import { useRouter } from 'expo-router';
 import { useAuth } from '../../../context/authContext';
 import { API_URL } from '../../../config';
 import { useAdminTheme } from '../../../constants/adminTheme';
+import { useAdminNotifications } from '../../../context/AdminNotificationContext';
 import {
   AdminPanel, AdminPill, AdminButton, AdminToggle, AdminMeter, AdminPager, darkenHex,
 } from '../../../components/admin/ui';
@@ -62,6 +63,7 @@ export default function FinancialDashboard() {
   const cyanFg = isDark ? C.accentCyan : darkenHex(C.accentCyan, 0.42);
   const goldFg = isDark ? C.accentGold : darkenHex(C.accentGold, 0.38);
   const { token, isSuperAdmin } = useAuth();
+  const { notify } = useAdminNotifications();
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
   const router = useRouter();
@@ -94,10 +96,22 @@ export default function FinancialDashboard() {
     try {
       const h = { Authorization: `Bearer ${token}`, 'x-platform': 'web' };
       const res = await fetch(`${API_URL}/admin/financial-dashboard?range=${range}`, { headers: h });
-      if (res.ok) setData(await res.json());
-    } catch (e) { console.error('[FIN] fetch error', e); }
+      if (res.ok) {
+        setData(await res.json());
+        if (showRefresh) {
+          notify({ type: 'success', title: 'Refreshed successfully', subtitle: 'Latest financial data loaded.' });
+        }
+      } else if (showRefresh) {
+        notify({ type: 'error', title: 'Offline — could not refresh', subtitle: 'Could not reach the payments API.' });
+      }
+    } catch (e) {
+      console.error('[FIN] fetch error', e);
+      if (showRefresh) {
+        notify({ type: 'error', title: 'Offline — could not refresh', subtitle: 'Check your connection and try again.' });
+      }
+    }
     finally { setLoading(false); setRefreshing(false); }
-  }, [token, range]);
+  }, [token, range, notify]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
   useEffect(() => { const id = setInterval(() => fetchData(), 60000); return () => clearInterval(id); }, [fetchData]);

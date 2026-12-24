@@ -90,14 +90,14 @@ export default function GameRoom() {
   const isLandscape = windowWidth > windowHeight && windowHeight < 500;
   const isDesktop = windowWidth >= 768 && !isLandscape;
   
-  // Calculate maximum safe board dimension so it perfectly fits both width and height bounds on PC & mobile.
-  const verticalReserve = isLandscape ? 105 : (isDesktop ? 235 : 260);
+  // Calculate maximum safe board dimension so it fits width and 100dvh height cleanly on PC & mobile browsers.
+  const verticalReserve = isLandscape ? 105 : (isDesktop ? 235 : 345);
   const horizontalReserve = isDesktop ? 440 : 40;
   const safeBox = Math.min(windowWidth - horizontalReserve, windowHeight - verticalReserve);
-  const minBoardSize = isLandscape ? 190 : (isDesktop ? 250 : 250);
-  const maxBoardSize = isLandscape ? 280 : (isDesktop ? 405 : 460);
+  const minBoardSize = isLandscape ? 185 : (isDesktop ? 250 : 210);
+  const maxBoardSize = isLandscape ? 280 : (isDesktop ? 405 : 420);
   const boardOuterSize = Math.max(minBoardSize, Math.min(safeBox, maxBoardSize));
-  const boardInnerSize = boardOuterSize - (isLandscape ? 32 : 44);
+  const boardInnerSize = boardOuterSize - (isLandscape ? 32 : 40);
 
   const dynamicCellSize = Math.floor(boardInnerSize / 3) - 8;
 
@@ -1241,7 +1241,7 @@ export default function GameRoom() {
           style={isDesktop ? { top: 96, right: "14%" } : { top: 86, right: 12 }}
         />
 
-        <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: isDesktop ? 'center' : 'flex-start', paddingBottom: isDesktop ? 16 : 24 }} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: isDesktop ? 'center' : 'space-between', paddingBottom: isDesktop ? 16 : 12 }} showsVerticalScrollIndicator={false}>
 
           {/* MAIN GAME LAYOUT */}
           <View style={[isDesktop && { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, marginTop: 10 }]}>
@@ -1730,7 +1730,12 @@ function GameStartAlert({
 
 // ---------------- Styles ----------------
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0c0c1f" },
+  container: {
+    flex: 1,
+    width: "100%",
+    backgroundColor: "#0c0c1f",
+    ...(Platform.OS === "web" ? ({ height: "100dvh", maxHeight: "100dvh", minHeight: "100dvh" } as any) : {}),
+  },
   backgroundImage: { flex: 1, width: "100%", height: "100%" },
   safe: { flex: 1, backgroundColor: "transparent" },
 
@@ -1914,27 +1919,27 @@ const styles = StyleSheet.create({
   },
 
   turnBanner: {
-    marginTop: 20,
-    borderRadius: 24,
-    paddingHorizontal: 20,
-    paddingVertical: 14,
+    marginTop: 10,
+    borderRadius: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
     borderWidth: 1,
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: 10,
     marginHorizontal: 16,
   },
 
   turnText: {
     fontWeight: "900",
     flex: 1,
-    fontSize: 15,
+    fontSize: 14,
     letterSpacing: 0.5,
     textTransform: 'uppercase',
   },
 
   boardSection: {
-    marginTop: 24,
+    marginTop: 10,
     paddingHorizontal: 16,
   },
 
@@ -2046,7 +2051,8 @@ const styles = StyleSheet.create({
 
   bottomBar: {
     marginTop: 'auto',
-    marginBottom: 16,
+    marginBottom: 10,
+    paddingTop: 4,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: 'center',

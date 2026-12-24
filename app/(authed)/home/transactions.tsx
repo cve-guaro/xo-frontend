@@ -1707,73 +1707,81 @@ Status          : ${status.toUpperCase()}
               />
             </View>
 
-            {/* 3. Recent Transactions Title Row with Filter / See All Trigger */}
-            <View style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              flexWrap: "wrap",
-              gap: 8,
-              marginBottom: 10,
-              paddingHorizontal: 2,
-            }}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 1, minWidth: 0 }}>
-                <Text style={{
-                  color: "#ffffff",
-                  fontSize: 17,
-                  fontWeight: "900",
-                  fontFamily: "Inter, sans-serif",
-                  letterSpacing: -0.2,
-                  flexShrink: 1,
-                }}>
-                  {isEN ? "Recent Transactions" : "የቅርብ ጊዜ ግብይቶች"}
-                </Text>
-                <View style={{
-                  backgroundColor: "rgba(255, 255, 255, 0.08)",
-                  paddingHorizontal: 7,
-                  paddingVertical: 2,
-                  borderRadius: 10,
-                }}>
-                  <Text style={{ color: "#8b93a7", fontSize: 11, fontWeight: "700" }}>
-                    {filteredTxs.length}
+            {/* 3. Recent Transactions Title Row + Segmented Filter Pills (img 4 mobile layout) */}
+            <View style={{ gap: 10, marginBottom: 12, paddingHorizontal: 2 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={{ color: "#FFFFFF", fontSize: 18, fontWeight: "800", letterSpacing: -0.2 }}>
+                    {isEN ? "Recent Transactions" : "የቅርብ ጊዜ ግብይቶች"}
+                  </Text>
+                  <Text style={{ color: "#8B93A7", fontSize: 11.5, marginTop: 2 }} numberOfLines={1}>
+                    {isEN ? "Deposits, withdrawals, and prizes by day" : "ተቀማጭ፣ ወጪ እና ሽልማቶች በቀን"}
                   </Text>
                 </View>
+
+                <TouchableOpacity
+                  onPress={() => {
+                    haptics.tap();
+                    setShowFilterModal(true);
+                  }}
+                  activeOpacity={0.75}
+                  hitSlop={4}
+                  accessibilityRole="button"
+                  accessibilityLabel={isEN ? "Filter transactions" : "ግብይቶችን አጣራ"}
+                  style={{
+                    width: 38,
+                    height: 38,
+                    borderRadius: 19,
+                    backgroundColor: (typeFilter !== "all" || statusFilter !== "all") ? "rgba(0, 218, 243, 0.16)" : "#121826",
+                    borderWidth: 1,
+                    borderColor: (typeFilter !== "all" || statusFilter !== "all") ? "#00daf3" : "rgba(255, 255, 255, 0.10)",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Ionicons name="options-outline" size={16} color={(typeFilter !== "all" || statusFilter !== "all") ? "#00daf3" : "#CBD5E1"} />
+                </TouchableOpacity>
               </View>
 
-              {/* See All / Filter Button */}
-              <TouchableOpacity
-                onPress={() => {
-                  haptics.tap();
-                  setShowFilterModal(true);
-                }}
-                activeOpacity={0.75}
-                hitSlop={4}
-                accessibilityRole="button"
-                accessibilityLabel={isEN ? "Filter transactions" : "ግብይቶችን አጣራ"}
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 5,
-                  minHeight: 40,
-                  paddingHorizontal: 10,
-                  paddingVertical: 6,
-                  borderRadius: 10,
-                  backgroundColor: (typeFilter !== "all" || statusFilter !== "all") ? "rgba(0, 218, 243, 0.15)" : "transparent",
-                  borderWidth: (typeFilter !== "all" || statusFilter !== "all") ? 1 : 0,
-                  borderColor: "#00daf3",
-                }}
-              >
-                <Text style={{
-                  color: (typeFilter !== "all" || statusFilter !== "all") ? "#00daf3" : "#94a3b8",
-                  fontSize: 13,
-                  fontWeight: "700",
-                }}>
-                  {typeFilter === "all" && statusFilter === "all"
-                    ? (isEN ? "See All" : "ሁሉንም እይ")
-                    : `${typeFilter.toUpperCase()}${statusFilter !== "all" ? ` • ${statusFilter.toUpperCase()}` : ""}`}
-                </Text>
-                <Ionicons name="options-outline" size={14} color={(typeFilter !== "all" || statusFilter !== "all") ? "#00daf3" : "#94a3b8"} />
-              </TouchableOpacity>
+              {/* Segmented Filter Pills matching img 4: All N | Deposits N | Withdrawals N */}
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                {([
+                  { key: "all" as const, label: isEN ? "All" : "ሁሉም", count: txs.length },
+                  { key: "deposit" as const, label: isEN ? "Deposits" : "ተቀማጭ", count: txs.filter(t => normalizeType(t) === "deposit").length },
+                  { key: "withdrawal" as const, label: isEN ? "Withdrawals" : "ወጪ", count: txs.filter(t => normalizeType(t) === "withdrawal").length },
+                ]).map((pill) => {
+                  const isActive = typeFilter === pill.key;
+                  return (
+                    <TouchableOpacity
+                      key={pill.key}
+                      onPress={() => {
+                        haptics.tap();
+                        setTypeFilter(pill.key);
+                      }}
+                      activeOpacity={0.8}
+                      accessibilityRole="button"
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 6,
+                        paddingHorizontal: 13,
+                        paddingVertical: 7,
+                        borderRadius: 999,
+                        backgroundColor: isActive ? "rgba(0, 210, 255, 0.14)" : "#111622",
+                        borderWidth: 1,
+                        borderColor: isActive ? "#00D2FF" : "rgba(255, 255, 255, 0.10)",
+                      }}
+                    >
+                      <Text style={{ color: isActive ? "#00D2FF" : "#CBD5E1", fontSize: 12, fontWeight: "700" }}>
+                        {pill.label}
+                      </Text>
+                      <Text style={{ color: isActive ? "#7DF4FF" : "#64748B", fontSize: 11.5, fontWeight: "700" }}>
+                        {pill.count}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
             </View>
             {loading ? (
               <WalletSkeleton />
@@ -1807,10 +1815,9 @@ Status          : ${status.toUpperCase()}
                     {group.label}
                   </Text>
                   <View style={{
-                    backgroundColor: "#0D1320",
-                    borderRadius: 18,
-                    borderWidth: 1,
-                    borderColor: "rgba(255, 255, 255, 0.08)",
+                    backgroundColor: "transparent",
+                    borderTopWidth: 1,
+                    borderTopColor: "rgba(255, 255, 255, 0.08)",
                     overflow: "hidden",
                   }}>
                     {group.items.map((item, idx) => {
