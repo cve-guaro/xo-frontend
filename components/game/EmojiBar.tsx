@@ -36,6 +36,8 @@ export interface EmojiBarProps {
   cooldownMs?: number;
   /** Compact pill sizing for tight in-game HUDs while preserving >=44px touch targets. */
   compact?: boolean;
+  /** Vertical column layout (e.g. right edge of mobile RPS arena). */
+  vertical?: boolean;
   /** Optional accent color for active ring & cooldown sweep. */
   accentColor?: string;
   /** 'auto' uses GIF when available in EMOJI_GIFS and text otherwise; 'text' always uses crisp emoji glyph. */
@@ -68,6 +70,7 @@ export default function EmojiBar({
   emojis,
   cooldownMs = DEFAULT_COOLDOWN_MS,
   compact = false,
+  vertical = false,
   accentColor = colors.primary,
   renderMode = 'auto',
 }: EmojiBarProps) {
@@ -185,16 +188,17 @@ export default function EmojiBar({
     }, cooldownMs);
   };
 
-  const btnSize = compact ? 44 : 48;
-  const visualCircleSize = compact ? 36 : 44;
+  const btnSize = vertical ? 38 : compact ? 44 : 48;
+  const visualCircleSize = vertical ? 32 : compact ? 36 : 44;
   const gifSize = compact ? 24 : 30;
-  const textSize = compact ? 19 : 22;
+  const textSize = vertical ? 17 : compact ? 19 : 22;
 
   return (
     <View
       style={[
         styles.bar,
         compact && styles.barCompact,
+        vertical && styles.barVertical,
         { borderColor: cooldown ? accentColor : 'rgba(255,255,255,0.14)' },
       ]}
       accessibilityRole="toolbar"
@@ -541,6 +545,13 @@ const styles = StyleSheet.create({
     gap: 2,
     paddingVertical: 3,
     paddingHorizontal: 8,
+  },
+  barVertical: {
+    flexDirection: 'column',
+    gap: 2,
+    paddingVertical: 6,
+    paddingHorizontal: 3,
+    borderRadius: 999,
   },
   slotWrap: {
     position: 'relative',

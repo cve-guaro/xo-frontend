@@ -1,5 +1,6 @@
 import { SocketProvider, useSocket, useSocketActions, useSocketState } from "../../context/socketContext";
 import { Ionicons } from "@expo/vector-icons";
+import { Notification01 } from "../../components/animate-ui/icons/hugeicons/notification-01";
 import { SyncIcon } from "../../components/SvgIcons";
 import { Redirect, Slot, useRouter, usePathname } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -413,10 +414,11 @@ export default function AuthedLayout() {
   const isAccountRoute = pathname.includes("/home/account");
   const isSpinRoute = pathname.includes("spin");
   const isTransactionsRoute = pathname.includes("/home/transactions");
+  const isBonusesRoute = pathname.includes("/home/bonuses");
   const isAdminRoute = pathname.includes("/admin");
   const isGameRoute = pathname.includes("/game/") || pathname.includes("/games/") || pathname.includes("rps");
-  const showRightSidebar = isDesktop && !isGameplayRoute && !isHistoryRoute && !isLeaderboardRoute && !isAccountRoute && !isSpinRoute && !isAdminRoute && !isTransactionsRoute && !isGameRoute;
-  const showLeftSidebar = (isDesktop || isTablet) && !isHistoryRoute && !isLeaderboardRoute && !isAccountRoute && !isSpinRoute && !isAdminRoute && !isTransactionsRoute && !isGameRoute;
+  const showRightSidebar = isDesktop && !isGameplayRoute && !isHistoryRoute && !isLeaderboardRoute && !isAccountRoute && !isSpinRoute && !isAdminRoute && !isTransactionsRoute && !isBonusesRoute && !isGameRoute;
+  const showLeftSidebar = (isDesktop || isTablet) && !isHistoryRoute && !isLeaderboardRoute && !isAccountRoute && !isSpinRoute && !isAdminRoute && !isTransactionsRoute && !isBonusesRoute && !isGameRoute;
   const isAccountPage = pathname.includes("/home/account");
   const isMissingProfile = user ? (!user.username || !user.display_name) : false;
   const isMobile = width < BREAKPOINTS.TABLET;
@@ -692,7 +694,7 @@ export default function AuthedLayout() {
       <GlobalNotiGate />
       <NotificationsPopover visible={notificationsVisible} onClose={() => setNotificationsVisible(false)} onUnreadCountChange={setUnreadCount} />
       <WelcomeBonusModal visible={welcomeBonusVisible} onClose={handleCloseWelcomeBonus} />
-      <View style={{ flex: 1, backgroundColor: '#0A0D14', padding: showResponsiveLayout && !isAdminRoute && !isGameplayRoute && !isHistoryRoute && !isLeaderboardRoute && !isAccountRoute && !isSpinRoute && !isTransactionsRoute && !isGameRoute ? 12 : 0 }}>
+      <View style={{ flex: 1, backgroundColor: '#0A0D14', padding: showResponsiveLayout && !isAdminRoute && !isGameplayRoute && !isHistoryRoute && !isLeaderboardRoute && !isAccountRoute && !isSpinRoute && !isTransactionsRoute && !isBonusesRoute && !isGameRoute ? 12 : 0 }}>
         {!isAdminRoute && isBanned && <BannedAccountBanner />}
         {!isAdminRoute && !isBanned && isMaintenanceMode && (
           <SystemTopBanner
@@ -703,7 +705,7 @@ export default function AuthedLayout() {
             dismissible={false}
           />
         )}
-        {isAdminRoute || isGameplayRoute || isHistoryRoute || isLeaderboardRoute || isAccountRoute || isSpinRoute || isTransactionsRoute || isGameRoute ? (
+        {isAdminRoute || isGameplayRoute || isHistoryRoute || isLeaderboardRoute || isAccountRoute || isSpinRoute || isTransactionsRoute || isBonusesRoute || isGameRoute ? (
           <React.Suspense fallback={<RouteLoadingSkeleton route={pathname} />}>
             <Slot />
           </React.Suspense>
@@ -805,19 +807,20 @@ export default function AuthedLayout() {
                     accessibilityLabel={isEN ? "Switch language to Amharic" : "Switch language to English"}
                     style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: '#18181b', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#27272a' }}
                   >
-                    <Ionicons name="globe-outline" size={16} color={language === 'am' ? themeColors.primary : '#a8a7d4'} />
+                    <Ionicons name="globe-outline" size={16} color="#cbd5e1" />
                   </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={() => setNotificationsVisible(true)}
-                    accessibilityRole="button"
+                  <View
                     accessibilityLabel={isEN ? "Notifications" : "ማሳወቂያዎች"}
                     style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: '#18181b', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#27272a' }}
                   >
-                    <Ionicons name="notifications-outline" size={18} color="#a8a7d4" />
-                    {unreadCount > 0 && (
-                      <View style={{ position: 'absolute', top: 9, right: 9, width: 7, height: 7, borderRadius: 4, backgroundColor: themeColors.danger }} />
-                    )}
-                  </TouchableOpacity>
+                    <Notification01
+                      size={18}
+                      color="#cbd5e1"
+                      unreadCount={unreadCount}
+                      style={{ width: 44, height: 44 }}
+                      onPress={() => setNotificationsVisible(true)}
+                    />
+                  </View>
                 </View>
                 <View style={{ width: 1, height: 20, backgroundColor: 'rgba(68,68,107,0.2)', marginHorizontal: 4 }} />
                 {/* Profile Link */}

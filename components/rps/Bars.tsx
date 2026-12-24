@@ -70,6 +70,7 @@ interface ScoreBarProps {
   youName: string;
   opponentName: string;
   availableHeight?: number;
+  playerIsRed?: boolean;
 }
 
 export const ScoreBar: React.FC<ScoreBarProps> = ({
@@ -79,7 +80,12 @@ export const ScoreBar: React.FC<ScoreBarProps> = ({
   youName,
   opponentName,
   availableHeight,
+  playerIsRed = true,
 }) => {
+  const oppMain = playerIsRed ? '#24caff' : '#ff3851';
+  const oppDeep = playerIsRed ? '#00a9bd' : '#c2153a';
+  const youMain = playerIsRed ? '#ff3851' : '#24caff';
+  const youDeep = playerIsRed ? '#c2153a' : '#00a9bd';
   const { height } = useWindowDimensions();
   const maxSegBySafe = availableHeight
     ? Math.max(14, Math.floor((availableHeight - 104) / Math.max(2, winsNeeded * 2)))
@@ -93,7 +99,7 @@ export const ScoreBar: React.FC<ScoreBarProps> = ({
       accessibilityLabel={`Match score: you ${scoreYou}, opponent ${scoreOpponent}. First to ${winsNeeded}.`}
     >
       {/* Opponent Mini Avatar */}
-      <View style={[styles.miniAvatar, { backgroundColor: rpsPalette.cyan }]}>
+      <View style={[styles.miniAvatar, { backgroundColor: oppMain }]}>
         <Text style={styles.miniAvatarText}>{getInitials(opponentName)}</Text>
       </View>
 
@@ -105,7 +111,7 @@ export const ScoreBar: React.FC<ScoreBarProps> = ({
             <View key={`opp-seg-${i}`} style={[styles.segTrack, { height: segH }]}>
               {filled && (
                 <LinearGradient
-                  colors={[rpsPalette.cyan, rpsPalette.cyanDeep]}
+                  colors={[oppMain, oppDeep]}
                   style={StyleSheet.absoluteFillObject}
                 />
               )}
@@ -125,7 +131,7 @@ export const ScoreBar: React.FC<ScoreBarProps> = ({
             <View key={`you-seg-${i}`} style={[styles.segTrack, { height: segH }]}>
               {filled && (
                 <LinearGradient
-                  colors={[rpsPalette.crimsonDeep, rpsPalette.crimson]}
+                  colors={[youDeep, youMain]}
                   style={StyleSheet.absoluteFillObject}
                 />
               )}
@@ -135,7 +141,7 @@ export const ScoreBar: React.FC<ScoreBarProps> = ({
       </View>
 
       {/* Your Mini Avatar */}
-      <View style={[styles.miniAvatar, { backgroundColor: rpsPalette.crimson }]}>
+      <View style={[styles.miniAvatar, { backgroundColor: youMain }]}>
         <Text style={styles.miniAvatarText}>{getInitials(youName)}</Text>
       </View>
     </View>

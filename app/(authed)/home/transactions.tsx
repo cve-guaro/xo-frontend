@@ -45,6 +45,24 @@ import { haptics } from "../../../lib/haptcs";
 import { playTickSound } from "../../../lib/pinTickAudio";
 import { isAccountBanned } from "../../../components/BannedAccountBanner";
 import WalletOverviewSection from "../../../components/transactions/WalletOverviewSection";
+import { RealSpinIcon, FivePlayerSpinIcon, XoBattleIcon, RpsBattleIcon } from "../../../components/gameplay/GameQuickIcons";
+
+function renderGameIconForLabel(text: string, size = 20): React.ReactNode | null {
+  const lower = String(text || "").toLowerCase();
+  if (lower.includes("5p") || lower.includes("5-player") || lower.includes("5_player")) {
+    return <FivePlayerSpinIcon size={size} active />;
+  }
+  if (lower.includes("spin")) {
+    return <RealSpinIcon size={size} active />;
+  }
+  if (lower.includes("rps") || lower.includes("rock")) {
+    return <RpsBattleIcon size={size} active />;
+  }
+  if (lower.includes("xo") || lower.includes("game") || lower.includes("match") || lower.includes("bet")) {
+    return <XoBattleIcon size={size - 2} active />;
+  }
+  return null;
+}
 
 type Transaction = {
   id: string;
@@ -343,7 +361,11 @@ const MobileTxRow = memo(function MobileTxRow({
             justifyContent: "center",
           }}
         >
-          <Ionicons name={iconName} size={20} color={iconColor} />
+          {(isPrize || isBet) && renderGameIconForLabel(`${(tx as any)?.tx_type || ""} ${tx?.method || ""} ${title}`, 22) ? (
+            renderGameIconForLabel(`${(tx as any)?.tx_type || ""} ${tx?.method || ""} ${title}`, 22)
+          ) : (
+            <Ionicons name={iconName} size={20} color={iconColor} />
+          )}
         </View>
         <View>
           <Text style={{ color: "#ffffff", fontSize: 15, fontWeight: "800", fontFamily: "Inter, sans-serif" }}>
@@ -1518,7 +1540,15 @@ Status          : ${status.toUpperCase()}
                           return (
                             <View key={item.id} style={s.activityRow}>
                               <View style={[s.activityIconBox, { backgroundColor: iconBg }]}>
-                                <Ionicons name={iconName} size={16} color={iconColor} />
+                                {item.gameType === "xo" ? (
+                                  <XoBattleIcon size={18} active />
+                                ) : item.gameType === "spin" ? (
+                                  renderGameIconForLabel(`${item.title} ${item.subtitle}`, 20) || <RealSpinIcon size={20} active />
+                                ) : item.gameType === "rps" ? (
+                                  <RpsBattleIcon size={20} active />
+                                ) : (
+                                  <Ionicons name={iconName} size={16} color={iconColor} />
+                                )}
                               </View>
                               <View style={{ flex: 1, minWidth: 0 }}>
                                 <Text style={s.activityTitle} numberOfLines={1}>{item.title}</Text>
@@ -1866,7 +1896,11 @@ Status          : ${status.toUpperCase()}
                               justifyContent: "center",
                               flexShrink: 0,
                             }}>
-                              <Ionicons name={iconName} size={18} color={iconColor} />
+                              {isPrize && renderGameIconForLabel(`${(item as any)?.tx_type || ""} ${item.method || ""} ${(item as any)?.reference || ""}`, 21) ? (
+                                renderGameIconForLabel(`${(item as any)?.tx_type || ""} ${item.method || ""} ${(item as any)?.reference || ""}`, 21)
+                              ) : (
+                                <Ionicons name={iconName} size={18} color={iconColor} />
+                              )}
                             </View>
 
                             <View style={{ flex: 1, minWidth: 0 }}>

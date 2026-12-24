@@ -7,6 +7,7 @@ import {
   Platform,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { XoBattleIcon } from "../gameplay/GameQuickIcons";
 import { WebPressable } from "../WebPressable";
 import { haptics } from "../../lib/haptcs";
 import { useAuth } from "../../context/authContext";
@@ -89,7 +90,7 @@ export const RematchOfferModal: React.FC<RematchOfferModalProps> = ({
         {/* Header */}
         <View style={styles.headerRow}>
           <View style={styles.iconBox}>
-            <Ionicons name="game-controller" size={24} color="#00DAF3" />
+            <XoBattleIcon size={22} active />
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={styles.titleText} numberOfLines={2}>

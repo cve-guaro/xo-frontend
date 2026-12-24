@@ -120,8 +120,10 @@ export default function PromotionPopup({
   }, [config?.id, displayDuration, trackEvent, reduceMotion, enterAnim, timerAnim, onClose]);
 
   const handleClose = useCallback(() => {
+    // Do not allow skipping the promo timer early while countdown is active
+    if (countdown > 0 && !imageError) return;
     finishAndClose('dismiss');
-  }, [finishAndClose]);
+  }, [finishAndClose, countdown, imageError]);
 
   useEffect(() => {
     if (visible && config) {
@@ -190,11 +192,11 @@ export default function PromotionPopup({
   useEffect(() => {
     if (!visible || Platform.OS !== 'web' || typeof window === 'undefined') return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') handleClose();
+      if (e.key === 'Escape' && countdown <= 0) handleClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [visible, handleClose]);
+  }, [visible, handleClose, countdown]);
 
   if (!visible || !config || !config.image_url) return null;
 
@@ -221,15 +223,18 @@ export default function PromotionPopup({
   }
 
   return (
-    <Modal visible={true} transparent animationType="none" onRequestClose={handleClose}>
+    <Modal
+      visible={true}
+      transparent
+      animationType="none"
+      onRequestClose={() => {
+        if (countdown <= 0 || imageError) handleClose();
+      }}
+    >
       <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFill}>
         <View style={styles.overlay}>
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            onPress={handleClose}
-            accessibilityRole="button"
-            accessibilityLabel="Close promotion"
-          />
+          {/* Backdrop click intentionally blocked so users cannot bypass the timer */}
+          <View style={StyleSheet.absoluteFill} />
           <Animated.View style={[styles.container, { transform: [{ scale }], opacity, width: calculatedWidth, height: calculatedHeight }]}>
 
             {/* The Image is the main focal point — shown in FULL without cropping */}
@@ -253,13 +258,10 @@ export default function PromotionPopup({
               />
             </View>
 
-            {/* Single Circular Countdown Ring & Close Button */}
-            <TouchableOpacity
+            {/* Single Circular Countdown Ring (non-dismissable until timer ends) */}
+            <View
               style={styles.closeButton}
-              onPress={handleClose}
-              activeOpacity={0.8}
-              accessibilityRole="button"
-              accessibilityLabel={`Close promotion (${countdown}s remaining)`}
+              accessibilityLabel={`Promotion ends in ${countdown} seconds`}
             >
               <View style={styles.svgWrapper}>
                 <Svg width="40" height="40" viewBox="0 0 40 40" style={{ transform: [{ rotate: '-90deg' }] }}>
@@ -284,19 +286,21 @@ export default function PromotionPopup({
                   />
                 </Svg>
                 <View style={styles.closeIcon}>
-                  <Text style={styles.countdownNum}>{countdown}s</Text>
+                  <Text style={styles.countdownNum}>{countdown > 0 ? `${countdown}s` : '×'}</Text>
                 </View>
               </View>
-            </TouchableOpacity>
+            </View>
 
-            {/* Clear close × indicator on top-left so dismiss is immediately obvious */}
+            {/* Clear close × button — locked while countdown ticks, clickable once finished */}
             <TouchableOpacity
-              style={styles.dismissPill}
+              style={[styles.dismissPill, countdown > 0 && !imageError && { opacity: 0.38 }]}
               onPress={handleClose}
+              disabled={countdown > 0 && !imageError}
               activeOpacity={0.82}
               hitSlop={8}
               accessibilityRole="button"
-              accessibilityLabel="Dismiss promotion"
+              accessibilityState={{ disabled: countdown > 0 && !imageError }}
+              accessibilityLabel={countdown > 0 ? `Close locked for ${countdown} seconds` : 'Dismiss promotion'}
             >
               <Text style={styles.dismissPillText}>×</Text>
             </TouchableOpacity>

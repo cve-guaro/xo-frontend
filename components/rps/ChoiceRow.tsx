@@ -36,24 +36,27 @@ export function MatchMeta({
 /* ── PlayerIdentity ─────────────────────────────────────────────────────────── */
 export function PlayerIdentity({
   side,
+  isBlue,
   name,
   statusText,
   tone = 'default',
   isDesktop = false,
 }: {
   side: 'opponent' | 'you';
+  isBlue?: boolean;
   name: string;
   statusText?: string;
   tone?: 'default' | 'accent';
   isDesktop?: boolean;
 }) {
   const isOpp = side === 'opponent';
-  const avatarBg = isOpp ? rpsPalette.crimson : rpsPalette.cyan;
+  const useBlueTeam = typeof isBlue === 'boolean' ? isBlue : isOpp;
+  const avatarBg = useBlueTeam ? '#24caff' : '#ff3851';
   const statusColor =
     tone === 'accent'
-      ? isOpp
-        ? rpsPalette.crimson
-        : rpsPalette.cyan
+      ? useBlueTeam
+        ? '#24caff'
+        : '#ff3851'
       : rpsPalette.textDim;
 
   return (
@@ -103,9 +106,10 @@ export const ChoiceRow: React.FC<ChoiceRowProps> = ({
   disabled,
   onSelect,
 }) => {
-  const { height } = useWindowDimensions();
-  const isCompactH = height < 680;
-  const discSize = isCompactH ? 56 : 68;
+  const { width, height } = useWindowDimensions();
+  const isDesktop = width >= 900;
+  const isCompactH = height < 700;
+  const discSize = isDesktop ? 66 : isCompactH ? 50 : 58;
   const handlePress = (choice: Choice) => {
     if (disabled || locked) return;
     if (Platform.OS !== 'web') {
@@ -126,8 +130,8 @@ export const ChoiceRow: React.FC<ChoiceRowProps> = ({
             onPress={() => handlePress(item.id)}
             style={[
               styles.choiceWrap,
-              isCompactH && { width: 76, minHeight: 84, gap: 5 },
-              (disabled || locked) && { opacity: 0.45 },
+              !isDesktop && { width: isCompactH ? 72 : 80, minHeight: 74, gap: 4, paddingVertical: 2 },
+              (disabled || locked) && !isSelected && { opacity: 0.48 },
             ]}
             accessibilityRole="radio"
             accessibilityState={{ selected: isSelected, disabled: disabled || locked }}
@@ -138,13 +142,16 @@ export const ChoiceRow: React.FC<ChoiceRowProps> = ({
                 styles.disc,
                 { width: discSize, height: discSize, borderRadius: discSize / 2 },
                 isSelected && {
-                  backgroundColor: rpsPalette.cyanSoft,
-                  borderColor: rpsPalette.cyan,
+                  backgroundColor: 'rgba(255, 56, 81, 0.22)',
+                  borderColor: '#ff3851',
+                  ...(Platform.OS === 'web'
+                    ? ({ boxShadow: '0 0 22px rgba(255, 40, 71, 0.35)' } as any)
+                    : {}),
                 },
               ]}
             >
               {item.id === 'rock' ? (
-                <Svg width={isCompactH ? 23 : 26} height={isCompactH ? 23 : 26} viewBox="0 0 24 24" fill="none">
+                <Svg width={isDesktop ? 26 : isCompactH ? 21 : 24} height={isDesktop ? 26 : isCompactH ? 21 : 24} viewBox="0 0 24 24" fill="none">
                   <Rect x="4.5" y="7.5" width="3.5" height="6" rx="1.75" stroke={rpsPalette.offwhite} strokeWidth={1.9} />
                   <Rect x="8" y="6" width="3.75" height="7" rx="1.85" stroke={rpsPalette.offwhite} strokeWidth={1.9} />
                   <Rect x="11.75" y="6.2" width="3.75" height="6.8" rx="1.85" stroke={rpsPalette.offwhite} strokeWidth={1.9} />
@@ -163,12 +170,12 @@ export const ChoiceRow: React.FC<ChoiceRowProps> = ({
                   />
                 </Svg>
               ) : item.id === 'paper' ? (
-                <Ionicons name="hand-left-outline" size={isCompactH ? 21 : 25} color={rpsPalette.offwhite} />
+                <Ionicons name="hand-left-outline" size={isDesktop ? 25 : isCompactH ? 20 : 23} color={rpsPalette.offwhite} />
               ) : (
-                <Feather name="scissors" size={isCompactH ? 20 : 24} color={rpsPalette.offwhite} />
+                <Feather name="scissors" size={isDesktop ? 24 : isCompactH ? 19 : 22} color={rpsPalette.offwhite} />
               )}
             </View>
-            <Text style={[styles.choiceLabel, isSelected && { color: rpsPalette.cyan }]}>
+            <Text style={[styles.choiceLabel, isSelected && { color: '#ff667d' }]}>
               {item.label}
             </Text>
           </TouchableOpacity>
@@ -178,7 +185,7 @@ export const ChoiceRow: React.FC<ChoiceRowProps> = ({
   );
 };
 
-/* ── LockInButton (Offwhite pill -> Crimson-soft Locked in) ─────────────────── */
+/* ── LockInButton (Rose pill -> soft Locked in) ─────────────────────────────── */
 interface LockInButtonProps {
   phase: Phase;
   selected: Choice | null;
@@ -192,8 +199,9 @@ export const LockInButton: React.FC<LockInButtonProps> = ({
   locked,
   onLock,
 }) => {
-  const { height } = useWindowDimensions();
-  const isCompactH = height < 680;
+  const { width, height } = useWindowDimensions();
+  const isDesktop = width >= 900;
+  const isCompactH = height < 700;
   if (phase !== 'choose' && phase !== 'locked') return null;
 
   const isDisabled = locked || !selected || phase !== 'choose';
@@ -213,22 +221,24 @@ export const LockInButton: React.FC<LockInButtonProps> = ({
       onPress={handleLock}
       style={[
         styles.primaryBtn,
-        isCompactH && { minHeight: 46, minWidth: 176 },
+        !isDesktop && { minHeight: isCompactH ? 38 : 42, minWidth: 168, paddingHorizontal: 20 },
         locked && styles.primaryBtnLocked,
-        !locked && !selected && { opacity: 0.32 },
+        !locked && !selected && { opacity: 0.42 },
       ]}
       accessibilityRole="button"
       accessibilityLabel={locked ? 'Locked in' : selected ? `Lock in ${capitalize(selected)}` : 'Pick a move'}
     >
       {locked ? (
         <>
-          <Feather name="check" size={17} color={rpsPalette.cyan} />
-          <Text style={[styles.primaryBtnText, { color: rpsPalette.cyan }]}>Locked in</Text>
+          <Feather name="check" size={16} color="#ff667d" />
+          <Text style={[styles.primaryBtnText, { color: '#ff667d' }]}>Locked in</Text>
         </>
       ) : (
         <>
-          <Feather name="lock" size={15} color={rpsPalette.ink} />
-          <Text style={styles.primaryBtnText}>{selected ? 'Lock in' : 'Pick a move'}</Text>
+          <Feather name="lock" size={14} color="#FFFFFF" />
+          <Text style={[styles.primaryBtnText, !isDesktop && { fontSize: 14 }]}>
+            {selected ? 'Lock in' : 'Pick a move'}
+          </Text>
         </>
       )}
     </TouchableOpacity>
@@ -297,26 +307,26 @@ const styles = StyleSheet.create({
     gap: 7,
   },
   disc: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
-    backgroundColor: rpsPalette.surface,
+    width: 66,
+    height: 66,
+    borderRadius: 33,
+    backgroundColor: '#3d1924',
     borderWidth: 2,
-    borderColor: rpsPalette.line,
+    borderColor: 'rgba(255, 103, 120, 0.42)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   choiceLabel: {
     color: rpsPalette.textDim,
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '600',
   },
   primaryBtn: {
-    minHeight: 52,
-    minWidth: 190,
-    paddingHorizontal: 26,
+    minHeight: 48,
+    minWidth: 184,
+    paddingHorizontal: 24,
     borderRadius: 999,
-    backgroundColor: rpsPalette.cyan,
+    backgroundColor: '#ff3851',
     borderWidth: 1,
     borderColor: 'transparent',
     flexDirection: 'row',
@@ -325,12 +335,12 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   primaryBtnLocked: {
-    backgroundColor: rpsPalette.cyanSoft,
-    borderColor: rpsPalette.cyan,
+    backgroundColor: 'rgba(255, 56, 81, 0.16)',
+    borderColor: '#ff3851',
   },
   primaryBtnText: {
-    color: rpsPalette.ink,
-    fontSize: 15.5,
+    color: '#FFFFFF',
+    fontSize: 15,
     fontWeight: '700',
     fontFamily: 'Space Grotesk, Inter, sans-serif',
   },

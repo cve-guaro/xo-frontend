@@ -15,6 +15,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { RpsBattleIcon, XoBattleIcon } from '../gameplay/GameQuickIcons';
 import { useAuth } from '../../context/authContext';
 import { API_URL } from '../../config';
 import Avatar from '../ui/Avatar';
@@ -353,7 +354,7 @@ export default function FriendMatchModal({
           <View style={s.header}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minWidth: 0, paddingRight: 10 }}>
               <View style={[s.headerBadge, { backgroundColor: accentSoftBg, borderColor: accentColor + '55' }]}>
-                <Ionicons name={isRps ? 'hand-left-outline' : 'grid-outline'} size={18} color={accentColor} />
+                {isRps ? <RpsBattleIcon size={20} active /> : <XoBattleIcon size={18} active />}
               </View>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={s.title} numberOfLines={1}>

@@ -12,6 +12,7 @@ import {
   Animated,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { RpsBattleIcon } from "../gameplay/GameQuickIcons";
 import { haptics } from "../../lib/haptcs";
 import { playTickSound } from "../../lib/pinTickAudio";
 import { BET_TIERS } from "../../lib/rps/rpsEngine";
@@ -114,7 +115,7 @@ export default function RpsBetSelectModal({
           <View style={s.headerRow}>
             <View style={s.headerTitleGroup}>
               <View style={s.iconBadge}>
-                <Ionicons name="hand-left-outline" size={18} color="#00D2FF" />
+                <RpsBattleIcon size={22} active />
               </View>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={s.modalTitle}>
@@ -289,11 +290,11 @@ const s = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 12,
-    backgroundColor: "rgba(0, 210, 255, 0.14)",
+    backgroundColor: "rgba(0, 218, 243, 0.14)",
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: "rgba(0, 210, 255, 0.32)",
+    borderColor: "rgba(0, 218, 243, 0.42)",
   },
   modalTitle: {
     color: "#F1F5F9",
@@ -331,8 +332,8 @@ const s = StyleSheet.create({
     justifyContent: "center",
   },
   stakeCardSelected: {
-    backgroundColor: "rgba(0, 210, 255, 0.15)",
-    borderColor: "#00D2FF",
+    backgroundColor: "rgba(0, 218, 243, 0.14)",
+    borderColor: "#00DAF3",
     borderWidth: 2,
   },
   stakeAmountText: {
@@ -350,7 +351,7 @@ const s = StyleSheet.create({
     fontWeight: "700",
   },
   stakeUnitTextSelected: {
-    color: "#7DF4FF",
+    color: "#7DD3FC",
   },
   stakeWinText: {
     color: "#94A3B8",
@@ -390,7 +391,7 @@ const s = StyleSheet.create({
     justifyContent: "center",
   },
   confirmBtnActive: {
-    backgroundColor: "#00D2FF",
+    backgroundColor: "#00DAF3",
   },
   confirmBtnDisabled: {
     backgroundColor: "rgba(255, 255, 255, 0.08)",

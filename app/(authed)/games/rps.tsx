@@ -754,6 +754,7 @@ export default function RPSScreen() {
   return (
     <StageRoot style={styles.container}>
       <DesktopRpsArena
+        youAre={((match?.youAre || params.youAre) === 'p2' ? 'p2' : 'p1')}
         phase={phase}
         countdownNum={countdownNum}
         shakeTick={shakeTick}

@@ -14,9 +14,10 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import Svg, { Defs, G, Path, Use } from 'react-native-svg';
 import { Choice, Phase, Pose, RoundOutcome } from '../../lib/rps/rpsTypes';
 import { capitalize } from '../../lib/rps/rpsEngine';
-import { rpsPalette } from './rpsDesignTokens';
+import { rpsPalette, getInitials } from './rpsDesignTokens';
 import { HandFigure } from './HandFigure';
 import { ScoreBar, TimerBar } from './Bars';
 import { ChoiceRow, LockInButton, MatchMeta, PlayerIdentity } from './ChoiceRow';
@@ -28,6 +29,7 @@ import {
 import EmojiBar, { FloatingEmojiReaction } from '../game/EmojiBar';
 
 interface RpsBattleStageProps {
+  youAre?: 'p1' | 'p2';
   phase: Phase;
   countdownNum: number;
   shakeTick: number | null;
@@ -64,6 +66,57 @@ interface RpsBattleStageProps {
   onToggleMic?: () => void;
   onToggleSpeaker?: () => void;
 }
+
+const CourtArcs: React.FC<{ size: number; visible: boolean; playerIsRed: boolean }> = ({
+  size,
+  visible,
+  playerIsRed,
+}) => (
+  <View
+    pointerEvents="none"
+    style={{
+      position: 'absolute',
+      width: size,
+      height: size,
+      opacity: visible ? 1 : 0,
+      ...(Platform.OS === 'web' ? ({ transition: 'opacity 260ms ease' } as any) : null),
+    }}
+  >
+    <Svg width={size} height={size} viewBox="0 0 600 600" fill="none">
+      <Defs>
+        <G id="rpsHalfCourt">
+          <Path d="M3 300a297 297 0 0 1 594 0" strokeWidth={1.6} opacity={0.30} />
+          <Path d="M17 300a283 283 0 0 1 566 0" strokeWidth={7} strokeDasharray="1.6 13.22" opacity={0.36} />
+          <Path d="M32 300a268 268 0 0 1 536 0" strokeWidth={1.3} opacity={0.22} />
+          <Path d="M45 148a297 297 0 0 1 33-45m444 0a297 297 0 0 1 33 45" strokeWidth={5} opacity={0.82} />
+        </G>
+      </Defs>
+      <Use href="#rpsHalfCourt" stroke={playerIsRed ? '#24caff' : '#ff3851'} />
+      <Use href="#rpsHalfCourt" stroke={playerIsRed ? '#ff3851' : '#24caff'} transform="rotate(180 300 300)" />
+    </Svg>
+  </View>
+);
+
+const VersusEmblem: React.FC<{ width: number }> = ({ width }) => {
+  const height = Math.round(width * (82 / 152));
+  return (
+    <View
+      pointerEvents="none"
+      style={Platform.OS === 'web' ? ({ filter: 'drop-shadow(0 4px 12px rgba(4, 7, 20, 0.6))' } as any) : null}
+    >
+      <Svg width={width} height={height} viewBox="0 0 152 82">
+        <Defs>
+          <Path id="rpsVsV" d="M11 11h21l4 40 23-40h22L43 71H19Z" />
+          <Path id="rpsVsS" d="M66 56h39l4-8H81l-8-9 10-20 13-8h47l-8 15H99l-4 8h29l8 9-10 19-14 9H58Z" />
+        </Defs>
+        <Use href="#rpsVsV" x={-4} y={3} fill="#24caff" />
+        <Use href="#rpsVsS" x={3} y={3} fill="#ff3851" />
+        <Use href="#rpsVsV" fill="#FFFFFF" />
+        <Use href="#rpsVsS" fill="#FFFFFF" />
+      </Svg>
+    </View>
+  );
+};
 
 const ClashBurst: React.FC<{
   active: boolean;
@@ -123,6 +176,7 @@ const ClashBurst: React.FC<{
 };
 
 export const DesktopRpsArena: React.FC<RpsBattleStageProps> = ({
+  youAre = 'p1',
   phase,
   countdownNum,
   shakeTick,
@@ -178,44 +232,55 @@ export const DesktopRpsArena: React.FC<RpsBattleStageProps> = ({
     };
   }, []);
 
-  // Size hands proportionally to available viewport height & HandFigure 220x380 aspect
-  const reservedCenterH = isDesktop ? 235 : 265;
-  const maxHandHBySpace = Math.max(150, Math.round((height - reservedCenterH) * 0.64));
-  const sideTopSafe = isDesktop ? (isCompactH ? 76 : 92) : 108;
+  // Size hands cleanly so BOTH hands frame VS with maximum vertical space (compact corner HUD on mobile)
+  const reservedCenterH = isDesktop ? 225 : 170;
+  const maxHandHBySpace = Math.max(140, Math.round((height - reservedCenterH) * 0.62));
+  const sideTopSafe = isDesktop ? (isCompactH ? 76 : 92) : 68;
   const sideBottomSafe = isDesktop
     ? isCompactH
-      ? 168
-      : 196
+      ? 156
+      : 184
     : phase === 'countdown'
-    ? 136
+    ? 86
     : isCompactH
-    ? 258
-    : 286;
-  const middleSafeH = Math.max(120, height - sideTopSafe - sideBottomSafe);
+    ? 136
+    : 152;
+  const middleSafeH = Math.max(180, height - sideTopSafe - sideBottomSafe);
+
+  const arenaMidY = isDesktop
+    ? Math.round(height / 2)
+    : Math.round(sideTopSafe + middleSafeH / 2);
 
   const rawHandH = isDesktop
-    ? Math.min(maxHandHBySpace, height * 0.52, 420)
-    : isCompactH
-    ? 184
-    : Math.min(228, Math.max(184, Math.round(middleSafeH * 0.54)));
+    ? Math.min(maxHandHBySpace, height * 0.48, 400)
+    : Math.min(244, Math.max(168, Math.round(middleSafeH * 0.45)));
   const handHeight = Math.round(rawHandH);
-  const handWidth = Math.round(handHeight * (220 / 380));
-  const edgeInset = isDesktop ? Math.round(handHeight * 0.24) : 20;
+  const handWidth = Math.round(handHeight * (432 / 600));
+  const edgeInset = isDesktop ? Math.round(handHeight * 0.22) : 14;
+  const courtSize = Math.round(
+    Math.min(width * (isDesktop ? 0.66 : 0.84), isDesktop ? height * 0.72 : middleSafeH * 0.88, 560)
+  );
+  const vsWidth = Math.round(
+    isDesktop ? Math.min(134, Math.max(94, width * 0.11)) : Math.min(86, Math.max(60, width * 0.20))
+  );
+  const vsHalfGap = isDesktop ? Math.round(vsWidth * 0.34 + 16) : Math.round(vsWidth * 0.28 + 12);
 
-  const cuffFromEdge = Math.round(handHeight * 0.41);
-  const topHudShift = isDesktop ? 0 : Math.max(0, sideTopSafe + 4 - (-edgeInset + cuffFromEdge));
+  // Anchor top & bottom knuckles symmetrically above/below VS so they NEVER overlap VS or EmojiBar
+  const topHudShift = isDesktop
+    ? 0
+    : Math.round((arenaMidY - vsHalfGap) - (-edgeInset + handHeight));
   const bottomHudShift = isDesktop
     ? 0
-    : Math.max(0, sideBottomSafe - 6 - (-edgeInset + cuffFromEdge));
+    : Math.round((height - (-edgeInset + handHeight)) - (arenaMidY + vsHalfGap));
 
   const centerFreeGap = Math.max(120, height - 2 * (handHeight - edgeInset));
-  const desktopPlayShift = Math.round(Math.max(14, Math.min(82, centerFreeGap * 0.22)));
-  const desktopResultShift = Math.round(Math.max(4, Math.min(48, centerFreeGap * 0.08)));
+  const desktopPlayShift = Math.round(Math.max(14, Math.min(76, centerFreeGap * 0.20)));
+  const desktopResultShift = Math.round(Math.max(4, Math.min(44, centerFreeGap * 0.08)));
 
-  const topPlayShift = isDesktop ? desktopPlayShift : topHudShift + 26;
-  const bottomPlayShift = isDesktop ? desktopPlayShift : Math.max(bottomHudShift + 10, isCompactH ? 196 : 216);
-  const topResultShift = isDesktop ? desktopResultShift : topHudShift + 20;
-  const bottomResultShift = isDesktop ? desktopResultShift : Math.max(bottomHudShift - 14, isCompactH ? 175 : 193);
+  const topPlayShift = isDesktop ? desktopPlayShift : topHudShift + 18;
+  const bottomPlayShift = isDesktop ? desktopPlayShift : bottomHudShift + 18;
+  const topResultShift = isDesktop ? desktopResultShift : topHudShift + 12;
+  const bottomResultShift = isDesktop ? desktopResultShift : bottomHudShift + 12;
   const finalLift = Math.round(
     isDesktop
       ? Math.max(70, Math.min(130, height * 0.15))
@@ -234,6 +299,30 @@ export const DesktopRpsArena: React.FC<RpsBattleStageProps> = ({
 
   const hudVisible = mode === 'hud' && phase !== 'final';
   const scoreVisible = mode !== 'play';
+
+  // Consistent Red vs Blue sides across BOTH phones: P1 is ALWAYS Red/Rose, P2 is ALWAYS Blue/Cyan
+  const playerIsRed = youAre !== 'p2';
+  const oppIsBlue = playerIsRed;
+  const topBg = playerIsRed ? '#0a192e' : '#240e16';
+  const bottomBg = playerIsRed ? '#240e16' : '#0a192e';
+  const topScrimMid = playerIsRed ? 'rgba(10, 25, 46, 0.90)' : 'rgba(36, 14, 22, 0.90)';
+  const bottomScrimMid = playerIsRed ? 'rgba(36, 14, 22, 0.90)' : 'rgba(10, 25, 46, 0.90)';
+  const topGlowColor = playerIsRed ? 'rgba(36, 202, 255, 0.14)' : 'rgba(255, 56, 81, 0.14)';
+  const bottomGlowColor = playerIsRed ? 'rgba(255, 56, 81, 0.14)' : 'rgba(36, 202, 255, 0.14)';
+  const youAccent = playerIsRed ? '#ff3851' : '#24caff';
+  const oppAccent = playerIsRed ? '#24caff' : '#ff3851';
+
+  // Scale mobile hands UP big and full-screen during shake & reveal (play / result)
+  const fullScreenAction = !isDesktop && mode !== 'hud';
+  const activeHandH = fullScreenAction ? Math.round(Math.min(height * 0.44, 340)) : handHeight;
+  const activeHandW = Math.round(activeHandH * (432 / 600));
+  const activeEdgeInset = fullScreenAction ? Math.round(activeHandH * 0.08) : edgeInset;
+  const mobileActionShift = Math.round((height / 2 - 44) - (-activeEdgeInset + activeHandH));
+  const effectiveTopPlayShift = isDesktop ? topPlayShift : mobileActionShift;
+  const effectiveBottomPlayShift = isDesktop ? bottomPlayShift : mobileActionShift;
+  const effectiveTopResultShift = isDesktop ? topResultShift : Math.round(mobileActionShift - 6);
+  const effectiveBottomResultShift = isDesktop ? bottomResultShift : Math.round(mobileActionShift - 6);
+  const splitY = isDesktop || fullScreenAction ? Math.round(height / 2) : arenaMidY;
 
   const oppStatusText =
     phase === 'countdown'
@@ -254,21 +343,59 @@ export const DesktopRpsArena: React.FC<RpsBattleStageProps> = ({
       : undefined;
 
   return (
-    <View style={styles.root}>
-      {/* Ambient top cyan glow (Opponent) + bottom crimson glow (You) */}
+    <View style={[styles.root, { backgroundColor: bottomBg }]}>
+      {/* Two-Tone Split Half-Court Arena (P1 Red/Rose vs P2 Blue/Cyan across BOTH phones) */}
+      <View
+        style={[
+          styles.topHalfBg,
+          { backgroundColor: topBg, bottom: undefined, height: splitY },
+        ]}
+        pointerEvents="none"
+      />
+      <View
+        style={[
+          styles.bottomHalfBg,
+          { backgroundColor: bottomBg, top: splitY },
+        ]}
+        pointerEvents="none"
+      />
       <LinearGradient
-        colors={['rgba(0, 229, 255, 0.10)', 'transparent']}
+        colors={[topGlowColor, 'transparent']}
         style={styles.topGlow}
         pointerEvents="none"
       />
       <LinearGradient
-        colors={['transparent', 'rgba(255, 45, 77, 0.10)']}
+        colors={['transparent', bottomGlowColor]}
         style={styles.bottomGlow}
         pointerEvents="none"
       />
 
       {/* Full-bleed stage */}
       <View style={styles.frame}>
+        {/* Half-Court Arcs & Midline (fades cleanly during throw/shake) */}
+        <View
+          style={[
+            styles.courtLayer,
+            !isDesktop && !fullScreenAction && { top: sideTopSafe, bottom: sideBottomSafe },
+          ]}
+          pointerEvents="none"
+        >
+          <CourtArcs size={courtSize} visible={mode !== 'play'} playerIsRed={playerIsRed} />
+          <View
+            style={[
+              styles.midlineRow,
+              {
+                width: Math.round(Math.min(width * 0.78, courtSize * 1.15)),
+                opacity: mode !== 'play' ? 1 : 0,
+              },
+            ]}
+          >
+            <View style={styles.midlineDash} />
+            <View style={{ width: vsWidth + 32 }} />
+            <View style={styles.midlineDash} />
+          </View>
+        </View>
+
         {/* Quiet Exit / Leave match button (>=44px touch target) */}
         <TouchableOpacity
           onPress={onLeaveGame}
@@ -287,47 +414,49 @@ export const DesktopRpsArena: React.FC<RpsBattleStageProps> = ({
         <View style={StyleSheet.absoluteFillObject} pointerEvents="none">
           <HandFigure
             side="top"
+            isBlue={oppIsBlue}
             pose={opponentPose}
             phase={phase}
             locked={opponentLocked}
             bothLocked={bothLocked}
             outcome={roundOutcome}
-            handWidth={handWidth}
-            handHeight={handHeight}
-            edgeInset={edgeInset}
+            handWidth={activeHandW}
+            handHeight={activeHandH}
+            edgeInset={activeEdgeInset}
             mode={mode}
             hudShift={topHudShift}
-            playShift={topPlayShift}
-            resultShift={topResultShift}
+            playShift={effectiveTopPlayShift}
+            resultShift={effectiveTopResultShift}
             finalLift={finalLift}
           />
           <HandFigure
             side="bottom"
+            isBlue={!playerIsRed}
             pose={playerPose}
             phase={phase}
             locked={isLocked}
             bothLocked={bothLocked}
             outcome={roundOutcome}
-            handWidth={handWidth}
-            handHeight={handHeight}
-            edgeInset={edgeInset}
+            handWidth={activeHandW}
+            handHeight={activeHandH}
+            edgeInset={activeEdgeInset}
             selectionPulse={selectionPulse}
             mode={mode}
             hudShift={bottomHudShift}
-            playShift={bottomPlayShift}
-            resultShift={bottomResultShift}
+            playShift={effectiveBottomPlayShift}
+            resultShift={effectiveBottomResultShift}
             finalLift={finalLift}
           />
         </View>
 
-        {/* Edge Fades behind arms */}
+        {/* Edge Fades behind arms matching split half-court colors */}
         <LinearGradient
-          colors={[rpsPalette.void, 'transparent']}
+          colors={[topBg, 'transparent']}
           style={styles.edgeFadeTop}
           pointerEvents="none"
         />
         <LinearGradient
-          colors={['transparent', rpsPalette.void]}
+          colors={['transparent', bottomBg]}
           style={styles.edgeFadeBottom}
           pointerEvents="none"
         />
@@ -336,42 +465,42 @@ export const DesktopRpsArena: React.FC<RpsBattleStageProps> = ({
         {hudVisible && !isDesktop && (
           <>
             <LinearGradient
-              colors={[rpsPalette.void, 'rgba(8, 7, 15, 0.94)', 'transparent']}
+              colors={[topBg, topScrimMid, 'transparent']}
               locations={[0, 0.72, 1]}
               style={styles.mobileTopScrim}
               pointerEvents="none"
             />
             <LinearGradient
-              colors={['transparent', 'rgba(8, 7, 15, 0.94)', rpsPalette.void]}
+              colors={['transparent', bottomScrimMid, bottomBg]}
               locations={[0, 0.24, 1]}
               style={[
                 styles.mobileBottomScrim,
-                { height: phase === 'countdown' ? 142 : isCompactH ? 264 : 292 },
+                { height: phase === 'countdown' ? 92 : isCompactH ? 148 : 164 },
               ]}
               pointerEvents="none"
             />
           </>
         )}
 
-        {/* Mobile Top-Right Voice Controls (>=44px touch targets) */}
-        {hudVisible && !isDesktop && onToggleMic && onToggleSpeaker && (
+        {/* Mobile Top-Left Opponent Avatar Badge (right next to Back button) */}
+        {hudVisible && !isDesktop && (
+          <View
+            style={[
+              styles.mobileCornerAvatar,
+              { top: 18, left: 64, backgroundColor: oppAccent },
+            ]}
+            accessibilityLabel={`${opponentName}${opponentLocked ? ' locked in' : ''}`}
+          >
+            <Text style={styles.mobileCornerAvatarText}>{getInitials(opponentName)}</Text>
+            {opponentLocked && (
+              <View style={styles.mobileAvatarLockedDot} />
+            )}
+          </View>
+        )}
+
+        {/* Mobile Top-Right Speaker Button only (Mic moved to bottom-right corner) */}
+        {hudVisible && !isDesktop && onToggleSpeaker && (
           <View style={styles.mobileVoiceCluster}>
-            <TouchableOpacity
-              onPress={onToggleMic}
-              activeOpacity={0.75}
-              accessibilityRole="button"
-              accessibilityLabel={micMuted ? 'Unmute microphone' : 'Mute microphone'}
-              style={[
-                styles.voiceBtn,
-                !micMuted && styles.voiceBtnLive,
-              ]}
-            >
-              <Feather
-                name={micMuted ? 'mic-off' : 'mic'}
-                size={16}
-                color={!micMuted ? '#4ade80' : rpsPalette.offwhite}
-              />
-            </TouchableOpacity>
             <TouchableOpacity
               onPress={onToggleSpeaker}
               activeOpacity={0.75}
@@ -388,6 +517,21 @@ export const DesktopRpsArena: React.FC<RpsBattleStageProps> = ({
                 color={speakerMuted ? '#fda4af' : rpsPalette.offwhite}
               />
             </TouchableOpacity>
+          </View>
+        )}
+
+        {/* Mobile Right-Side Vertical Emoji Bar (above bottom-right Mic button) */}
+        {hudVisible && !isDesktop && onSendEmoji && emojis.length > 0 && (
+          <View style={[styles.mobileVerticalEmojiWrap, { bottom: phase === 'countdown' ? 76 : 68 }]}>
+            <EmojiBar
+              emojis={emojis}
+              onSend={onSendEmoji}
+              compact
+              vertical
+              renderMode="text"
+              cooldownMs={1200}
+              accentColor={youAccent}
+            />
           </View>
         )}
 
@@ -430,6 +574,7 @@ export const DesktopRpsArena: React.FC<RpsBattleStageProps> = ({
                 <View style={{ paddingLeft: 56 }}>
                   <PlayerIdentity
                     side="opponent"
+                    isBlue={oppIsBlue}
                     name={opponentName}
                     statusText={
                       opponentSpeaking
@@ -501,21 +646,9 @@ export const DesktopRpsArena: React.FC<RpsBattleStageProps> = ({
                 </View>
               </>
             ) : (
-              <>
-                <View style={{ paddingHorizontal: 96, alignItems: 'center' }}>
-                  <MatchMeta round={round} bestOf={bestOf} potAmount={potAmount} align="center" />
-                </View>
-                <PlayerIdentity
-                  side="opponent"
-                  name={opponentName}
-                  statusText={
-                    opponentSpeaking
-                      ? `${oppStatusText} · Speaking`
-                      : oppStatusText
-                  }
-                  tone={opponentLocked ? 'accent' : 'default'}
-                />
-              </>
+              <View style={{ paddingHorizontal: 104, alignItems: 'center', marginTop: 4 }}>
+                <MatchMeta round={round} bestOf={bestOf} potAmount={potAmount} align="center" />
+              </View>
             )}
           </View>
         )}
@@ -542,14 +675,14 @@ export const DesktopRpsArena: React.FC<RpsBattleStageProps> = ({
           </View>
         )}
 
-        {/* Right Vertical ScoreBar */}
+        {/* Right Vertical ScoreBar (shifted up on mobile to leave space for vertical EmojiBar) */}
         {scoreVisible && (
           <View
             style={[
               styles.scoreLayer,
               {
                 top: sideTopSafe,
-                bottom: sideBottomSafe,
+                bottom: isDesktop ? sideBottomSafe : (hudVisible ? Math.round(height * 0.40) : sideBottomSafe),
                 right: isDesktop ? 32 : 12,
                 justifyContent: 'center',
               },
@@ -562,13 +695,20 @@ export const DesktopRpsArena: React.FC<RpsBattleStageProps> = ({
               winsNeeded={winsNeeded}
               youName={youName}
               opponentName={opponentName}
-              availableHeight={middleSafeH}
+              availableHeight={isDesktop ? middleSafeH : Math.max(120, Math.round(height * 0.42 - sideTopSafe))}
+              playerIsRed={playerIsRed}
             />
           </View>
         )}
 
         {/* Center Stage: Countdown / Shake 3-2-1 / Clash Burst / Round Result */}
-        <View style={styles.centerStage} pointerEvents="none">
+        <View
+          style={[
+            styles.centerStage,
+            !isDesktop && !fullScreenAction && { top: sideTopSafe, bottom: sideBottomSafe },
+          ]}
+          pointerEvents="none"
+        >
           <ClashBurst
             active={phase === 'roundResult'}
             outcome={roundOutcome}
@@ -576,6 +716,9 @@ export const DesktopRpsArena: React.FC<RpsBattleStageProps> = ({
           />
           {phase === 'countdown' && countdownNum > 0 && (
             <ReadyCountdownOverlay count={countdownNum} bestOf={bestOf} />
+          )}
+          {(phase === 'idle' || phase === 'choose' || (phase === 'locked' && !bothLocked)) && (
+            <VersusEmblem width={vsWidth} />
           )}
           {phase === 'reveal' && shakeTick !== null && (
             <StrikeCountNumber value={shakeTick} handWidth={handWidth} />
@@ -604,11 +747,12 @@ export const DesktopRpsArena: React.FC<RpsBattleStageProps> = ({
                       compact
                       renderMode="text"
                       cooldownMs={1200}
-                      accentColor={rpsPalette.cyan}
+                      accentColor={youAccent}
                     />
                   )}
                   <PlayerIdentity
                     side="you"
+                    isBlue={!playerIsRed}
                     name={youName}
                     statusText={isSpeaking ? `${youStatusText} · Speaking` : youStatusText}
                     tone={isLocked ? 'accent' : 'default'}
@@ -636,38 +780,59 @@ export const DesktopRpsArena: React.FC<RpsBattleStageProps> = ({
               </View>
             ) : (
               <View style={styles.hudBottomInnerMobile}>
-                {onSendEmoji && emojis.length > 0 && (
-                  <EmojiBar
-                    emojis={emojis}
-                    onSend={onSendEmoji}
-                    compact
-                    renderMode="text"
-                    cooldownMs={1200}
-                    accentColor={rpsPalette.crimson}
+                {phase !== 'countdown' && (
+                  <ChoiceRow
+                    selected={selectedChoice}
+                    locked={isLocked}
+                    disabled={phase !== 'choose'}
+                    onSelect={onSelectChoice}
                   />
                 )}
-                <PlayerIdentity
-                  side="you"
-                  name={youName}
-                  statusText={isSpeaking ? `${youStatusText} · Speaking` : youStatusText}
-                  tone={isLocked ? 'accent' : 'default'}
-                />
-                {phase !== 'countdown' && (
-                  <View style={{ alignItems: 'center', gap: isCompactH ? 6 : 10 }}>
-                    <ChoiceRow
-                      selected={selectedChoice}
-                      locked={isLocked}
-                      disabled={phase !== 'choose'}
-                      onSelect={onSelectChoice}
-                    />
-                    <LockInButton
-                      phase={phase}
-                      selected={selectedChoice}
-                      locked={isLocked}
-                      onLock={onLockChoice}
-                    />
+                {/* Bottom Corner Row: Your Avatar (left) | Lock In (center) | Mic (right) */}
+                <View style={styles.mobileBottomCornerRow}>
+                  <View
+                    style={[
+                      styles.mobileCornerAvatarBottom,
+                      { backgroundColor: youAccent },
+                    ]}
+                    accessibilityLabel={`You, ${youName}${isLocked ? ' locked in' : ''}`}
+                  >
+                    <Text style={styles.mobileCornerAvatarText}>{getInitials(youName)}</Text>
+                    {isSpeaking && <View style={styles.mobileAvatarSpeakingRing} />}
                   </View>
-                )}
+
+                  <View style={{ flex: 1, alignItems: 'center', paddingHorizontal: 8 }}>
+                    {phase !== 'countdown' && (
+                      <LockInButton
+                        phase={phase}
+                        selected={selectedChoice}
+                        locked={isLocked}
+                        onLock={onLockChoice}
+                      />
+                    )}
+                  </View>
+
+                  {onToggleMic ? (
+                    <TouchableOpacity
+                      onPress={onToggleMic}
+                      activeOpacity={0.75}
+                      accessibilityRole="button"
+                      accessibilityLabel={micMuted ? 'Unmute microphone' : 'Mute microphone'}
+                      style={[
+                        styles.voiceBtn,
+                        !micMuted && styles.voiceBtnLive,
+                      ]}
+                    >
+                      <Feather
+                        name={micMuted ? 'mic-off' : 'mic'}
+                        size={17}
+                        color={!micMuted ? '#4ade80' : rpsPalette.offwhite}
+                      />
+                    </TouchableOpacity>
+                  ) : (
+                    <View style={{ width: 44 }} />
+                  )}
+                </View>
               </View>
             )}
           </View>
@@ -684,8 +849,40 @@ const styles = StyleSheet.create({
     flex: 1,
     width: '100%',
     height: '100%',
-    backgroundColor: rpsPalette.void,
+    backgroundColor: '#240e16',
     alignItems: 'center',
+  },
+  topHalfBg: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: '50%',
+    backgroundColor: '#0a192e',
+  },
+  bottomHalfBg: {
+    position: 'absolute',
+    top: '50%',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: '#240e16',
+  },
+  courtLayer: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 2,
+  },
+  midlineRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    ...(Platform.OS === 'web' ? ({ transition: 'opacity 260ms ease' } as any) : null),
+  },
+  midlineDash: {
+    flex: 1,
+    height: 1,
+    backgroundColor: 'rgba(214, 229, 252, 0.18)',
   },
   topGlow: {
     position: 'absolute',
@@ -801,8 +998,8 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     zIndex: 30,
-    paddingBottom: 16,
-    paddingHorizontal: 16,
+    paddingBottom: 10,
+    paddingHorizontal: 14,
   },
   hudBottomDesktop: {
     paddingHorizontal: 32,
@@ -810,7 +1007,60 @@ const styles = StyleSheet.create({
   },
   hudBottomInnerMobile: {
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
+    width: '100%',
+  },
+  mobileBottomCornerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    width: '100%',
+    paddingTop: 2,
+  },
+  mobileCornerAvatar: {
+    position: 'absolute',
+    zIndex: 45,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mobileCornerAvatarBottom: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mobileCornerAvatarText: {
+    color: rpsPalette.void,
+    fontSize: 12,
+    fontWeight: '800',
+    fontFamily: 'Space Grotesk, Inter, sans-serif',
+  },
+  mobileAvatarLockedDot: {
+    position: 'absolute',
+    top: -1,
+    right: -1,
+    width: 11,
+    height: 11,
+    borderRadius: 5.5,
+    backgroundColor: '#10B981',
+    borderWidth: 2,
+    borderColor: '#0A0D14',
+  },
+  mobileAvatarSpeakingRing: {
+    position: 'absolute',
+    inset: -3,
+    borderRadius: 24,
+    borderWidth: 2,
+    borderColor: '#4ade80',
+  },
+  mobileVerticalEmojiWrap: {
+    position: 'absolute',
+    right: 10,
+    zIndex: 35,
   },
   hudBottomInnerDesktop: {
     flexDirection: 'row',

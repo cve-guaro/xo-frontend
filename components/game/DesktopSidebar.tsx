@@ -194,9 +194,19 @@ export default function DesktopSidebar({
 
       {/* ──────────────── 3. LOWER SECTION: WELCOME BONUS & LOGOUT ──────────────── */}
       <View style={s.lowerSection}>
-        {/* Welcome Bonus Card */}
+        {/* Welcome Bonus Card — opens full Bonuses page on PC */}
         {!isRail ? (
-          <View style={s.welcomeCard}>
+          <TouchableOpacity
+            onPress={() => {
+              try { playTickSound(); } catch {}
+              haptics.tap();
+              router.push("/(authed)/home/bonuses" as any);
+            }}
+            style={s.welcomeCard}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel={isEN ? "Open bonuses page" : "የቦነስ ገጽ ክፈት"}
+          >
             <Image
               source={require("../../assets/promotions/promo-weekly-bg-v2.webp")}
               style={s.welcomeCardBg}
@@ -207,20 +217,24 @@ export default function DesktopSidebar({
               <Text style={s.welcomeTitle}>{isEN ? "WELCOME BONUS" : "የእንኳን ደህና መጡ ቦነስ"}</Text>
               <Text style={s.welcomeSubtitle}>{isEN ? "Claim your welcome reward" : "የእንኳን ደህና መጡ ሽልማትዎን ይውሰዱ"}</Text>
               <View style={s.claimedPill}>
-                <Text style={s.claimedPillText}>{isEN ? "CLAIMED" : "ተወስዷል"}</Text>
+                <Text style={s.claimedPillText}>{isEN ? "VIEW BONUSES" : "ቦነስ እይ"}</Text>
               </View>
             </View>
             <View style={s.chestImageWrap}>
               <Image source={welcomeChestImg} style={s.chestImage} resizeMode="contain" />
             </View>
-          </View>
+          </TouchableOpacity>
         ) : (
           <TouchableOpacity
-            onPress={() => handleNavClick("home")}
+            onPress={() => {
+              try { playTickSound(); } catch {}
+              haptics.tap();
+              router.push("/(authed)/home/bonuses" as any);
+            }}
             style={s.welcomeCardRail}
             activeOpacity={0.85}
             accessibilityRole="button"
-            accessibilityLabel={isEN ? "Welcome Bonus Claimed" : "የእንኳን ደህና መጡ ቦነስ"}
+            accessibilityLabel={isEN ? "Open bonuses page" : "የቦነስ ገጽ ክፈት"}
           >
             <Image
               source={require("../../assets/promotions/promo-weekly-bg-v2.webp")}

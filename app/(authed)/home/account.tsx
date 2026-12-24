@@ -717,7 +717,7 @@ export default function ProfileScreen() {
             borderColor: "#202738",
           }}
         >
-          <Ionicons name="globe-outline" size={14} color="#00E5FF" />
+          <Ionicons name="globe-outline" size={14} color="#94A3B8" />
           <Text style={{ color: "#F8FAFC", fontSize: 11.5, fontWeight: "700" }}>
             {language.toUpperCase()}
           </Text>
@@ -882,18 +882,6 @@ export default function ProfileScreen() {
                 style={s.mobileQuickIconBtn}
               >
                 <Ionicons name="arrow-up-circle-outline" size={19} color="#94a3b8" />
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => {
-                  playTickSound();
-                  haptics.tap();
-                  setShowReferralModal(true);
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={isEN ? "Invite friends" : "ጓደኞችን ጋብዝ"}
-                style={s.mobileQuickIconBtn}
-              >
-                <Ionicons name="gift-outline" size={18} color="#f5b642" />
               </TouchableOpacity>
             </View>
           </View>

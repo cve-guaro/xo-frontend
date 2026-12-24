@@ -15,6 +15,8 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
+import { RpsBattleIcon, XoBattleIcon } from "../gameplay/GameQuickIcons";
 import { useAuth } from "../../context/authContext";
 import { WebPressable } from "../WebPressable";
 import { colors, type, radius, space, metrics } from "../../theme/tokens";
@@ -40,10 +42,10 @@ const SearchingView = memo(function SearchingView({
   gameType = "xo",
 }: SearchingViewProps) {
   const isRps = gameType === "rps";
-  const accentColor = isMatched ? "#10b981" : isRps ? "#f59e0b" : "#00daf3";
-  const ringBorderColor = isRps ? "rgba(245, 158, 11, 0.36)" : "rgba(0, 218, 243, 0.36)";
-  const ringFillColor = isRps ? "rgba(245, 158, 11, 0.05)" : "rgba(0, 218, 243, 0.04)";
-  const sweepSoftColor = isRps ? "rgba(245, 158, 11, 0.22)" : "rgba(0, 218, 243, 0.22)";
+  const accentColor = isMatched ? "#10b981" : "#00daf3";
+  const ringBorderColor = "rgba(0, 218, 243, 0.36)";
+  const ringFillColor = "rgba(0, 218, 243, 0.04)";
+  const sweepSoftColor = "rgba(0, 218, 243, 0.22)";
 
   const { user, language } = useAuth();
   const isAM = language === "am";
@@ -213,7 +215,15 @@ const SearchingView = memo(function SearchingView({
     betMin === betMax ? `${betMin} ETB` : `${betMin} - ${betMax} ETB`;
 
   return (
-    <View style={[styles.container, isDesktop && styles.containerDesktop]}>
+      <View style={[styles.container, isDesktop && styles.containerDesktop]}>
+        {isRps && (
+          <LinearGradient
+            colors={["rgba(0, 218, 243, 0.16)", "rgba(0, 160, 210, 0.05)", "transparent"]}
+            locations={[0, 0.45, 1]}
+            pointerEvents="none"
+            style={StyleSheet.absoluteFillObject}
+          />
+        )}
       <View style={[styles.inner, isDesktop && styles.innerDesktop]}>
       {/* ── Player status card ───────────────────────────────────────── */}
       <View style={styles.topZone}>
@@ -269,14 +279,12 @@ const SearchingView = memo(function SearchingView({
           <View
             style={[
               styles.radarRingStatic,
-              isRps && { borderColor: "rgba(245, 158, 11, 0.14)" },
               { width: 204, height: 204, borderRadius: 102 },
             ]}
           />
           <View
             style={[
               styles.radarRingStatic,
-              isRps && { borderColor: "rgba(245, 158, 11, 0.18)" },
               { width: 136, height: 136, borderRadius: 68 },
             ]}
           />
@@ -298,16 +306,20 @@ const SearchingView = memo(function SearchingView({
             style={[
               styles.coreOrb,
               {
-                backgroundColor: accentColor,
+                backgroundColor: isMatched ? accentColor : "#101624",
+                borderWidth: isMatched ? 0 : 2,
+                borderColor: accentColor,
                 transform: [{ scale: isMatched || reduceMotion ? 1 : coreScale }],
               },
             ]}
           >
-            <Ionicons
-              name={isMatched ? "checkmark" : isRps ? "flash" : "search"}
-              size={28}
-              color="#05070e"
-            />
+            {isMatched ? (
+              <Ionicons name="checkmark" size={28} color="#05070e" />
+            ) : isRps ? (
+              <RpsBattleIcon size={32} active />
+            ) : (
+              <XoBattleIcon size={28} active />
+            )}
           </Animated.View>
         </View>
 
@@ -324,7 +336,7 @@ const SearchingView = memo(function SearchingView({
             : (isAM ? "ተመሳሳይ ውርርድ ካለው ተጫዋች ጋር በማዛመድ ላይ" : "Pairing you with a nearby player of similar stake")}
         </Text>
 
-        <View style={[styles.timerPill, isRps && { borderColor: "rgba(245, 158, 11, 0.3)" }]}>
+        <View style={styles.timerPill}>
           <Ionicons name="time-outline" size={13} color={accentColor} />
           <Text style={[styles.timerText, { color: accentColor, fontVariant: ["tabular-nums"] }]}>
             {timeStr} {isAM ? "አልፏል" : "elapsed"}

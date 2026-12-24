@@ -10,7 +10,7 @@ import { DarkAdminTheme, LightAdminTheme } from '../constants/adminTheme';
 
 interface AdminNotificationContextValue {
   notifications: AdminNotification[];
-  notify: (item: Omit<AdminNotification, 'id' | 'time'> & { id?: string | number }) => void;
+  notify: (item: Omit<AdminNotification, 'id' | 'time'> & { id?: string | number; persist?: boolean }) => void;
   dismiss: (id: string | number) => void;
   clearAll: () => void;
 }
@@ -58,7 +58,7 @@ export function AdminNotificationProvider({ children }: { children: ReactNode })
     setNotifications([]);
   }, []);
 
-  const notify = useCallback((item: Omit<AdminNotification, 'id' | 'time'> & { id?: string | number }) => {
+  const notify = useCallback((item: Omit<AdminNotification, 'id' | 'time'> & { id?: string | number; persist?: boolean }) => {
     const newNotif: AdminNotification = {
       id: item.id || `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       title: item.title,
@@ -68,7 +68,15 @@ export function AdminNotificationProvider({ children }: { children: ReactNode })
       type: item.type || 'info',
     };
 
-    setNotifications(prev => [newNotif, ...prev.slice(0, 19)]); // keep latest 20
+    // Only store important/actionable alerts in the persistent notification inbox.
+    // Refresh / sync confirmations show only as a brief floating toast.
+    const isTransientRefresh = /refreshed|activity synced|partially refreshed|could not refresh/i.test(
+      `${item.title || ''} ${item.subtitle || ''}`
+    );
+    const shouldPersist = item.persist !== undefined ? item.persist : !isTransientRefresh;
+    if (shouldPersist) {
+      setNotifications(prev => [newNotif, ...prev.slice(0, 19)]); // keep latest 20
+    }
     setActiveToast(newNotif);
 
     try {

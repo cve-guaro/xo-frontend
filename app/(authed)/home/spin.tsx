@@ -204,10 +204,7 @@ function SpinResultModal({
     }
 
     if (isMyWin) {
-      playWinFanfare();
       triggerWinCelebration();
-    } else {
-      playLoseSound();
     }
   }, [enterAnim, isMyWin, reducedMotion]);
 
@@ -488,13 +485,13 @@ export default function SpinGameScreen() {
   const { width: screenW, height: screenH } = useWindowDimensions();
   const isDesktop = Platform.OS === "web" && screenW >= 900;
   const isCompactScreen = screenH < 740;
-  // Dynamic mobile wheel sizing: precisely scales so header, pot, wheel, stake controls, and players bar fit inside 100dvh mobile browsers
-  const availableWheelH = Math.max(175, screenH - 430);
+  // Dynamic mobile wheel sizing: Split Command layout frees ~110px vertically for an oversized centerpiece wheel
+  const availableWheelH = Math.max(200, screenH - 365);
   const mobileWheelSize = Math.max(
-    180,
+    190,
     Math.min(
       screenW - 44,
-      Math.min(isCompactScreen ? 235 : 285, availableWheelH)
+      Math.min(isCompactScreen ? 245 : 292, availableWheelH)
     )
   );
   const { token, user, refreshProfile, language, switchLanguage, setLanguage, showAlert } = useAuth();
@@ -522,13 +519,21 @@ export default function SpinGameScreen() {
     } catch (e) { console.warn("clickSound error:", e); }
   }, []);
 
+  const lastResultSoundRef = useRef(0);
+
   const playWin = useCallback(() => {
+    const now = Date.now();
+    if (now - lastResultSoundRef.current < 2500) return;
+    lastResultSoundRef.current = now;
     try {
       playWinFanfare();
     } catch (e) { console.warn("winSound error:", e); }
   }, []);
 
   const playLose = useCallback(() => {
+    const now = Date.now();
+    if (now - lastResultSoundRef.current < 2500) return;
+    lastResultSoundRef.current = now;
     try {
       playLoseSound();
     } catch (e) { console.warn("loseSound error:", e); }
@@ -1897,18 +1902,6 @@ export default function SpinGameScreen() {
      (resultData.winnerName && user.username && resultData.winnerName.toLowerCase() === user.username.toLowerCase()))
   );
 
-  useEffect(() => {
-    if (screenState === "result" && resultData) {
-      const isUserInRound = round?.players.some(p => p.userId === user?.id);
-      if (isUserInRound) {
-        if (isMyWin) {
-          playWin();
-        } else {
-          playLose();
-        }
-      }
-    }
-  }, [screenState, resultData, isMyWin, playWin, playLose, round?.players, user?.id]);
   const wheelSize = isDesktop ? Math.min(screenW * 0.32, 400) : Math.min(screenW * 0.86, 330);
 
   // ══════════════════════════════════════════════════════════════════════

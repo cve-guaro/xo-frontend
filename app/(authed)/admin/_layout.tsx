@@ -17,6 +17,7 @@ import AdminGlobalSearch from '../../../components/AdminGlobalSearch';
 import Avatar from '../../../components/ui/Avatar';
 import { alpha } from '../../../components/admin/ui';
 import { AdminNotificationProvider, useAdminNotifications } from '../../../context/AdminNotificationContext';
+import { Notification01 } from '../../../components/animate-ui/icons/hugeicons/notification-01';
 import { NotificationList } from '../../../components/admin/NotificationList';
 
 // ─── Design Tokens (XO Brand + TailAdmin Dark/Light System) ──
@@ -565,19 +566,19 @@ function AdminLayoutInner() {
                   </View>
                 </View>
 
-                {/* Notification Bell (Mobile) */}
-                <TouchableOpacity 
-                  onPress={() => setNotificationsOpen(!notificationsOpen)} 
+                {/* Notification Bell (Mobile — unified Notification01 icon) */}
+                <View
                   style={[s.mobileHeaderIconBtn, { backgroundColor: notificationsOpen ? currentTheme.primary : currentTheme.surfaceContainer, borderColor: notificationsOpen ? currentTheme.primary : currentTheme.border }]}
-                  hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
-                  accessibilityRole="button"
                   accessibilityLabel="Platform Notifications"
                 >
-                  <Ionicons name="notifications-outline" size={16} color={notificationsOpen ? '#FFFFFF' : currentTheme.onSurfaceVariant} />
-                  {notifications.length > 0 && (
-                    <View style={{ position: 'absolute', top: 5, right: 5, width: 6, height: 6, borderRadius: 3, backgroundColor: notificationsOpen ? '#FFFFFF' : currentTheme.primary }} />
-                  )}
-                </TouchableOpacity>
+                  <Notification01
+                    size={17}
+                    color={notificationsOpen ? '#FFFFFF' : currentTheme.onSurfaceVariant}
+                    unreadCount={notifications.length}
+                    style={{ width: 34, height: 34 }}
+                    onPress={() => setNotificationsOpen(!notificationsOpen)}
+                  />
+                </View>
 
                 {/* Theme Mode Toggle (Dark / Light) */}
                 <TouchableOpacity 
@@ -622,6 +623,7 @@ function AdminLayoutInner() {
                     title: 'Platform Activity Synced',
                     subtitle: 'Game engines & player ledger state refreshed',
                     type: 'success',
+                    persist: false,
                   });
                 }}
               />
@@ -843,34 +845,30 @@ function AdminLayoutInner() {
 
             {/* Notification Bell with interactive alerts popover */}
             <View style={{ position: 'relative', zIndex: 1001 }}>
-              <TouchableOpacity
-                onPress={() => {
-                  setNotificationsOpen(!notificationsOpen);
-                  if (settingsDropdownOpen) setSettingsDropdownOpen(false);
-                }}
-                activeOpacity={0.7}
-                hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+              <View
                 style={[
                   s.topbarActionBtn,
                   {
                     backgroundColor: notificationsOpen ? currentTheme.primary : currentTheme.surfaceContainer,
                     borderColor: notificationsOpen ? currentTheme.primary : currentTheme.border,
                     minHeight: 34,
+                    paddingHorizontal: 0,
+                    width: 34,
                   },
-                  Platform.OS === 'web' && ({ cursor: 'pointer' } as any),
                 ]}
-                accessibilityRole="button"
                 accessibilityLabel="Notifications and Alerts"
               >
-                <Ionicons
-                  name="notifications-outline"
-                  size={16}
+                <Notification01
+                  size={17}
                   color={notificationsOpen ? '#FFFFFF' : currentTheme.onSurfaceVariant}
+                  unreadCount={notifications.length}
+                  style={{ width: 34, height: 34 }}
+                  onPress={() => {
+                    setNotificationsOpen(!notificationsOpen);
+                    if (settingsDropdownOpen) setSettingsDropdownOpen(false);
+                  }}
                 />
-                {notifications.length > 0 && (
-                  <View style={{ position: 'absolute', top: 5, right: 5, width: 6, height: 6, borderRadius: 3, backgroundColor: notificationsOpen ? '#FFFFFF' : currentTheme.primary }} />
-                )}
-              </TouchableOpacity>
+              </View>
 
               {/* Notification Popover Dropdown with Animated Stacked Cards */}
               {notificationsOpen && (
@@ -890,6 +888,7 @@ function AdminLayoutInner() {
                         title: 'Platform Activity Synced',
                         subtitle: 'Game engines & player ledger state refreshed',
                         type: 'success',
+                        persist: false,
                       });
                     }}
                   />

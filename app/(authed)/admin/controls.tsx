@@ -58,6 +58,7 @@ export default function GameEngineControls() {
     iconName?: React.ComponentProps<typeof Ionicons>['name'];
   } | null>(null);
   const [data, setData] = useState<any>(null);
+  const [activeSection, setActiveSection] = useState<'live' | 'xo' | 'spin5p' | 'spinRail' | 'rps' | 'rooms'>('live');
 
   // 1. XO control states
   const [xoLockAll, setXoLockAll] = useState(false);
@@ -261,7 +262,45 @@ export default function GameEngineControls() {
           </AdminButton>
         </View>
 
+        {/* ═══ Section Tabs (show one control area at a time) ═══ */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 2 }}>
+          {([
+            { key: 'live', label: `Live & Queue (${liveGames.length})`, icon: 'pulse-outline' as const },
+            { key: 'xo', label: 'XO Battles', icon: 'game-controller-outline' as const },
+            { key: 'spin5p', label: '5P Spin', icon: 'disc-outline' as const },
+            { key: 'spinRail', label: 'Real Spin', icon: 'aperture-outline' as const },
+            { key: 'rps', label: 'RPS Duels', icon: 'hand-left-outline' as const },
+            { key: 'rooms', label: 'XO Rooms & Timers', icon: 'options-outline' as const },
+          ] as const).map((sec) => {
+            const active = activeSection === sec.key;
+            return (
+              <TouchableOpacity
+                key={sec.key}
+                onPress={() => setActiveSection(sec.key)}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 6,
+                  paddingHorizontal: 14,
+                  paddingVertical: 9,
+                  borderRadius: 10,
+                  borderWidth: 1,
+                  borderColor: active ? C.primary : C.border,
+                  backgroundColor: active ? alpha(C.primary, 0.14) : C.surface,
+                }}
+              >
+                <Ionicons name={sec.icon} size={14} color={active ? C.primary : C.onSurfaceVariant} />
+                <Text style={{ fontSize: 12, fontWeight: active ? '800' : '600', color: active ? C.primary : C.onSurface }}>
+                  {sec.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+
         {/* ═══ LIVE GAMES MONITORING TABLE ═══ */}
+        {activeSection === 'live' && (
+        <>
         <AdminPanel
           title="Active live matches"
           kicker="Click any live match row to inspect full player details and the actual live game state."
@@ -377,10 +416,13 @@ export default function GameEngineControls() {
             </View>
           )}
         </AdminPanel>
+        </>
+        )}
 
-        {/* ═══ 4 SEPARATE GAME ENGINE PANELS ═══ */}
-        <View style={[{ gap: 16 }, !isMobile && { flexDirection: 'row', flexWrap: 'wrap' }]}>
+        {/* ═══ 4 SEPARATE GAME ENGINE PANELS (Filtered by activeSection) ═══ */}
+        <View style={[{ gap: 16 }]}>
           {/* 1. Tic-Tac-Toe (XO) Battles */}
+          {activeSection === 'xo' && (
           <AdminPanel
             title="1. XO Battles (Tic-Tac-Toe)"
             kicker="Grid PvP arena controls and bot fills"
@@ -436,8 +478,10 @@ export default function GameEngineControls() {
               )}
             </View>
           </AdminPanel>
+          )}
 
           {/* 2. 5-Player Spin Wheel */}
+          {activeSection === 'spin5p' && (
           <AdminPanel
             title="2. 5-Player Spin Wheel"
             kicker="Multiplayer wheel with automatic bot fill"
@@ -473,8 +517,10 @@ export default function GameEngineControls() {
               <Text style={{ fontSize: 12, fontWeight: '800', color: C.success }}>20%</Text>
             </View>
           </AdminPanel>
+          )}
 
           {/* 3. Real Spin (Rail) */}
+          {activeSection === 'spinRail' && (
           <AdminPanel
             title="3. Real Spin (Rail)"
             kicker="Continuous rolling wheel with liquidity bots"
@@ -510,8 +556,10 @@ export default function GameEngineControls() {
               <Text style={{ fontSize: 12, fontWeight: '800', color: C.success }}>20%</Text>
             </View>
           </AdminPanel>
+          )}
 
           {/* 4. Rock Paper Scissors (RPS) */}
+          {activeSection === 'rps' && (
           <AdminPanel
             title="4. Rock Paper Scissors (RPS)"
             kicker="Best-of-3 animated gesture duels"
@@ -547,9 +595,11 @@ export default function GameEngineControls() {
               <Text style={{ fontSize: 12, fontWeight: '800', color: C.success }}>10%</Text>
             </View>
           </AdminPanel>
+          )}
         </View>
 
         {/* ═══ XO Stake Tiers & Timers Table ═══ */}
+        {activeSection === 'rooms' && (
         <AdminPanel
           title="XO stake rooms & turn limits"
           kicker="Per-room turn timers and public entry toggles"
@@ -626,6 +676,7 @@ export default function GameEngineControls() {
             </View>
           </ScrollView>
         </AdminPanel>
+        )}
       </ScrollView>
 
       {/* ═══ FULL LIVE GAME & PLAYER INSPECTOR MODAL ═══ */}

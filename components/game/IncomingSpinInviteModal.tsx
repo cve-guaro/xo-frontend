@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from "react";
 import { View, Text, TouchableOpacity, Modal, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { RealSpinIcon, FivePlayerSpinIcon } from "../gameplay/GameQuickIcons";
 import { useAuth } from "../../context/authContext";
 import { playTickSound } from "../../lib/pinTickAudio";
 import { haptics } from "../../lib/haptcs";
@@ -71,7 +72,11 @@ export default function IncomingSpinInviteModal({
               <Text style={s.challengerInitial}>{initial}</Text>
             </View>
             <View style={s.gameAvatar}>
-              <Ionicons name="disc-outline" size={19} color={colors.primary} />
+              {invite.mode === "5_PLAYER" ? (
+                <FivePlayerSpinIcon size={20} active />
+              ) : (
+                <RealSpinIcon size={20} active />
+              )}
             </View>
           </View>
 

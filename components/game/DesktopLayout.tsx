@@ -260,21 +260,20 @@ function DesktopGameShowcaseCard({
         {...(Platform.OS === 'web' ? ({ onMouseEnter: handleHoverIn, onMouseLeave: handleHoverOut } as any) : {})}
         style={[
           s.showcaseCardPressable,
-          { borderColor: hovered || highlighted ? accentColor : `${accentColor}55` },
-          highlighted && { borderWidth: 2 },
+          { borderColor: hovered || highlighted ? 'rgba(255, 255, 255, 0.24)' : 'rgba(255, 255, 255, 0.08)' },
           accountBanned && { opacity: 0.72 },
         ]}
       >
         {/* Full-bleed radial artwork plate */}
         <Image source={bgImage} style={s.cardBackgroundImg} resizeMode="cover" />
         <LinearGradient
-          colors={['rgba(6, 9, 20, 0.22)', 'rgba(6, 9, 20, 0.34)', 'rgba(6, 9, 20, 0.90)']}
-          locations={[0, 0.48, 1]}
+          colors={['rgba(6, 9, 20, 0.04)', 'rgba(6, 9, 20, 0.14)', 'rgba(6, 9, 20, 0.86)']}
+          locations={[0, 0.56, 1]}
           pointerEvents="none"
           style={StyleSheet.absoluteFillObject}
         />
 
-        {/* Card click surface as sibling behind top-bar & CTA so no <button> nests inside <button> */}
+        {/* Card click surface as sibling behind CTA so no <button> nests inside <button> */}
         <Pressable
           onPress={() => {
             if (!accountBanned) onPlay();
@@ -286,31 +285,8 @@ function DesktopGameShowcaseCard({
           style={[StyleSheet.absoluteFillObject, { zIndex: 2 }]}
         />
 
-        {/* Top Row: Dark live badge pill on left + optional secondary pill on right */}
-        <View style={s.showcaseTopBar} pointerEvents="box-none">
-          <View style={s.showcaseLivePill} pointerEvents="none">
-            <View style={[s.showcaseLiveDot, { backgroundColor: badgeDotColor }]} />
-            <Text style={s.showcaseLiveText}>{badgeLabel}</Text>
-          </View>
-
-          {secondaryLabel && onSecondary && (
-            <TouchableOpacity
-              onPress={() => {
-                if (!accountBanned) onSecondary();
-              }}
-              disabled={accountBanned}
-              activeOpacity={0.85}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              style={[s.showcaseSecondaryPill, accountBanned && { opacity: 0.45 }]}
-              accessibilityRole="button"
-              accessibilityLabel={`${secondaryLabel} - ${title}`}
-              accessibilityState={{ disabled: accountBanned }}
-            >
-              <Ionicons name="people" size={12} color="#E2E8F0" />
-              <Text style={s.showcaseSecondaryText}>{secondaryLabel}</Text>
-            </TouchableOpacity>
-          )}
-        </View>
+        {/* Clean top area — overlay pills (1v1 / With Friend) removed per owner request */}
+        <View style={s.showcaseTopBar} pointerEvents="none" />
 
         {/* Centered floating foreground artwork */}
         {fgImage ? (
@@ -607,45 +583,28 @@ export default function DesktopLayout(props: DesktopLayoutProps) {
         <TouchableOpacity
           activeOpacity={0.92}
           onPress={handleCardPress}
+          accessibilityRole="button"
+          accessibilityLabel={`XO Battle, ${slide.subtitle}`}
           style={[
             s.featuredCard,
             { width: cardWidth, height: cardHeight },
             isCenter && s.featuredCardCenter,
           ]}
         >
-          {/* Exact Custom PC Top XO Banner Artwork */}
+          {/* Clean full-bleed PC Top XO Banner Artwork — zero overlays */}
           <Image source={xoPcBanner} style={s.cardBackgroundImg} resizeMode="cover" />
-          <View style={[StyleSheet.absoluteFillObject, { backgroundColor: "rgba(5, 8, 15, 0.24)" }]} />
-
-          {/* Top Badges */}
-          <View style={s.cardBadgeRow}>
-            <View style={s.badgePill}>
-              <Text style={s.badgePillIcon}>✕</Text>
-              <Text style={s.badgePillText}>XO</Text>
-            </View>
-            <View style={s.badgePill}>
-              <Text style={s.badgePillIcon}>★</Text>
-              <Text style={s.badgePillText}>CLASSIC</Text>
-            </View>
-          </View>
-
-          <View style={s.featuredArtWrap} />
-
-          {/* Bottom Title & Subtitle over subtle bottom dark scrim */}
-          <View style={[s.featuredTextWrap, { backgroundColor: "rgba(6, 10, 20, 0.56)", borderRadius: 12, paddingVertical: 6, paddingHorizontal: 10 }]}>
-            <Text style={s.cardTitle}>XO BATTLE</Text>
-            <Text style={s.cardSubtitle}>{slide.subtitle}</Text>
-          </View>
         </TouchableOpacity>
       );
     }
 
     if (slide.id === "SPIN") {
-      const artSize = Math.round(cardHeight * 0.68);
+      const artSize = Math.round(cardHeight * 0.72);
       return (
         <TouchableOpacity
           activeOpacity={0.92}
           onPress={handleCardPress}
+          accessibilityRole="button"
+          accessibilityLabel={`Spin and Win, ${slide.subtitle}`}
           style={[
             s.featuredCard,
             { width: cardWidth, height: cardHeight },
@@ -653,9 +612,6 @@ export default function DesktopLayout(props: DesktopLayoutProps) {
           ]}
         >
           <Image source={spinBg} style={s.cardBackgroundImg} resizeMode="cover" />
-          <View style={[StyleSheet.absoluteFillObject, { backgroundColor: "rgba(5, 8, 15, 0.28)" }]} />
-
-          <View style={s.cardBadgeRowEmpty} />
 
           <View style={s.featuredArtWrap}>
             <Image
@@ -664,41 +620,25 @@ export default function DesktopLayout(props: DesktopLayoutProps) {
               resizeMode="contain"
             />
           </View>
-
-          <View style={s.featuredTextWrap}>
-            <Text style={s.cardTitle}>
-              SPIN <Text style={{ color: "#FF3B57" }}>&</Text> WIN
-            </Text>
-            <Text style={s.cardSubtitle}>{slide.subtitle}</Text>
-          </View>
         </TouchableOpacity>
       );
     }
 
     // RPS
-    const rpsArtSize = Math.round(cardHeight * 0.68);
     return (
       <TouchableOpacity
         activeOpacity={0.92}
         onPress={handleCardPress}
+        accessibilityRole="button"
+        accessibilityLabel={`RPS Battle, ${slide.subtitle}`}
         style={[
           s.featuredCard,
           { width: cardWidth, height: cardHeight },
           isCenter && s.featuredCardCenter,
         ]}
       >
-        {/* Exact Custom PC Top RPS Banner Artwork */}
+        {/* Clean full-bleed PC Top RPS Banner Artwork — zero overlays */}
         <Image source={rpsPcTopBanner} style={s.cardBackgroundImg} resizeMode="cover" />
-        <View style={[StyleSheet.absoluteFillObject, { backgroundColor: "rgba(5, 8, 15, 0.24)" }]} />
-
-        <View style={s.cardBadgeRowEmpty} />
-
-        <View style={s.featuredArtWrap} />
-
-        <View style={[s.featuredTextWrap, { backgroundColor: "rgba(6, 10, 20, 0.56)", borderRadius: 12, paddingVertical: 6, paddingHorizontal: 10 }]}>
-          <Text style={s.cardTitle}>RPS BATTLE</Text>
-          <Text style={s.cardSubtitle}>{slide.subtitle}</Text>
-        </View>
       </TouchableOpacity>
     );
   };
@@ -1299,19 +1239,17 @@ const s = StyleSheet.create({
   },
   featuredCard: {
     borderRadius: 20,
-    backgroundColor: "#111C27",
-    borderWidth: 1.5,
-    borderColor: "#1E293B",
+    backgroundColor: "#0A0D14",
+    borderWidth: 0,
+    borderColor: "transparent",
     overflow: "hidden",
-    justifyContent: "space-between",
+    justifyContent: "center",
     alignItems: "center",
-    paddingTop: 12,
-    paddingBottom: 14,
-    paddingHorizontal: 16,
     position: "relative",
   },
   featuredCardCenter: {
-    borderColor: "rgba(0, 162, 232, 0.45)",
+    borderWidth: 0,
+    borderColor: "transparent",
   },
   cardBackgroundImg: {
     position: "absolute",

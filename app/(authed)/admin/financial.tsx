@@ -47,7 +47,7 @@ const fmtDay = (ts: string | number) => {
 };
 
 type TimeRange = 'day' | 'week' | 'month' | 'all';
-type TabKey = 'withdrawals' | 'deposits';
+type TabKey = 'withdrawals' | 'deposits' | 'ledger';
 
 const REJECTION_REASONS = [
   'Name mismatch',
@@ -76,6 +76,9 @@ export default function FinancialDashboard() {
   const [range, setRange] = useState<TimeRange>('week');
   const [tab, setTab] = useState<TabKey>('withdrawals');
   const [highRisk, setHighRisk] = useState(false);
+  const [ledgerRows, setLedgerRows] = useState<any[]>([]);
+  const [ledgerLoading, setLedgerLoading] = useState(false);
+  const [ledgerSearch, setLedgerSearch] = useState('');
 
   // Drill-down
   const [drillData, setDrillData] = useState<any>(null);
@@ -115,6 +118,27 @@ export default function FinancialDashboard() {
 
   useEffect(() => { fetchData(); }, [fetchData]);
   useEffect(() => { const id = setInterval(() => fetchData(), 60000); return () => clearInterval(id); }, [fetchData]);
+
+  const fetchLedger = useCallback(async () => {
+    if (!token) return;
+    setLedgerLoading(true);
+    try {
+      const h = { Authorization: `Bearer ${token}`, 'x-platform': 'web' };
+      const res = await fetch(`${API_URL}/admin/transactions?limit=50&offset=0&type=ALL`, { headers: h });
+      if (res.ok) {
+        const j = await res.json();
+        setLedgerRows(Array.isArray(j.transactions) ? j.transactions : (Array.isArray(j.rows) ? j.rows : []));
+      }
+    } catch (e) {
+      console.error('[FIN] ledger fetch error', e);
+    } finally {
+      setLedgerLoading(false);
+    }
+  }, [token]);
+
+  useEffect(() => {
+    if (tab === 'ledger' && ledgerRows.length === 0) fetchLedger();
+  }, [tab, ledgerRows.length, fetchLedger]);
 
   const fetchDrillDown = useCallback(async (type: string, date: string) => {
     setDrillLoading(true);
@@ -346,20 +370,24 @@ export default function FinancialDashboard() {
             {/* Tab bar */}
             <View style={[st.tabBar, { borderBottomColor: C.border }]}>
               <View style={[st.tabGroup, { backgroundColor: C.surfaceContainerHighest }]}>
-                {(['withdrawals', 'deposits'] as TabKey[]).map(t => (
+                {(['withdrawals', 'deposits', 'ledger'] as TabKey[]).map(t => (
                   <TouchableOpacity
                     key={t}
                     onPress={() => setTab(t)}
                     style={[st.tabBtn, tab === t && { backgroundColor: C.surface }]}
                   >
                     <Text style={[st.tabBtnText, { color: tab === t ? C.onSurface : C.onSurfaceVariant }]}>
-                      {t === 'withdrawals' ? 'Withdrawal requests' : 'Deposit requests'}
+                      {t === 'withdrawals' ? 'Withdrawals' : t === 'deposits' ? 'Deposits' : 'Full Ledger'}
                     </Text>
                   </TouchableOpacity>
                 ))}
               </View>
               <Text style={{ fontSize: 10.5, color: C.onSurfaceVariant }}>
-                {tab === 'withdrawals' ? `${filteredWithdrawals.length} matches` : `${deposits.length} deposits`}
+                {tab === 'withdrawals'
+                  ? `${filteredWithdrawals.length} matches`
+                  : tab === 'deposits'
+                  ? `${deposits.length} deposits`
+                  : `${ledgerRows.length} entries`}
               </Text>
             </View>
 
@@ -455,6 +483,90 @@ export default function FinancialDashboard() {
                   )}
                 </View>
               </ScrollView>
+            )}
+            {tab === 'ledger' && (
+              <View style={{ padding: 14, gap: 12 }}>
+                <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+                  <View style={[st.inputWrap, { flex: 1, borderColor: C.border, backgroundColor: C.surface }]}>
+                    <Ionicons name="search-outline" size={14} color={C.onSurfaceVariant} />
+                    <TextInput
+                      value={ledgerSearch}
+                      onChangeText={setLedgerSearch}
+                      placeholder="Filter ledger by username, type, or reference..."
+                      placeholderTextColor={C.onSurfaceVariant}
+                      style={[st.input, { color: C.onSurface }]}
+                    />
+                  </View>
+                  <AdminButton icon="refresh" tone="ghost" size="xs" loading={ledgerLoading} onPress={fetchLedger}>
+                    Reload
+                  </AdminButton>
+                </View>
+                {ledgerLoading ? (
+                  <ActivityIndicator size="small" color={C.primary} style={{ marginVertical: 28 }} />
+                ) : (
+                  <ScrollView horizontal showsHorizontalScrollIndicator={Platform.OS === 'web'}>
+                    <View style={{ minWidth: 760 }}>
+                      <View style={[st.tableRow, { backgroundColor: C.surfaceContainerHighest, borderRadius: 8 }]}>
+                        <Text style={[st.th, { flex: 1.3, paddingVertical: 10 }]}>Player</Text>
+                        <Text style={[st.th, { flex: 1.1, paddingVertical: 10 }]}>Type</Text>
+                        <Text style={[st.th, { flex: 1, paddingVertical: 10, textAlign: 'right' }]}>Amount</Text>
+                        <Text style={[st.th, { flex: 1.2, paddingVertical: 10 }]}>Reference</Text>
+                        <Text style={[st.th, { flex: 0.9, paddingVertical: 10 }]}>Status</Text>
+                        <Text style={[st.th, { flex: 0.9, paddingVertical: 10, textAlign: 'right' }]}>When</Text>
+                      </View>
+                      {ledgerRows
+                        .filter((r: any) => {
+                          if (!ledgerSearch.trim()) return true;
+                          const q = ledgerSearch.trim().toLowerCase();
+                          return (
+                            String(r.username || '').toLowerCase().includes(q) ||
+                            String(r.type || r.tx_type || '').toLowerCase().includes(q) ||
+                            String(r.tx_ref || r.provider_ref || r.id || '').toLowerCase().includes(q)
+                          );
+                        })
+                        .map((r: any, idx: number) => {
+                          const tUp = String(r.type || r.tx_type || '').toUpperCase();
+                          const isPrize = /PRIZE|WIN/.test(tUp);
+                          const isOut = /WITHDRAW|DEBIT|BET|STAKE/.test(tUp);
+                          const amtCol = isPrize ? goldFg : isOut ? C.error : C.success;
+                          return (
+                            <TouchableOpacity
+                              key={r.id || idx}
+                              onPress={() => r.user_id && router.push(`/admin/user-detail?id=${r.user_id}` as any)}
+                              style={[st.tableRow, { borderTopWidth: 1, borderTopColor: C.border, paddingVertical: 4 }]}
+                            >
+                              <Text style={{ flex: 1.3, paddingHorizontal: 12, paddingVertical: 10, color: C.onSurface, fontWeight: '700', fontSize: 12 }} numberOfLines={1}>
+                                {r.username || r.number || '--'}
+                              </Text>
+                              <Text style={{ flex: 1.1, paddingHorizontal: 12, paddingVertical: 10, color: isPrize ? goldFg : C.onSurfaceVariant, fontSize: 11.5, fontWeight: '600' }} numberOfLines={1}>
+                                {isPrize ? 'Game win (Prize)' : tUp || '--'}
+                              </Text>
+                              <Text style={{ flex: 1, paddingHorizontal: 12, paddingVertical: 10, color: amtCol, fontWeight: '800', fontSize: 12, textAlign: 'right' }}>
+                                {isOut ? '-' : '+'}{fmtETB(Math.abs(Number(r.amount || 0)))}
+                              </Text>
+                              <Text style={{ flex: 1.2, paddingHorizontal: 12, paddingVertical: 10, color: C.onSurfaceVariant, fontSize: 10.5, fontFamily: Platform.OS === 'web' ? 'monospace' : undefined }} numberOfLines={1}>
+                                {r.tx_ref || r.provider_ref || String(r.id || '').slice(0, 10) || '--'}
+                              </Text>
+                              <View style={{ flex: 0.9, paddingHorizontal: 12, paddingVertical: 10 }}>
+                                <AdminPill tone={/COMPLETE|SUCCESS|PAID|APPROVED/i.test(String(r.status || '')) ? 'positive' : /PEND/i.test(String(r.status || '')) ? 'gold' : 'coral'}>
+                                  {String(r.status || '--').toUpperCase()}
+                                </AdminPill>
+                              </View>
+                              <Text style={{ flex: 0.9, paddingHorizontal: 12, paddingVertical: 10, color: C.onSurfaceVariant, fontSize: 11, textAlign: 'right' }}>
+                                {fmtAgo(r.created_at || '')}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      {ledgerRows.length === 0 && (
+                        <View style={{ padding: 36, alignItems: 'center' }}>
+                          <Text style={{ fontSize: 12, color: C.onSurfaceVariant }}>No ledger entries found.</Text>
+                        </View>
+                      )}
+                    </View>
+                  </ScrollView>
+                )}
+              </View>
             )}
           </AdminPanel>
         </View>
@@ -557,40 +669,46 @@ export default function FinancialDashboard() {
         </AdminPanel>
       )}
 
-      {/* ═══ Cash-flow date drill-down ═══ */}
-      <AdminPanel title="Cash-flow date drill-down" kicker="Click a calendar day to inspect deposits, withdrawals, referral bonuses, and giveaway outflows">
-        {/* Day cards */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 4 }}>
-          {dailyGroups.map(dg => {
-            const sel = selectedDate === dg.date;
-            return (
-              <TouchableOpacity
-                key={dg.date}
-                onPress={() => {
-                  if (sel) { setSelectedDate(null); setDrillData(null); }
-                  else fetchDrillDown('deposits', dg.date);
+      {/* ═══ Compact Calendar Date Drill-Down (Replaces bulky horizontal day cards) ═══ */}
+      <AdminPanel
+        title="Calendar cash-flow lookup"
+        kicker="Pick any date (or click a chart point above) to inspect that day's activity"
+        right={
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            {Platform.OS === 'web' && (
+              <input
+                type="date"
+                aria-label="Pick calendar date"
+                value={selectedDate ? String(selectedDate).slice(0, 10) : ''}
+                onChange={(e: any) => {
+                  const v = e.target.value;
+                  if (v) fetchDrillDown('deposits', v);
+                  else { setSelectedDate(null); setDrillData(null); }
                 }}
-                style={[
-                  st.dayCard,
-                  { borderColor: sel ? C.primary + '60' : C.border },
-                  sel && { backgroundColor: C.primaryContainer },
-                ]}
-              >
-                <Text style={{ fontSize: 10, color: C.onSurfaceVariant }}>{fmtDay(dg.date)}</Text>
-                <Text style={{ fontSize: 12, fontWeight: '700', color: C.success, marginTop: 4 }}>+{fmtETB(dg.deposits)}</Text>
-                <Text style={{ fontSize: 10, color: C.primary, marginTop: 2 }}>-{fmtETB(dg.withdrawals)}</Text>
-              </TouchableOpacity>
-            );
-          })}
-          {dailyGroups.length === 0 && (
-            <Text style={{ fontSize: 11, color: C.onSurfaceVariant }}>No date range data available.</Text>
-          )}
-        </ScrollView>
-
-        {/* Detail table when a day is selected */}
-        {drillLoading && <ActivityIndicator size="small" color={C.primary} style={{ marginTop: 16 }} />}
+                style={{
+                  height: 34,
+                  borderRadius: 8,
+                  border: `1px solid ${C.border}`,
+                  backgroundColor: C.surface,
+                  color: C.onSurface,
+                  paddingLeft: 10,
+                  paddingRight: 10,
+                  fontSize: 12,
+                  colorScheme: isDark ? 'dark' : 'light',
+                } as any}
+              />
+            )}
+            {selectedDate && (
+              <AdminButton size="xs" tone="ghost" onPress={() => { setSelectedDate(null); setDrillData(null); }}>
+                Clear
+              </AdminButton>
+            )}
+          </View>
+        }
+      >
+        {drillLoading && <ActivityIndicator size="small" color={C.primary} style={{ marginVertical: 12 }} />}
         {drillData && !drillLoading && (
-          <View style={[st.drillTable, { borderColor: C.border, marginTop: 16 }]}>
+          <View style={[st.drillTable, { borderColor: C.border }]}>
             <ScrollView horizontal showsHorizontalScrollIndicator={Platform.OS === 'web'}>
               <View style={{ minWidth: 640 }}>
                 <View style={[st.tableRow, { backgroundColor: C.surfaceContainerHighest }]}>
@@ -606,13 +724,13 @@ export default function FinancialDashboard() {
                     style={[st.tableRow, { borderTopWidth: 1, borderTopColor: C.border }]}
                     onPress={() => router.push(`/admin/user-detail?id=${r.user_id}` as any)}
                   >
-                    <Text style={{ flex: 1, paddingHorizontal: 8, paddingVertical: 8, color: C.onSurfaceVariant, fontSize: 12 }}>{fmtAgo(r.created_at || r.ts || '')}</Text>
-                    <Text style={{ flex: 1, paddingHorizontal: 8, paddingVertical: 8, color: C.onSurfaceVariant, fontSize: 12, textTransform: 'capitalize' }}>{drillData.type || 'deposit'}</Text>
-                    <Text style={{ flex: 1.5, paddingHorizontal: 8, paddingVertical: 8, fontWeight: '600', color: C.onSurface, fontSize: 12 }}>{r.username || '--'}</Text>
-                    <Text style={{ flex: 1, paddingHorizontal: 8, paddingVertical: 8, fontWeight: '700', color: drillData.type === 'withdrawals' ? C.primary : C.success, fontSize: 12, textAlign: 'right' }}>
+                    <Text style={{ flex: 1, paddingHorizontal: 10, paddingVertical: 10, color: C.onSurfaceVariant, fontSize: 12 }}>{fmtAgo(r.created_at || r.ts || '')}</Text>
+                    <Text style={{ flex: 1, paddingHorizontal: 10, paddingVertical: 10, color: C.onSurfaceVariant, fontSize: 12, textTransform: 'capitalize' }}>{drillData.type || 'deposit'}</Text>
+                    <Text style={{ flex: 1.5, paddingHorizontal: 10, paddingVertical: 10, fontWeight: '600', color: C.onSurface, fontSize: 12 }}>{r.username || '--'}</Text>
+                    <Text style={{ flex: 1, paddingHorizontal: 10, paddingVertical: 10, fontWeight: '700', color: drillData.type === 'withdrawals' ? C.primary : C.success, fontSize: 12, textAlign: 'right' }}>
                       {drillData.type === 'withdrawals' ? '-' : '+'}{fmtETB(r.total_amount)}
                     </Text>
-                    <Text style={{ flex: 1, paddingHorizontal: 8, paddingVertical: 8, color: C.onSurfaceVariant, fontSize: 12 }}>{r.tx_count}</Text>
+                    <Text style={{ flex: 1, paddingHorizontal: 10, paddingVertical: 10, color: C.onSurfaceVariant, fontSize: 12 }}>{r.tx_count}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
@@ -620,31 +738,36 @@ export default function FinancialDashboard() {
           </View>
         )}
         {!drillData && !drillLoading && (
-          <Text style={{ fontSize: 11, color: C.onSurfaceVariant, marginTop: 12 }}>Select a date above to open its full transaction breakdown.</Text>
+          <Text style={{ fontSize: 11.5, color: C.onSurfaceVariant }}>Select a date from the calendar picker or click a chart point above.</Text>
         )}
       </AdminPanel>
 
-      {/* ═══ Profit Impact Breakdown ═══ */}
-      <AdminPanel title="Profit impact breakdown" kicker="Items that reduce your pure platform profit">
-        <View style={[{ gap: 12 }, !isMobile && { flexDirection: 'row', flexWrap: 'wrap' }]}>
+      {/* ═══ Simplified Compact Profit Impact Summary ═══ */}
+      <AdminPanel title="Profit impact summary" kicker="Bonuses, giveaways, and refunds deducted from GGR">
+        <View style={{ gap: 10 }}>
           {[
-            { label: 'Welcome and referral bonuses', value: d.bonusesGiven, count: d.bonusCount, color: goldFg, meterTone: 'gold' as const },
+            { label: 'Welcome & referral bonuses', value: d.bonusesGiven, count: d.bonusCount, color: goldFg, meterTone: 'gold' as const },
             { label: 'Leaderboard giveaways', value: d.giveawaysGiven, count: d.giveawayCount, color: isDark ? '#A78BFA' : '#6D28D9', meterTone: 'brand' as const },
             { label: 'System refunds', value: d.systemRefunds, count: d.systemRefundCount, color: isDark ? '#FB923C' : '#C2410C', meterTone: 'gold' as const },
             { label: 'Admin manual refunds', value: d.adminRefunds, count: d.adminRefundCount, color: isDark ? C.error : darkenHex(C.error, 0.25), meterTone: 'coral' as const },
-          ].map((item, i) => {
+          ].map((item, i, arr) => {
             const pct = (d.purePlatformProfit || 0) > 0 ? ((item.value || 0) / d.purePlatformProfit * 100) : 0;
             return (
-              <View key={i} style={[st.impactCard, !isMobile && { flex: 1, minWidth: 200 }, { borderColor: item.color + '40', backgroundColor: C.surface }]}>
-                <Text style={{ fontSize: 11, fontWeight: '600', color: C.onSurfaceVariant }}>{item.label}</Text>
-                <Text style={{ fontSize: 18, fontWeight: '700', color: item.color, marginTop: 4 }}>-{fmtETB(item.value || 0)}</Text>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
-                  <Text style={{ fontSize: 10, color: C.onSurfaceVariant }}>{item.count || 0} entries</Text>
-                  <Text style={{ fontSize: 10, color: item.color }}>{pct.toFixed(1)}% of profit</Text>
+              <View
+                key={i}
+                style={{
+                  gap: 6,
+                  paddingBottom: i < arr.length - 1 ? 10 : 0,
+                  borderBottomWidth: i < arr.length - 1 ? 1 : 0,
+                  borderBottomColor: C.border,
+                }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '600', color: C.onSurface, flex: 1 }} numberOfLines={1}>{item.label}</Text>
+                  <Text style={{ fontSize: 11, color: C.onSurfaceVariant }}>{item.count || 0} entries</Text>
+                  <Text style={{ fontSize: 12.5, fontWeight: '800', color: item.color, minWidth: 96, textAlign: 'right' }}>-{fmtETB(item.value || 0)}</Text>
                 </View>
-                <View style={{ marginTop: 6 }}>
-                  <AdminMeter value={Math.min(pct, 100)} tone={item.meterTone} />
-                </View>
+                <AdminMeter value={Math.min(pct, 100)} tone={item.meterTone} />
               </View>
             );
           })}

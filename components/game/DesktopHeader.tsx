@@ -16,6 +16,7 @@ import {
   Platform,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { Notification01 } from "../animate-ui/icons/hugeicons/notification-01";
 import { haptics } from "../../lib/haptcs";
 import { playTickSound } from "../../lib/pinTickAudio";
 import { colors, radius, space } from "../../theme/tokens";
@@ -156,23 +157,25 @@ export default function DesktopHeader({
           </TouchableOpacity>
         )}
 
-        {/* Notification Bell */}
-        <TouchableOpacity
-          onPress={() => {
-            try {
-              playTickSound();
-            } catch {}
-            haptics.tap();
-            setNotificationsVisible(true);
-          }}
+        {/* Notification Bell (unified Notification01 icon) */}
+        <View
           style={s.iconButton}
-          activeOpacity={0.85}
-          accessibilityRole="button"
           accessibilityLabel={isEN ? "Notifications" : "ማሳወቂያዎች"}
         >
-          <Ionicons name="notifications" size={18} color={colors.textMuted} />
-          {unreadCount > 0 && <View style={s.unreadDot} />}
-        </TouchableOpacity>
+          <Notification01
+            size={19}
+            color={colors.textMuted}
+            unreadCount={unreadCount}
+            style={{ width: 44, height: 44 }}
+            onPress={() => {
+              try {
+                playTickSound();
+              } catch {}
+              haptics.tap();
+              setNotificationsVisible(true);
+            }}
+          />
+        </View>
 
         {/* Download PWA/App Action */}
         <TouchableOpacity

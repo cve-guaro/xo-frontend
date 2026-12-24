@@ -44,41 +44,38 @@ export default function WalletOverviewSection({
 }: WalletOverviewSectionProps) {
   return (
     <View style={[s.sectionStack, isCompact && s.sectionStackCompact]}>
-      {/* 1. TOP CLEAN BALANCE CARD (Matches img 2 on both Desktop & Mobile) */}
+      {/* 1. TOP CLEAN BALANCE CARD (Eye + Refresh moved into top-right spot) */}
       <View style={[s.compactHeroWrap, !isCompact && s.desktopHeroCard]}>
         <View style={s.compactTopRow}>
+          <Text style={s.compactBalanceLabel}>
+            {isEN ? 'AVAILABLE BALANCE' : 'መጫወቻ ቀሪ ሂሳብ'}
+          </Text>
+
           <View style={s.labelWithUtility}>
-            <Text style={s.compactBalanceLabel}>
-              {isEN ? 'AVAILABLE BALANCE' : 'መጫወቻ ቀሪ ሂሳብ'}
-            </Text>
             <TouchableOpacity
               onPress={onToggleHide}
-              style={s.inlineIconBtn}
+              style={s.topRightIconBtn}
               activeOpacity={0.75}
               accessibilityRole="button"
               accessibilityLabel={isEN ? "Toggle balance visibility" : "ቀሪ ሂሳብ ደብቅ ወይም አሳይ"}
             >
               <Ionicons
                 name={isBalanceHidden ? 'eye-off-outline' : 'eye-outline'}
-                size={15}
+                size={16}
                 color="#94A3B8"
               />
             </TouchableOpacity>
             <TouchableOpacity
               onPress={onRefresh}
-              style={s.inlineIconBtn}
+              style={s.topRightIconBtn}
               activeOpacity={0.75}
               accessibilityRole="button"
               accessibilityLabel={isEN ? "Refresh wallet balance" : "ቀሪ ሂሳብ አድስ"}
             >
               <Animated.View style={{ transform: [{ rotate: walletSpinDeg }] }}>
-                <Ionicons name="refresh" size={14} color="#94A3B8" />
+                <Ionicons name="refresh" size={15} color="#94A3B8" />
               </Animated.View>
             </TouchableOpacity>
-          </View>
-
-          <View style={s.periodBadge}>
-            <Text style={s.periodBadgeText}>{isEN ? 'Live Wallet' : 'ቀጥታ ዋሌት'}</Text>
           </View>
         </View>
 
@@ -124,71 +121,6 @@ export default function WalletOverviewSection({
           </View>
         </View>
       </View>
-
-      {/* 2. MIDDLE BONUS CLAIMING CARD — MATCHING HOME PAGE WELCOME BONUS CARD */}
-      <TouchableOpacity
-        activeOpacity={0.86}
-        onPress={onBonusPress}
-        style={[
-          s.welcomeBannerCard,
-          {
-            borderColor: isBonusClaimed ? 'rgba(148, 163, 184, 0.25)' : 'rgba(245, 182, 66, 0.42)',
-            opacity: isBonusClaimed ? 0.92 : 1,
-          },
-        ]}
-        accessibilityRole="button"
-        accessibilityLabel="Welcome Bonus"
-      >
-        <Image source={welcomeBannerBg} style={[StyleSheet.absoluteFillObject, { opacity: 0.52 }]} resizeMode="cover" />
-        <View style={[StyleSheet.absoluteFillObject, { backgroundColor: 'rgba(10, 13, 20, 0.48)' }]} />
-
-        <View style={s.welcomeLeftCluster}>
-          <Image source={welcomeChestImg} style={s.welcomeChestImg} resizeMode="contain" />
-          <View style={s.welcomeTextCol}>
-            <View style={s.welcomeTitleRow}>
-              <Text style={s.welcomeTitle}>WELCOME BONUS</Text>
-              {!isBonusClaimed && (
-                <View style={s.freeBadge}>
-                  <Text style={s.freeBadgeText}>10 ETB FREE</Text>
-                </View>
-              )}
-              {isBonusClaimed && bonusBalance > 0 && !isBalanceHidden && (
-                <View style={s.bonusBalanceBadge}>
-                  <Text style={s.bonusBalanceBadgeText}>{Number(bonusBalance).toLocaleString()} ETB</Text>
-                </View>
-              )}
-            </View>
-            <Text style={s.welcomeSubtitle} numberOfLines={2}>
-              {isBonusClaimed
-                ? isEN
-                  ? 'You have received your welcome reward'
-                  : 'የመጀመሪያ ቦነስዎን ወስደዋል'
-                : isEN
-                ? 'Claim your free playable gift balance'
-                : 'የነጻ መጫወቻ 10 ብር ቦነስዎን ይውሰዱ'}
-            </Text>
-          </View>
-        </View>
-
-        <View
-          style={[
-            s.claimStatusPill,
-            isBonusClaimed ? s.claimStatusPillDone : s.claimStatusPillReady,
-          ]}
-        >
-          {isBonusClaimed ? (
-            <>
-              <Ionicons name="checkmark-circle" size={14} color="#94A3B8" />
-              <Text style={s.claimStatusDoneText}>{isEN ? 'CLAIMED' : 'ተወስዷል'}</Text>
-            </>
-          ) : (
-            <>
-              <Text style={s.claimStatusReadyText}>{isEN ? 'CLAIM' : 'ውሰድ'}</Text>
-              <Ionicons name="chevron-forward" size={14} color="#F5B642" />
-            </>
-          )}
-        </View>
-      </TouchableOpacity>
     </View>
   );
 }
@@ -242,6 +174,16 @@ const s = StyleSheet.create({
     height: 44,
     marginVertical: -8,
     marginHorizontal: -4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  topRightIconBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
     alignItems: 'center',
     justifyContent: 'center',
   },

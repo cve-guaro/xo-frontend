@@ -5,7 +5,7 @@
 // ────────────────────────────────────────────────────────────────────────────
 import React, { useRef, useEffect, useState, memo } from "react";
 import { View, Animated, Easing, StyleSheet, Text, Platform } from "react-native";
-import Svg, { Circle, Path, G, Rect, Text as SvgText, Defs, RadialGradient, Stop, LinearGradient } from "react-native-svg";
+import Svg, { Circle, Path, G, Rect, Line, Text as SvgText, Defs, RadialGradient, Stop, LinearGradient } from "react-native-svg";
 import { initPinTickAudio, playPinTick, playWhooshSound, startSpinSoundLoop, stopSpinSoundLoop } from "../../lib/pinTickAudio";
 import { useReducedMotion } from "../../lib/motion";
 
@@ -483,6 +483,32 @@ const SpinWheel = memo(function SpinWheel({
               <Stop offset="100%" stopColor="#ef4444" stopOpacity={0} />
             </RadialGradient>
 
+            {/* Arcade Metallic Dark-Navy Bezel + Glowing Crimson LED Bulbs */}
+            <LinearGradient id="arcadeBezelGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <Stop offset="0%" stopColor="#2D3A54" />
+              <Stop offset="45%" stopColor="#161F33" />
+              <Stop offset="100%" stopColor="#0B101D" />
+            </LinearGradient>
+            <RadialGradient id="arcadeLedGrad" cx="35%" cy="35%" r="65%">
+              <Stop offset="0%" stopColor="#FFD6DC" />
+              <Stop offset="55%" stopColor="#FF4D67" />
+              <Stop offset="100%" stopColor="#9F1239" />
+            </RadialGradient>
+            <RadialGradient id="arcadeInnerShadow" cx="50%" cy="50%" r="50%">
+              <Stop offset="76%" stopColor="#000000" stopOpacity={0} />
+              <Stop offset="95%" stopColor="#000000" stopOpacity={0.38} />
+              <Stop offset="100%" stopColor="#000000" stopOpacity={0.68} />
+            </RadialGradient>
+            <LinearGradient id="arcadeWheelGloss" x1="0%" y1="0%" x2="0%" y2="55%">
+              <Stop offset="0%" stopColor="#FFFFFF" stopOpacity={0.20} />
+              <Stop offset="100%" stopColor="#FFFFFF" stopOpacity={0} />
+            </LinearGradient>
+            <RadialGradient id="arcadeCenterHub" cx="35%" cy="25%" r="75%">
+              <Stop offset="0%" stopColor="#182238" />
+              <Stop offset="70%" stopColor="#0E1525" />
+              <Stop offset="100%" stopColor="#070B14" />
+            </RadialGradient>
+
             {/* Per-slice radial gradient matching player's distinct palette */}
             <RadialGradient id="emptySliceGrad" cx="50%" cy="50%" r="50%">
               <Stop offset="15%" stopColor="#080e1c" />
@@ -502,16 +528,18 @@ const SpinWheel = memo(function SpinWheel({
               const pal = getPlayerPalette(player, idx, currentUserId);
               return (
                 <RadialGradient key={`sliceGrad_${idx}`} id={`sliceGrad_${idx}`} cx="50%" cy="50%" r="50%">
-                  <Stop offset="15%" stopColor={pal.dark} />
-                  <Stop offset="65%" stopColor={pal.mid} />
-                  <Stop offset="100%" stopColor={pal.light} />
+                  <Stop offset="10%" stopColor={pal.light} />
+                  <Stop offset="58%" stopColor={pal.mid} />
+                  <Stop offset="100%" stopColor={pal.dark} />
                 </RadialGradient>
               );
             })}
           </Defs>
 
-          {/* Dark Wheel Backing Plate (shows cleanly between slices through the gaps) */}
-          <Circle cx={cx} cy={cy} r={r} fill="#070d1e" stroke="#ca8a04" strokeWidth={1} />
+          {/* Outer Metallic Dark-Navy Bezel + Backing Plate */}
+          <Circle cx={cx} cy={cy} r={r * 1.095} fill="url(#arcadeBezelGrad)" />
+          <Circle cx={cx} cy={cy} r={r * 1.095} fill="none" stroke="rgba(148,163,184,0.22)" strokeWidth={1.2} />
+          <Circle cx={cx} cy={cy} r={r} fill="#0A0D14" />
 
           {/* Slices (Bounded, Separated Slices matching Image 2 Inspiration) */}
           <G>
@@ -696,7 +724,7 @@ const SpinWheel = memo(function SpinWheel({
                       );
                     })()
                   ) : (
-                    /* Rail Mode Clean Geometric Pill & Shadow Typography (progressive detail for narrow slices) */
+                    /* Rail Mode Clean Typography — Name & Amount ONLY (percentages removed per request) */
                     (() => {
                       if (angle < 12) return null;
                       const isTinySlice = angle < 28;
@@ -705,9 +733,8 @@ const SpinWheel = memo(function SpinWheel({
                       const shortName = cleanUsername.length > 8 ? `${cleanUsername.slice(0, 7)}…` : cleanUsername;
                       const labelText = isCompactSlice ? shortName : cleanUsername;
                       const pillW = Math.min(Math.max(labelText.length * 6.2 * wedgeScale + 14, Math.round(44 * wedgeScale)), Math.round((isCompactSlice ? 76 : 98) * wedgeScale));
-                      const stakeFs = Math.min(size * 0.044, 14.5);
-                      const nameFs = Math.min(size * (isCompactSlice ? 0.028 : 0.034), isCompactSlice ? 9.5 : 11.5);
-                      const pctFs = Math.min(size * (isTinySlice ? 0.029 : 0.032), isTinySlice ? 9.5 : 11);
+                      const stakeFs = Math.min(size * (isTinySlice ? 0.030 : isCompactSlice ? 0.033 : 0.044), isTinySlice ? 9.5 : isCompactSlice ? 10.5 : 14);
+                      const nameFs = Math.min(size * (isCompactSlice ? 0.028 : 0.034), isCompactSlice ? 9.5 : 11);
                       if (isTinySlice) {
                         return (
                           <G transform={`translate(${centerPos.x}, ${centerPos.y}) rotate(${rot})`}>
@@ -723,13 +750,13 @@ const SpinWheel = memo(function SpinWheel({
                               x={0}
                               y={0}
                               fill="#ffffff"
-                              fontSize={pctFs}
+                              fontSize={stakeFs}
                               fontWeight="800"
-                              fontFamily="'Plus Jakarta Sans', 'Inter', system-ui, sans-serif"
+                              fontFamily="'Lexend', 'Inter', system-ui, sans-serif"
                               textAnchor="middle"
                               alignmentBaseline="central"
                             >
-                              {percentStr}
+                              {rawStake}
                             </SvgText>
                           </G>
                         );
@@ -745,39 +772,39 @@ const SpinWheel = memo(function SpinWheel({
                                 strokeWidth={0.8}
                               />
                             )}
+                            <SvgText
+                              x={0}
+                              y={-9}
+                              fill="#ffffff"
+                              fontSize={stakeFs}
+                              fontWeight="800"
+                              fontFamily="'Lexend', 'Inter', system-ui, sans-serif"
+                              textAnchor="middle"
+                              alignmentBaseline="central"
+                            >
+                              {rawStake} ETB
+                            </SvgText>
                             <Rect
                               x={-pillW / 2}
-                              y={-12}
+                              y={2}
                               width={pillW}
                               height={15}
                               rx={7.5}
-                              fill="rgba(7, 11, 24, 0.72)"
+                              fill="rgba(10, 13, 20, 0.78)"
                               stroke="rgba(255, 255, 255, 0.16)"
                               strokeWidth={0.8}
                             />
                             <SvgText
                               x={0}
-                              y={-4.5}
+                              y={9.5}
                               fill="#ffffff"
                               fontSize={nameFs}
                               fontWeight="700"
-                              fontFamily="'Plus Jakarta Sans', 'Inter', system-ui, sans-serif"
+                              fontFamily="'Inter', system-ui, sans-serif"
                               textAnchor="middle"
                               alignmentBaseline="central"
                             >
                               {labelText}
-                            </SvgText>
-                            <SvgText
-                              x={0}
-                              y={11}
-                              fill="#fde047"
-                              fontSize={pctFs}
-                              fontWeight="800"
-                              fontFamily="'Plus Jakarta Sans', 'Inter', system-ui, sans-serif"
-                              textAnchor="middle"
-                              alignmentBaseline="central"
-                            >
-                              {percentStr}
                             </SvgText>
                           </G>
                         );
@@ -795,11 +822,11 @@ const SpinWheel = memo(function SpinWheel({
 
                           <SvgText
                             x={0.8}
-                            y={-15.2}
+                            y={-9.2}
                             fill="rgba(0, 0, 0, 0.55)"
                             fontSize={stakeFs}
                             fontWeight="900"
-                            fontFamily="'Plus Jakarta Sans', 'Inter', system-ui, sans-serif"
+                            fontFamily="'Lexend', 'Inter', system-ui, sans-serif"
                             textAnchor="middle"
                             alignmentBaseline="central"
                           >
@@ -807,65 +834,40 @@ const SpinWheel = memo(function SpinWheel({
                           </SvgText>
                           <SvgText
                             x={0}
-                            y={-16}
+                            y={-10}
                             fill="#ffffff"
                             fontSize={stakeFs}
                             fontWeight="900"
-                            fontFamily="'Plus Jakarta Sans', 'Inter', system-ui, sans-serif"
+                            fontFamily="'Lexend', 'Inter', system-ui, sans-serif"
                             textAnchor="middle"
                             alignmentBaseline="central"
                           >
                             {rawStake} ETB
                           </SvgText>
 
-                          {/* Username inside crisp dark pill */}
+                          {/* Username inside crisp dark-navy pill */}
                           <Rect
                             x={-pillW / 2}
-                            y={-6}
+                            y={2}
                             width={pillW}
-                            height={16}
-                            rx={8}
-                            fill="rgba(7, 11, 24, 0.68)"
+                            height={17}
+                            rx={8.5}
+                            fill="rgba(10, 13, 20, 0.80)"
                             stroke="rgba(255, 255, 255, 0.18)"
                             strokeWidth={0.8}
                           />
                           <SvgText
                             x={0}
-                            y={2.2}
+                            y={10.5}
                             fill="#ffffff"
                             fontSize={nameFs}
                             fontWeight="700"
-                            fontFamily="'Plus Jakarta Sans', 'Inter', system-ui, sans-serif"
+                            fontFamily="'Inter', system-ui, sans-serif"
                             textAnchor="middle"
                             alignmentBaseline="central"
                             letterSpacing={0.2}
                           >
                             {cleanUsername}
-                          </SvgText>
-
-                          <SvgText
-                            x={0.6}
-                            y={18.6}
-                            fill="rgba(0, 0, 0, 0.65)"
-                            fontSize={pctFs}
-                            fontWeight="800"
-                            fontFamily="'Plus Jakarta Sans', 'Inter', system-ui, sans-serif"
-                            textAnchor="middle"
-                            alignmentBaseline="central"
-                          >
-                            {percentStr}
-                          </SvgText>
-                          <SvgText
-                            x={0}
-                            y={18}
-                            fill="#fde047"
-                            fontSize={pctFs}
-                            fontWeight="800"
-                            fontFamily="'Plus Jakarta Sans', 'Inter', system-ui, sans-serif"
-                            textAnchor="middle"
-                            alignmentBaseline="central"
-                          >
-                            {percentStr}
                           </SvgText>
                         </G>
                       );
@@ -876,178 +878,152 @@ const SpinWheel = memo(function SpinWheel({
             })}
           </G>
 
-          {/* Outer Bezel Rim */}
-          {is5Player ? (
-            <>
-              {/* Clean, Restrained Amber Outer Wheel Bezel */}
-              <Circle cx={cx} cy={cy} r={r} stroke="#ca8a04" strokeWidth={2} fill="none" />
-              <Circle cx={cx} cy={cy} r={r * 1.035} stroke="#1e293b" strokeWidth={size * 0.025} fill="none" />
-              <Circle cx={cx} cy={cy} r={r * 1.05} stroke="#ca8a04" strokeWidth={1.2} fill="none" />
-            </>
-          ) : (
-            <>
-              {/* Rail Spin: Clean Red Outer Perimeter Rim + Sleek Slate Ring + White Pins */}
-              <Circle cx={cx} cy={cy} r={r} stroke="#ef4444" strokeWidth={2} fill="none" />
-              <Circle cx={cx} cy={cy} r={r * 1.04} stroke="#0f172a" strokeWidth={size * 0.04} fill="none" />
-              <Circle cx={cx} cy={cy} r={r * 1.065} stroke="#ef4444" strokeWidth={1.5} fill="none" />
-              <G>
-                {Array.from({ length: 24 }).map((_, i) => {
-                  const angle = i * (360 / 24);
-                  const pos = polarToCartesian(cx, cy, r * 1.04, angle);
-                  return (
-                    <Circle
-                      key={`pin_${i}`}
-                      cx={pos.x}
-                      cy={pos.y}
-                      r={Math.max(size * 0.009, 2.5)}
-                      fill="#ffffff"
-                      stroke="#0f172a"
-                      strokeWidth={0.5}
-                    />
-                  );
-                })}
+          {/* Recessed Inner Vignette, Top Gloss & 3D Metallic Beveled Dividers */}
+          <Circle cx={cx} cy={cy} r={r} fill="url(#arcadeInnerShadow)" />
+          <Circle cx={cx} cy={cy} r={r * 0.99} fill="url(#arcadeWheelGloss)" />
+          {activePlayers.length > 1 && slices.map(({ idx, startAngle }) => {
+            const pEdge = polarToCartesian(cx, cy, r, startAngle);
+            const pRivet = polarToCartesian(cx, cy, r * 0.97, startAngle);
+            return (
+              <G key={`spoke_${idx}`}>
+                <Line x1={cx} y1={cy} x2={pEdge.x} y2={pEdge.y} stroke="#0A0D14" strokeWidth={5.2} strokeLinecap="round" />
+                <Line x1={cx} y1={cy} x2={pEdge.x} y2={pEdge.y} stroke="#94A3B8" strokeWidth={2.2} strokeLinecap="round" />
+                <Line x1={cx} y1={cy} x2={pEdge.x} y2={pEdge.y} stroke="#FFFFFF" strokeOpacity={0.5} strokeWidth={0.8} strokeLinecap="round" />
+                <Circle cx={pRivet.x} cy={pRivet.y} r={Math.max(size * 0.015, 3.5)} fill="#141B2D" stroke="#CBD5E1" strokeWidth={1.2} />
               </G>
-            </>
-          )}
+            );
+          })}
+
+          {/* 24 Glowing Crimson LED Bulbs around the Metallic Dark-Navy Bezel */}
+          <Circle cx={cx} cy={cy} r={r} stroke="#0A0D14" strokeWidth={2.2} fill="none" />
+          <G>
+            {Array.from({ length: 24 }).map((_, i) => {
+              const angle = i * (360 / 24);
+              const pos = polarToCartesian(cx, cy, r * 1.05, angle);
+              const bulbR = Math.max(size * 0.013, 3.2);
+              return (
+                <G key={`led_${i}`}>
+                  <Circle
+                    cx={pos.x}
+                    cy={pos.y}
+                    r={bulbR * 1.75}
+                    fill="#FF4D67"
+                    opacity={0.28}
+                  />
+                  <Circle
+                    cx={pos.x}
+                    cy={pos.y}
+                    r={bulbR}
+                    fill="url(#arcadeLedGrad)"
+                    stroke="#9F1239"
+                    strokeWidth={0.7}
+                  />
+                </G>
+              );
+            })}
+          </G>
 
         </Svg>
       </Animated.View>
 
-      {/* Center Circular Disc Hub with Live Countdown OR Champion Winner Celebration Disc */}
+      {/* Glossy Arcade Center Hub Disc (both Real & 5P Spin) */}
       <View style={[StyleSheet.absoluteFillObject, { pointerEvents: "none", zIndex: 6, alignItems: "center", justifyContent: "center" }]} pointerEvents="none">
         {(() => {
-          const hubRadius = Math.max(r * 0.42, 44);
+          const hubRadius = Math.max(r * 0.34, 34);
+          const hubStroke = "#FF4D67";
 
           return (
             <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
               <Defs>
-                <LinearGradient id="hubGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <Stop offset="0%" stopColor="#fef08a" />
-                  <Stop offset="30%" stopColor="#facc15" />
-                  <Stop offset="70%" stopColor="#ca8a04" />
-                  <Stop offset="100%" stopColor="#78350f" />
-                </LinearGradient>
+                <RadialGradient id="hubRimGlow" cx="50%" cy="50%" r="50%">
+                  <Stop offset="60%" stopColor={hubStroke} stopOpacity={0.35} />
+                  <Stop offset="100%" stopColor={hubStroke} stopOpacity={0} />
+                </RadialGradient>
               </Defs>
 
-              {/* ── CONDITIONAL CENTER HUB: 5-PLAYER LUXURY ROULETTE DISC VS RAIL STADIUM PILL ── */}
+              <Circle cx={cx} cy={cy} r={hubRadius * 1.32} fill="url(#hubRimGlow)" />
+              <Circle cx={cx} cy={cy} r={hubRadius} fill="url(#arcadeCenterHub)" stroke={hubStroke} strokeWidth={3} />
+
               {is5Player ? (
-                <G>
-                  {/* Clean Dark Obsidian Disc with Restrained Amber Rim */}
-                  <Circle cx={cx} cy={cy} r={hubRadius} fill="#090e1a" stroke="#ca8a04" strokeWidth={2} />
-
-                  {/* Center Hub Status Display */}
-                  {isSpinning || status === "spinning" ? (
+                isSpinning || status === "spinning" ? (
+                  <SvgText
+                    x={cx}
+                    y={cy}
+                    fill="#FF667D"
+                    fontSize={Math.max(hubRadius * 0.34, 13)}
+                    fontWeight="800"
+                    fontFamily="'Lexend', 'Inter', sans-serif"
+                    textAnchor="middle"
+                    alignmentBaseline="central"
+                    letterSpacing={0.8}
+                  >
+                    SPIN!
+                  </SvgText>
+                ) : status === "locked" ? (
+                  <SvgText
+                    x={cx}
+                    y={cy}
+                    fill="#10B981"
+                    fontSize={Math.max(hubRadius * 0.30, 12)}
+                    fontWeight="800"
+                    fontFamily="'Lexend', 'Inter', sans-serif"
+                    textAnchor="middle"
+                    alignmentBaseline="central"
+                  >
+                    LOCKED
+                  </SvgText>
+                ) : (
+                  <G>
                     <SvgText
                       x={cx}
-                      y={cy}
-                      fill="#fde047"
-                      fontSize={Math.max(hubRadius * 0.34, 15)}
-                      fontWeight="900"
-                      fontFamily="Space Grotesk, Inter, sans-serif"
+                      y={cy - 7}
+                      fill="#FFFFFF"
+                      fontSize={Math.max(hubRadius * 0.24, 9.5)}
+                      fontWeight="800"
+                      fontFamily="'Lexend', 'Inter', sans-serif"
                       textAnchor="middle"
                       alignmentBaseline="central"
-                      letterSpacing={1.2}
+                      letterSpacing={0.6}
                     >
-                      SPINNING
+                      5-PLAYER
                     </SvgText>
-                  ) : status === "locked" ? (
                     <SvgText
                       x={cx}
-                      y={cy}
-                      fill="#22c55e"
-                      fontSize={Math.max(hubRadius * 0.34, 15)}
-                      fontWeight="900"
-                      fontFamily="Space Grotesk, Inter, sans-serif"
+                      y={cy + 8}
+                      fill="#FF667D"
+                      fontSize={Math.max(hubRadius * 0.27, 11)}
+                      fontWeight="800"
+                      fontFamily="'Lexend', 'Inter', sans-serif"
                       textAnchor="middle"
                       alignmentBaseline="central"
-                      letterSpacing={1.2}
                     >
-                      LOCKED
+                      {totalStake > 0 ? `${totalStake} ETB` : `${activePlayers.length}/5`}
                     </SvgText>
-                  ) : (
-                    <G>
-                      {/* 5-PLAYER dynamic hub */}
-                      <SvgText
-                        x={cx}
-                        y={cy - 8}
-                        fill="#ffffff"
-                        fontSize={Math.max(hubRadius * 0.25, 11)}
-                        fontWeight="800"
-                        fontFamily="Space Grotesk, Inter, sans-serif"
-                        textAnchor="middle"
-                        alignmentBaseline="central"
-                        letterSpacing={1}
-                      >
-                        5-PLAYER
-                      </SvgText>
-                      <SvgText
-                        x={cx}
-                        y={cy + 9}
-                        fill="#fde047"
-                        fontSize={Math.max(hubRadius * 0.27, 12)}
-                        fontWeight="900"
-                        fontFamily="Space Grotesk, Inter, sans-serif"
-                        textAnchor="middle"
-                        alignmentBaseline="central"
-                      >
-                        {totalStake > 0 ? `${totalStake} ETB` : `${activePlayers.length}/5 SEATS`}
-                      </SvgText>
-                    </G>
-                  )}
-                </G>
+                  </G>
+                )
               ) : (
-                /* Rail Spin: Sleek Obsidian Center Badge with Crimson Precision Ring */
                 (() => {
-                  const pillW = Math.max(r * 0.86, 108);
-                  const pillH = Math.max(r * 0.42, 44);
-                  const pillX = cx - pillW / 2;
-                  const pillY = cy - pillH / 2;
-                  const pillR = pillH / 2;
-
                   const rawText = isSpinning || status === "spinning"
                     ? "SPIN!"
                     : status === "locked"
                     ? "00:00"
                     : countdownText || (countdown !== undefined ? `00:${String(countdown).padStart(2, "0")}` : "00:11");
-                  
                   const isWaiting = rawText === "WAITING" || rawText.includes("WAIT");
-                  const displayStr = isWaiting ? "WAITING" : rawText;
-                  const isLong = displayStr.length > 5;
-
+                  const displayStr = isWaiting ? "WAIT" : rawText;
                   return (
-                    <G>
-                      <Rect
-                        x={pillX - 8}
-                        y={pillY - 8}
-                        width={pillW + 16}
-                        height={pillH + 16}
-                        rx={pillR + 8}
-                        fill="url(#redPillGlow)"
-                      />
-                      <Rect
-                        x={pillX}
-                        y={pillY}
-                        width={pillW}
-                        height={pillH}
-                        rx={pillR}
-                        fill="url(#redPillGrad)"
-                        stroke="#ef4444"
-                        strokeWidth={2}
-                      />
-                      <SvgText
-                        x={cx}
-                        y={cy + 1}
-                        fill={isLong ? "#f87171" : "#ffffff"}
-                        fontSize={isLong ? Math.max(pillH * 0.30, 11.5) : Math.max(pillH * 0.48, 18)}
-                        fontWeight="900"
-                        fontFamily="Space Grotesk, Inter, sans-serif"
-                        textAnchor="middle"
-                        alignmentBaseline="central"
-                        letterSpacing={isLong ? 1.4 : 1}
-                      >
-                        {displayStr}
-                      </SvgText>
-                    </G>
+                    <SvgText
+                      x={cx}
+                      y={cy + 1}
+                      fill={isSpinning || status === "spinning" ? "#FF667D" : "#FFFFFF"}
+                      fontSize={Math.max(hubRadius * 0.44, 15)}
+                      fontWeight="800"
+                      fontFamily="'Lexend', 'Inter', sans-serif"
+                      textAnchor="middle"
+                      alignmentBaseline="central"
+                      letterSpacing={0.4}
+                    >
+                      {displayStr}
+                    </SvgText>
                   );
                 })()
               )}
@@ -1056,7 +1032,7 @@ const SpinWheel = memo(function SpinWheel({
         })()}
       </View>
 
-      {/* Needle Pointer with Physical Ticker Flick */}
+      {/* Arcade Shield Top Pointer with Glowing Gem */}
       <Animated.View
         style={[
           StyleSheet.absoluteFillObject,
@@ -1078,35 +1054,24 @@ const SpinWheel = memo(function SpinWheel({
         pointerEvents="none"
       >
         <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-          <Defs>
-            <LinearGradient id="redPointerGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-              <Stop offset="0%" stopColor="#f87171" />
-              <Stop offset="40%" stopColor="#ef4444" />
-              <Stop offset="80%" stopColor="#dc2626" />
-              <Stop offset="100%" stopColor="#991b1b" />
-            </LinearGradient>
-            <LinearGradient id="goldPointerGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-              <Stop offset="0%" stopColor="#fef08a" />
-              <Stop offset="40%" stopColor="#f59e0b" />
-              <Stop offset="80%" stopColor="#d97706" />
-              <Stop offset="100%" stopColor="#78350f" />
-            </LinearGradient>
-          </Defs>
-          <G>
-            {/* Main Outer Pointer (Red in Rail Mode, Gold in 5-Player Mode) */}
-            <Path
-              d={`M ${cx - size * 0.052} ${cy - r * 1.07} L ${cx + size * 0.052} ${cy - r * 1.07} L ${cx} ${cy - r * 0.88} Z`}
-              fill={is5Player ? "url(#goldPointerGrad)" : "url(#redPointerGrad)"}
-              stroke={is5Player ? "#ca8a04" : "#7f1d1d"}
-              strokeWidth={2}
-            />
-            {/* Inner Highlight Triangle */}
-            <Path
-              d={`M ${cx - size * 0.024} ${cy - r * 1.05} L ${cx + size * 0.024} ${cy - r * 1.05} L ${cx} ${cy - r * 0.94} Z`}
-              fill="#ffffff"
-              opacity={is5Player ? 0.85 : 0.45}
-            />
-          </G>
+          {(() => {
+            const pScale = size / 276;
+            const pw = 34 * pScale;
+            const px = cx - pw / 2;
+            const py = Math.max(0, cy - r * 1.12);
+            const strokeCol = "#FF4D67";
+            return (
+              <G transform={`translate(${px}, ${py}) scale(${pScale})`}>
+                <Path
+                  d="M17 34L3 14V4C3 2.34315 4.34315 1 6 1H28C29.6569 1 31 2.34315 31 4V14L17 34Z"
+                  fill="#141B2D"
+                  stroke={strokeCol}
+                  strokeWidth={2.5}
+                />
+                <Circle cx={17} cy={12} r={4.5} fill={strokeCol} />
+              </G>
+            );
+          })()}
         </Svg>
       </Animated.View>
     </View>

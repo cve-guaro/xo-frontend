@@ -130,16 +130,19 @@ export const StrikeCountNumber: React.FC<{ value: number | null; handWidth: numb
 
   if (value === null) return null;
 
-  const leftPos = isDesktop ? Math.max(24, width / 2 - handWidth / 2 - 96) : Math.max(66, width * 0.14);
-
   return (
     <Animated.Text
       pointerEvents="none"
       style={[
         styles.strikeNumber,
         {
-          left: leftPos,
-          fontSize: isDesktop ? 96 : 76,
+          position: 'relative',
+          left: undefined,
+          textAlign: 'center',
+          fontSize: isDesktop ? 92 : 74,
+          textShadowColor: 'rgba(4, 7, 20, 0.85)',
+          textShadowOffset: { width: 0, height: 4 },
+          textShadowRadius: 16,
           transform: [{ scale: popAnim }],
         },
       ]}

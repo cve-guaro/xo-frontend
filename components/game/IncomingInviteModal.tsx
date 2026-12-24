@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, Modal, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { RpsBattleIcon, XoBattleIcon } from '../gameplay/GameQuickIcons';
 import { useAuth } from '../../context/authContext';
 import { playTickSound } from '../../lib/pinTickAudio';
 import { haptics } from '../../lib/haptcs';
@@ -60,11 +61,7 @@ export default function IncomingInviteModal({ invite, onAccept, onDecline }: Pro
               <Text style={s.challengerInitial}>{initial}</Text>
             </View>
             <View style={s.gameAvatar}>
-              <Ionicons
-                name={isRps ? 'hand-right-outline' : 'grid-outline'}
-                size={18}
-                color={colors.primary}
-              />
+              {isRps ? <RpsBattleIcon size={20} active /> : <XoBattleIcon size={18} active />}
             </View>
           </View>
 
