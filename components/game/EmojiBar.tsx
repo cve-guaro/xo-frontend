@@ -302,8 +302,8 @@ export default function EmojiBar({
         );
       })}
 
-      {/* Cooldown Sweep Bar along bottom edge */}
-      {cooldown && (
+      {/* Clean Cooldown Sweep Bar (only on horizontal bar; vertical uses subtle button dim) */}
+      {cooldown && !vertical && (
         <View pointerEvents="none" style={styles.cooldownTrack}>
           <Animated.View
             style={[
@@ -482,45 +482,25 @@ export const FloatingEmojiReaction: React.FC<FloatingEmojiReactionProps> = ({
         />
       )}
 
-      <View
-        style={[
-          styles.reactionPill,
-          {
-            borderColor: toneColor,
-            backgroundColor: 'rgba(13, 17, 34, 0.94)',
-            ...(Platform.OS === 'web'
-              ? ({ boxShadow: `0 6px 24px ${tintBg}, 0 0 14px ${tintBg}` } as any)
-              : {
-                  shadowColor: toneColor,
-                  shadowOffset: { width: 0, height: 4 },
-                  shadowOpacity: 0.35,
-                  shadowRadius: 12,
-                  elevation: 10,
-                }),
-          },
-        ]}
+      {/* Pure floating emoji only — direction & team ring communicate sender cleanly */}
+      <Animated.View
+        style={{
+          alignItems: 'center',
+          justifyContent: 'center',
+          transform: [{ rotate: emojiRotate }],
+        }}
       >
-        <View style={[styles.reactionEmojiBadge, { backgroundColor: tintBg }]}>
-          <Animated.View style={{ transform: [{ rotate: emojiRotate }] }}>
-            {gifUri ? (
-              <Image
-                source={{ uri: gifUri }}
-                style={{ width: 28, height: 28 }}
-                resizeMode="contain"
-                onError={() => setGifFailed(true)}
-              />
-            ) : (
-              <Text style={styles.reactionEmojiGlyph}>{reaction.emoji}</Text>
-            )}
-          </Animated.View>
-        </View>
-        <View style={styles.reactionMeta}>
-          <View style={[styles.reactionDot, { backgroundColor: toneColor }]} />
-          <Text style={styles.reactionSender} numberOfLines={1}>
-            {senderLabel}
-          </Text>
-        </View>
-      </View>
+        {gifUri ? (
+          <Image
+            source={{ uri: gifUri }}
+            style={{ width: 42, height: 42 }}
+            resizeMode="contain"
+            onError={() => setGifFailed(true)}
+          />
+        ) : (
+          <Text style={{ fontSize: 40, lineHeight: 46 }}>{reaction.emoji}</Text>
+        )}
+      </Animated.View>
     </Animated.View>
   );
 };

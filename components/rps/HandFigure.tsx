@@ -284,41 +284,40 @@ export const HandFigure = memo(function HandFigure({
       return () => pulse.stop();
     }
 
+    // Crisp, fast, side-to-side escalating 3-beat hand shake (no sluggish vertical up/down pumping)
     const beatConfigs = [
-      { dist: 24, tilt: 5.5, sway: 4, pullMs: 280, slamMs: 145, hangMs: 70, settleMs: 410, glow: 0.58, punchScale: 1.05 },
-      { dist: 34, tilt: 7.2, sway: -5, pullMs: 260, slamMs: 130, hangMs: 65, settleMs: 390, glow: 0.72, punchScale: 1.08 },
-      { dist: 48, tilt: 9.5, sway: 7, pullMs: 260, slamMs: 115, hangMs: 85, settleMs: 420, glow: 0.90, punchScale: 1.12 },
+      { sway: 22, tilt: 7, bob: 4, swingMs: 135, returnMs: 150, glow: 0.45, punchScale: 1.04 },
+      { sway: 32, tilt: 9.5, bob: 6, swingMs: 125, returnMs: 140, glow: 0.62, punchScale: 1.06 },
+      { sway: 40, tilt: 12, bob: 8, swingMs: 115, returnMs: 155, glow: 0.80, punchScale: 1.09 },
     ];
 
     const beats = beatConfigs.map((cfg) =>
       Animated.sequence([
-        // Wind-up cocking wrist back with subtle lateral torque
+        // Snap left with wrist pivot
         Animated.parallel([
-          Animated.timing(motionY, { toValue: -toward * cfg.dist * 0.92, duration: cfg.pullMs, easing: Easing.out(Easing.cubic), useNativeDriver: useNative }),
-          Animated.timing(motionX, { toValue: -toward * cfg.sway, duration: cfg.pullMs, easing: Easing.out(Easing.quad), useNativeDriver: useNative }),
-          Animated.timing(motionRot, { toValue: -toward * cfg.tilt * 0.85, duration: cfg.pullMs, easing: Easing.out(Easing.cubic), useNativeDriver: useNative }),
-          Animated.timing(squeezeScale, { toValue: 0.93, duration: cfg.pullMs, easing: Easing.out(Easing.quad), useNativeDriver: useNative }),
+          Animated.timing(motionX, { toValue: -toward * cfg.sway, duration: cfg.swingMs, easing: Easing.out(Easing.cubic), useNativeDriver: useNative }),
+          Animated.timing(motionY, { toValue: toward * cfg.bob, duration: cfg.swingMs, easing: Easing.out(Easing.quad), useNativeDriver: useNative }),
+          Animated.timing(motionRot, { toValue: -toward * cfg.tilt, duration: cfg.swingMs, easing: Easing.out(Easing.cubic), useNativeDriver: useNative }),
+          Animated.timing(squeezeScale, { toValue: cfg.punchScale, duration: cfg.swingMs, easing: Easing.out(Easing.quad), useNativeDriver: useNative }),
         ]),
-        // Brief apex hang before throw
-        Animated.delay(cfg.hangMs),
-        // Accelerating wrist-snap slam forward
+        // Snap right across center with opposite wrist pivot
         Animated.parallel([
-          Animated.timing(motionY, { toValue: toward * cfg.dist, duration: cfg.slamMs, easing: Easing.in(Easing.cubic), useNativeDriver: useNative }),
-          Animated.timing(motionX, { toValue: toward * (cfg.sway * 0.55), duration: cfg.slamMs, easing: Easing.in(Easing.quad), useNativeDriver: useNative }),
-          Animated.timing(motionRot, { toValue: toward * cfg.tilt, duration: cfg.slamMs, easing: Easing.in(Easing.cubic), useNativeDriver: useNative }),
-          Animated.timing(squeezeScale, { toValue: cfg.punchScale, duration: cfg.slamMs, easing: Easing.out(Easing.quad), useNativeDriver: useNative }),
+          Animated.timing(motionX, { toValue: toward * cfg.sway, duration: cfg.swingMs + 30, easing: Easing.inOut(Easing.cubic), useNativeDriver: useNative }),
+          Animated.timing(motionY, { toValue: -toward * (cfg.bob * 0.5), duration: cfg.swingMs + 30, easing: Easing.inOut(Easing.quad), useNativeDriver: useNative }),
+          Animated.timing(motionRot, { toValue: toward * cfg.tilt, duration: cfg.swingMs + 30, easing: Easing.inOut(Easing.cubic), useNativeDriver: useNative }),
           Animated.sequence([
-            Animated.timing(impactGlowOpacity, { toValue: cfg.glow, duration: 55, useNativeDriver: useNative }),
-            Animated.timing(impactGlowOpacity, { toValue: 0, duration: 180, useNativeDriver: useNative }),
+            Animated.timing(impactGlowOpacity, { toValue: cfg.glow, duration: 50, useNativeDriver: useNative }),
+            Animated.timing(impactGlowOpacity, { toValue: 0, duration: 130, useNativeDriver: useNative }),
           ]),
         ]),
-        // Elastic forearm recoil & settle
+        // Quick elastic recoil back to center
         Animated.parallel([
-          Animated.timing(motionY, { toValue: 0, duration: cfg.settleMs, easing: Easing.out(Easing.back(1.25)), useNativeDriver: useNative }),
-          Animated.timing(motionX, { toValue: 0, duration: cfg.settleMs, easing: Easing.out(Easing.cubic), useNativeDriver: useNative }),
-          Animated.timing(motionRot, { toValue: 0, duration: cfg.settleMs, easing: Easing.out(Easing.back(1.15)), useNativeDriver: useNative }),
-          Animated.timing(squeezeScale, { toValue: 1, duration: Math.round(cfg.settleMs * 0.72), easing: Easing.out(Easing.cubic), useNativeDriver: useNative }),
+          Animated.timing(motionX, { toValue: 0, duration: cfg.returnMs, easing: Easing.out(Easing.back(1.2)), useNativeDriver: useNative }),
+          Animated.timing(motionY, { toValue: 0, duration: cfg.returnMs, easing: Easing.out(Easing.cubic), useNativeDriver: useNative }),
+          Animated.timing(motionRot, { toValue: 0, duration: cfg.returnMs, easing: Easing.out(Easing.back(1.1)), useNativeDriver: useNative }),
+          Animated.timing(squeezeScale, { toValue: 1, duration: cfg.returnMs, easing: Easing.out(Easing.cubic), useNativeDriver: useNative }),
         ]),
+        Animated.delay(55),
       ])
     );
 
@@ -379,17 +378,17 @@ export const HandFigure = memo(function HandFigure({
   const rockZoom = isFistOrRock ? 1.12 : 1;
 
   const rotDeg = motionRot.interpolate({
-    inputRange: [-12, 12],
-    outputRange: ['-12deg', '12deg'],
+    inputRange: [-15, 15],
+    outputRange: ['-15deg', '15deg'],
   });
 
   const rimGlowOpacity = isWinner ? 1 : isDraw ? 0.45 : 0;
-  const webGlowStyle =
+  // GPU-only compositor hints on web (removed expensive per-frame CSS drop-shadow; sprites already have baked neon glow)
+  const webGpuStyle =
     Platform.OS === 'web'
       ? ({
-          filter: isWinner
-            ? `drop-shadow(0 0 10px ${rimColor}) drop-shadow(0 0 28px ${rimColor}66)`
-            : `drop-shadow(0 0 14px ${rimColor}44)`,
+          willChange: 'transform, opacity',
+          backfaceVisibility: 'hidden',
         } as any)
       : {};
 
@@ -398,6 +397,7 @@ export const HandFigure = memo(function HandFigure({
       pointerEvents="none"
       style={[
         styles.figureWrap,
+        webGpuStyle,
         {
           width: handWidth,
           height: handHeight,
@@ -480,7 +480,6 @@ export const HandFigure = memo(function HandFigure({
             transform: [{ scale: rockZoom }],
           },
           Platform.OS === 'web' ? ({ transformOrigin: '50% 80%' } as any) : null,
-          webGlowStyle,
         ]}
       >
         <Image

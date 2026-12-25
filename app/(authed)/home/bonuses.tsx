@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   StyleSheet,
   Platform,
+  useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialIcons, Ionicons } from "@expo/vector-icons";
@@ -19,10 +20,13 @@ import { API_URL } from "../../../config";
 import { haptics } from "../../../lib/haptcs";
 import { playTickSound, playNotificationChime } from "../../../lib/pinTickAudio";
 import WelcomeBonusModal from "../../../components/WelcomeBonusModal";
+import DesktopPageShell from "../../../components/game/DesktopPageShell";
 
 export default function BonusCollectorPage() {
   const router = useRouter();
-  const { user, token, language, refreshProfile } = useAuth();
+  const { width } = useWindowDimensions();
+  const isDesktop = Platform.OS === "web" && width >= 900;
+  const { user, token, language, switchLanguage, refreshProfile } = useAuth();
   const toast = useToast();
   const isEN = language !== "am";
 
@@ -104,27 +108,29 @@ export default function BonusCollectorPage() {
     }
   };
 
-  return (
+  const pageContent = (
     <View style={s.root}>
-      <SafeAreaView style={{ flex: 1 }} edges={["top", "left", "right"]}>
-        {/* Header */}
-        <View style={s.header}>
-          <TouchableOpacity
-            onPress={() => {
-              haptics.tap();
-              playTickSound();
-              router.replace("/(authed)/home/gameplay" as any);
-            }}
-            style={s.backBtn}
-            activeOpacity={0.8}
-            accessibilityRole="button"
-            accessibilityLabel={isEN ? "Back to home" : "ወደ መነሻ ተመለስ"}
-          >
-            <MaterialIcons name="arrow-back" size={20} color="#F1F5F9" />
-          </TouchableOpacity>
-          <Text style={s.headerTitle}>{isEN ? "Bonus Collector" : "የቦነስ መሰብሰቢያ"}</Text>
-          <View style={{ width: 44 }} />
-        </View>
+      <SafeAreaView style={{ flex: 1 }} edges={isDesktop ? [] : ["top", "left", "right"]}>
+        {/* Header (shown on mobile; desktop uses DesktopPageShell top bar) */}
+        {!isDesktop && (
+          <View style={s.header}>
+            <TouchableOpacity
+              onPress={() => {
+                haptics.tap();
+                playTickSound();
+                router.replace("/(authed)/home/gameplay" as any);
+              }}
+              style={s.backBtn}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel={isEN ? "Back to home" : "ወደ መነሻ ተመለስ"}
+            >
+              <MaterialIcons name="arrow-back" size={20} color="#F1F5F9" />
+            </TouchableOpacity>
+            <Text style={s.headerTitle}>{isEN ? "Bonus Collector" : "የቦነስ መሰብሰቢያ"}</Text>
+            <View style={{ width: 44 }} />
+          </View>
+        )}
 
         <ScrollView
           showsVerticalScrollIndicator={false}
@@ -280,6 +286,24 @@ export default function BonusCollectorPage() {
       </SafeAreaView>
     </View>
   );
+
+  if (isDesktop) {
+    return (
+      <DesktopPageShell
+        currentScreen="home"
+        user={user}
+        balance={Number(user?.available_balance || 0)}
+        language={language}
+        handleLanguageToggle={switchLanguage}
+        refreshProfile={refreshProfile}
+        router={router}
+      >
+        {pageContent}
+      </DesktopPageShell>
+    );
+  }
+
+  return pageContent;
 }
 
 const s = StyleSheet.create({

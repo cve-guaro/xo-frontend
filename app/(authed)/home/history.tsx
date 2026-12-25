@@ -28,6 +28,7 @@ import { WebPressable } from "../../../components/WebPressable";
 import { WebDepositModal, WebWithdrawModal } from "../../../components/WebModals";
 import ProfileEditModal from "../../../components/ProfileEditModal";
 import DesktopHeader from "../../../components/game/DesktopHeader";
+import { RealSpinIcon, FivePlayerSpinIcon, XoBattleIcon, RpsBattleIcon } from "../../../components/gameplay/GameQuickIcons";
 import DesktopSidebar from "../../../components/game/DesktopSidebar";
 import DesktopPageShell from "../../../components/game/DesktopPageShell";
 import ReferralModal from "../../../components/ReferralModal";
@@ -912,16 +913,27 @@ export default function GamesHistory() {
                                 <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1, minWidth: 0 }}>
                                   <View
                                     style={{
-                                      width: 38,
-                                      height: 38,
-                                      borderRadius: 11,
-                                      backgroundColor: badgeBg,
+                                      width: 34,
+                                      height: 34,
+                                      backgroundColor: "transparent",
                                       alignItems: "center",
                                       justifyContent: "center",
                                       flexShrink: 0,
                                     }}
                                   >
-                                    <MaterialIcons name={badgeIconName as any} size={19} color={badgeIconColor} />
+                                    {item.gameType === "xo" ? (
+                                      <XoBattleIcon size={26} active={false} />
+                                    ) : item.gameType === "rps" ? (
+                                      <RpsBattleIcon size={28} active={false} />
+                                    ) : item.gameType === "spin" ? (
+                                      String(item.subtitle || "").toLowerCase().includes("5") ? (
+                                        <FivePlayerSpinIcon size={28} active={false} />
+                                      ) : (
+                                        <RealSpinIcon size={28} active={false} />
+                                      )
+                                    ) : (
+                                      <MaterialIcons name={badgeIconName as any} size={24} color="#94A3B8" />
+                                    )}
                                   </View>
 
                                   <View style={{ flex: 1, minWidth: 0 }}>
@@ -1434,14 +1446,25 @@ export default function GamesHistory() {
                                 style={{
                                   width: 34,
                                   height: 34,
-                                  borderRadius: 10,
-                                  backgroundColor: badgeBg,
+                                  backgroundColor: "transparent",
                                   alignItems: "center",
                                   justifyContent: "center",
                                   flexShrink: 0,
                                 }}
                               >
-                                <MaterialIcons name={badgeIconName as any} size={18} color={badgeIconColor} />
+                                {item.gameType === "xo" ? (
+                                  <XoBattleIcon size={25} active={false} />
+                                ) : item.gameType === "rps" ? (
+                                  <RpsBattleIcon size={27} active={false} />
+                                ) : item.gameType === "spin" ? (
+                                  String(item.subtitle || "").toLowerCase().includes("5") ? (
+                                    <FivePlayerSpinIcon size={27} active={false} />
+                                  ) : (
+                                    <RealSpinIcon size={27} active={false} />
+                                  )
+                                ) : (
+                                  <MaterialIcons name={badgeIconName as any} size={23} color="#94A3B8" />
+                                )}
                               </View>
                               <View style={{ flex: 1, minWidth: 0 }}>
                                 <Text

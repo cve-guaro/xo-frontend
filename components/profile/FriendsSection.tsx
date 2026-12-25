@@ -546,7 +546,7 @@ export default function FriendsSection({ token, isEN, disabled = false }: Friend
                     {isBusy ? (
                       <ActivityIndicator size="small" color={colors.bgDeep} />
                     ) : (
-                      <Text style={s.tileAddText}>{isEN ? "Add back" : "ጨምር"}</Text>
+                      <Text style={s.tileAddText}>{isEN ? "Follow back" : "መልሰህ ተከተል"}</Text>
                     )}
                   </TouchableOpacity>
                 )}
@@ -757,8 +757,8 @@ export default function FriendsSection({ token, isEN, disabled = false }: Friend
                           ) : (
                             <Text style={[s.rowActionText, s.tileAddText]}>
                               {u.is_follower
-                                ? (isEN ? "Add back" : "ጨምር")
-                                : (isEN ? "Add friend" : "ጓደኛ ጨምር")}
+                                ? (isEN ? "Follow back" : "መልሰህ ተከተል")
+                                : (isEN ? "Follow" : "ተከተል")}
                             </Text>
                           )}
                         </TouchableOpacity>

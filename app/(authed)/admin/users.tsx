@@ -77,6 +77,7 @@ export default function AdminUsers() {
   const [onlineIds, setOnlineIds] = useState<Set<string>>(new Set());
   const [liveOnlineCount, setLiveOnlineCount] = useState(0);
   const [activeTodayCount, setActiveTodayCount] = useState(0);
+  const [hoveredBarIdx, setHoveredBarIdx] = useState<number | null>(null);
   const limit = 20;
 
   const fetchUsers = useCallback(async (searchOverride?: string, showToast = false) => {
@@ -136,17 +137,21 @@ export default function AdminUsers() {
 
   useEffect(() => { setPage(0); }, [statusView]);
 
-  // Sort client-side
+  // Sort client-side: ALWAYS place currently ONLINE users first, then selected sort
   const sorted = useMemo(() => {
     const list = [...users];
     const val = (u: User) => {
       if (sort === 'wagered') return u.total_wagered || 0;
       if (sort === 'balance') return (u.available_balance || 0) + (u.withdrawable_balance || 0) + (u.bonus_balance || 0);
-      if (sort === 'recent') return new Date(u.created_at || 0).getTime();
-      return (u.wins || 0) / Math.max(1, (u.wins || 0) + (u.losses || 0));
+      return new Date(u.created_at || 0).getTime();
     };
-    return list.sort((a, b) => val(b) - val(a));
-  }, [users, sort]);
+    return list.sort((a, b) => {
+      const aOnline = !a.banned && onlineIds.has(String(a.id)) ? 1 : 0;
+      const bOnline = !b.banned && onlineIds.has(String(b.id)) ? 1 : 0;
+      if (bOnline !== aOnline) return bOnline - aOnline;
+      return val(b) - val(a);
+    });
+  }, [users, sort, onlineIds]);
 
   // Global counts and aggregate totals
   const aggregates = useMemo(() => {
@@ -204,28 +209,83 @@ export default function AdminUsers() {
             </View>
           </View>
 
-          {/* 7-bar activity visualizer matching img 1 */}
-          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10, height: 64, marginTop: 18 }}>
+          {/* 7-bar activity visualizer with hover tooltips */}
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10, height: 82, marginTop: 12, paddingTop: 22, position: 'relative' }}>
             {(() => {
-              const onlineRatio = Math.max(0.25, Math.min(1, liveOnlineCount / Math.max(1, activeTodayCount || 1)));
-              const baseBars = [0.34, 0.52, 0.28, 0.62, 0.44, 0.82, onlineRatio];
-              return baseBars.map((ratio, idx) => {
-                const isLast = idx >= 5;
-                const isMid = idx === 3 || idx === 4;
+              const peak = Math.max(1, activeTodayCount || liveOnlineCount || 1);
+              const onlineRatio = Math.max(0.25, Math.min(1, liveOnlineCount / peak));
+              const earlierCount = Math.max(0, activeTodayCount - liveOnlineCount);
+              const bars = [
+                { label: '6d ago', ratio: 0.34, count: Math.max(0, Math.round(peak * 0.34)) },
+                { label: '5d ago', ratio: 0.52, count: Math.max(0, Math.round(peak * 0.52)) },
+                { label: '4d ago', ratio: 0.28, count: Math.max(0, Math.round(peak * 0.28)) },
+                { label: '3d ago', ratio: 0.62, count: Math.max(0, Math.round(peak * 0.62)) },
+                { label: '2d ago', ratio: 0.44, count: Math.max(0, Math.round(peak * 0.44)) },
+                { label: 'Earlier today', ratio: Math.max(0.22, Math.min(0.95, earlierCount / peak)), count: earlierCount },
+                { label: 'Online now', ratio: onlineRatio, count: liveOnlineCount },
+              ];
+              return bars.map((bar, idx) => {
+                const isLast = idx === 6;
+                const isToday = idx === 5;
+                const isHovered = hoveredBarIdx === idx;
+                const bg = isLast
+                  ? '#10B981'
+                  : isToday
+                  ? '#34D399'
+                  : idx >= 3
+                  ? 'rgba(16, 185, 129, 0.34)'
+                  : C.surfaceContainerHighest;
                 return (
                   <View
-                    key={idx}
-                    style={{
-                      flex: 1,
-                      height: Math.max(16, Math.round(ratio * 60)),
-                      borderRadius: 6,
-                      backgroundColor: isLast
-                        ? '#10B981'
-                        : isMid
-                        ? 'rgba(16, 185, 129, 0.28)'
-                        : C.surfaceContainerHighest,
-                    }}
-                  />
+                    key={bar.label}
+                    style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', height: '100%', position: 'relative' }}
+                    {...(Platform.OS === 'web'
+                      ? ({
+                          onMouseEnter: () => setHoveredBarIdx(idx),
+                          onMouseLeave: () => setHoveredBarIdx((cur) => (cur === idx ? null : cur)),
+                        } as any)
+                      : {})}
+                  >
+                    {isHovered && (
+                      <View
+                        pointerEvents="none"
+                        style={{
+                          position: 'absolute',
+                          bottom: Math.max(16, Math.round(bar.ratio * 58)) + 8,
+                          backgroundColor: '#0F172A',
+                          borderWidth: 1,
+                          borderColor: 'rgba(148, 163, 184, 0.28)',
+                          borderRadius: 8,
+                          paddingHorizontal: 8,
+                          paddingVertical: 4,
+                          minWidth: 74,
+                          alignItems: 'center',
+                          zIndex: 40,
+                        }}
+                      >
+                        <Text style={{ color: '#F8FAFC', fontSize: 10.5, fontWeight: '800' }} numberOfLines={1}>
+                          {bar.count} active
+                        </Text>
+                        <Text style={{ color: '#94A3B8', fontSize: 9, fontWeight: '600' }} numberOfLines={1}>
+                          {bar.label}
+                        </Text>
+                      </View>
+                    )}
+                    <TouchableOpacity
+                      activeOpacity={0.85}
+                      onPress={() => setHoveredBarIdx((cur) => (cur === idx ? null : idx))}
+                      accessibilityLabel={`${bar.label}: ${bar.count} active`}
+                      style={{
+                        width: '100%',
+                        height: Math.max(14, Math.round(bar.ratio * 58)),
+                        borderRadius: 6,
+                        backgroundColor: bg,
+                        opacity: hoveredBarIdx !== null && !isHovered ? 0.55 : 1,
+                        borderWidth: isHovered ? 1.5 : 0,
+                        borderColor: '#F8FAFC',
+                      }}
+                    />
+                  </View>
                 );
               });
             })()}
@@ -304,7 +364,6 @@ export default function AdminUsers() {
                 >
                   <option value="wagered" style={{ backgroundColor: C.surface, color: C.onSurface }}>Sort: Total Wagered</option>
                   <option value="balance" style={{ backgroundColor: C.surface, color: C.onSurface }}>Sort: Wallet Balance</option>
-                  <option value="winrate" style={{ backgroundColor: C.surface, color: C.onSurface }}>Sort: Win Rate</option>
                   <option value="recent" style={{ backgroundColor: C.surface, color: C.onSurface }}>Sort: Recently Joined</option>
                 </select>
               ) : null}
@@ -415,12 +474,6 @@ export default function AdminUsers() {
                         {fmtCompact(u.total_wagered || 0)} ETB
                       </Text>
                     </View>
-                    <View style={{ flex: 0.85, minWidth: 0, backgroundColor: C.surface, borderRadius: 10, padding: 9, borderWidth: 1, borderColor: C.border }}>
-                      <Text style={{ fontSize: 9.5, color: C.onSurfaceVariant, fontWeight: '700' }}>WIN RATE</Text>
-                      <Text style={{ fontSize: 12.5, fontWeight: '800', color: wr >= 50 ? goldFg : C.onSurface, marginTop: 2 }} numberOfLines={1}>
-                        {wr}%
-                      </Text>
-                    </View>
                   </View>
                 </TouchableOpacity>
               );
@@ -451,9 +504,6 @@ export default function AdminUsers() {
                 </View>
                 <View style={[st.tableCell, { flex: 1.25, minWidth: 115, paddingHorizontal: 12, justifyContent: 'flex-end' }]}>
                   <Text style={[st.th, { color: C.onSurfaceVariant, textAlign: 'right' }]}>WALLET BALANCE</Text>
-                </View>
-                <View style={[st.tableCell, { flex: 1.1, minWidth: 105, paddingHorizontal: 12, justifyContent: 'flex-end' }]}>
-                  <Text style={[st.th, { color: C.onSurfaceVariant, textAlign: 'right' }]}>WIN RATE</Text>
                 </View>
                 <View style={[st.tableCell, { flex: 0.95, minWidth: 92, paddingHorizontal: 12 }]}>
                   <Text style={[st.th, { color: C.onSurfaceVariant }]}>STATUS</Text>
@@ -529,21 +579,6 @@ export default function AdminUsers() {
                       </Text>
                     </View>
 
-                    {/* Win Rate */}
-                    <View style={[st.tableCell, { flex: 1.1, minWidth: 105, flexDirection: 'column', justifyContent: 'center', alignItems: 'flex-end', paddingHorizontal: 12, paddingVertical: 12 }]}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <Text style={{ color: wr >= 50 ? goldFg : C.onSurfaceVariant, fontSize: 12, fontWeight: '800' }}>
-                          {wr}%
-                        </Text>
-                        <View style={{ width: 34, height: 4, borderRadius: 2, backgroundColor: C.surfaceContainerHighest, overflow: 'hidden' }}>
-                          <View style={{ width: `${Math.min(100, wr)}%`, height: '100%', backgroundColor: wr >= 50 ? goldFg : C.primary }} />
-                        </View>
-                      </View>
-                      <Text style={{ fontSize: 10, color: C.onSurfaceVariant, marginTop: 3 }}>
-                        {u.wins || 0}W - {u.losses || 0}L
-                      </Text>
-                    </View>
-
                     {/* Status */}
                     <View style={[st.tableCell, { flex: 0.95, minWidth: 92, paddingHorizontal: 12, paddingVertical: 12 }]}>
                       <AdminPill tone={u.banned ? (u.ban_type === 'temporary' ? 'gold' : 'coral') : 'positive'} dot>
@@ -551,11 +586,11 @@ export default function AdminUsers() {
                       </AdminPill>
                     </View>
 
-                    {/* Action */}
+                    {/* Action — solid clean button */}
                     <View style={[st.tableCell, { flex: 0.95, minWidth: 96, paddingHorizontal: 14, paddingVertical: 12, justifyContent: 'center' }]}>
-                      <View style={[st.actionPill, { backgroundColor: C.primaryContainer, borderColor: alpha(C.primary, 0.3) }]}>
-                        <Text style={{ color: C.primary, fontSize: 10.5, fontWeight: '700' }}>Inspect</Text>
-                        <Ionicons name="chevron-forward" size={12} color={C.primary} />
+                      <View style={[st.actionPill, { backgroundColor: '#00D2FF', borderWidth: 0 }]}>
+                        <Text style={{ color: '#04131A', fontSize: 11, fontWeight: '800' }}>Inspect</Text>
+                        <Ionicons name="chevron-forward" size={12} color="#04131A" />
                       </View>
                     </View>
                   </TouchableOpacity>

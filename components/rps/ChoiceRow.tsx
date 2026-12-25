@@ -142,11 +142,8 @@ export const ChoiceRow: React.FC<ChoiceRowProps> = ({
                 styles.disc,
                 { width: discSize, height: discSize, borderRadius: discSize / 2 },
                 isSelected && {
-                  backgroundColor: 'rgba(255, 56, 81, 0.22)',
-                  borderColor: '#ff3851',
-                  ...(Platform.OS === 'web'
-                    ? ({ boxShadow: '0 0 22px rgba(255, 40, 71, 0.35)' } as any)
-                    : {}),
+                  backgroundColor: '#E11D48',
+                  borderColor: '#FF667D',
                 },
               ]}
             >
@@ -222,21 +219,21 @@ export const LockInButton: React.FC<LockInButtonProps> = ({
       style={[
         styles.primaryBtn,
         !isDesktop && { minHeight: isCompactH ? 38 : 42, minWidth: 168, paddingHorizontal: 20 },
+        !locked && !selected && { backgroundColor: '#334155', borderColor: 'rgba(148, 163, 184, 0.28)' },
         locked && styles.primaryBtnLocked,
-        !locked && !selected && { opacity: 0.42 },
       ]}
       accessibilityRole="button"
       accessibilityLabel={locked ? 'Locked in' : selected ? `Lock in ${capitalize(selected)}` : 'Pick a move'}
     >
       {locked ? (
         <>
-          <Feather name="check" size={16} color="#ff667d" />
-          <Text style={[styles.primaryBtnText, { color: '#ff667d' }]}>Locked in</Text>
+          <Feather name="check" size={16} color="#052017" />
+          <Text style={[styles.primaryBtnText, { color: '#052017' }]}>Locked in</Text>
         </>
       ) : (
         <>
-          <Feather name="lock" size={14} color="#FFFFFF" />
-          <Text style={[styles.primaryBtnText, !isDesktop && { fontSize: 14 }]}>
+          <Feather name="lock" size={14} color={selected ? '#FFFFFF' : '#CBD5E1'} />
+          <Text style={[styles.primaryBtnText, !selected && { color: '#CBD5E1' }, !isDesktop && { fontSize: 14 }]}>
             {selected ? 'Lock in' : 'Pick a move'}
           </Text>
         </>
@@ -310,14 +307,14 @@ const styles = StyleSheet.create({
     width: 66,
     height: 66,
     borderRadius: 33,
-    backgroundColor: '#3d1924',
+    backgroundColor: '#1E2534',
     borderWidth: 2,
-    borderColor: 'rgba(255, 103, 120, 0.42)',
+    borderColor: 'rgba(148, 163, 184, 0.34)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   choiceLabel: {
-    color: rpsPalette.textDim,
+    color: '#CBD5E1',
     fontSize: 12,
     fontWeight: '600',
   },
@@ -335,8 +332,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   primaryBtnLocked: {
-    backgroundColor: 'rgba(255, 56, 81, 0.16)',
-    borderColor: '#ff3851',
+    backgroundColor: '#10B981',
+    borderColor: 'transparent',
   },
   primaryBtnText: {
     color: '#FFFFFF',

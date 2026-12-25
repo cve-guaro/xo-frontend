@@ -308,7 +308,7 @@ function AdminLayoutInner() {
   // ─── Navigation matching reference dashboard + role-gated Maintenance ───────
   const navItems = [
     { icon: 'grid', label: 'Overview', path: '/admin' },
-    { icon: 'wallet', label: 'Payments', path: '/admin/financial' },
+    { icon: 'wallet', label: 'Payments', path: '/admin/ledger' },
     { icon: 'game-controller', label: 'Game engine', path: '/admin/controls' },
     { icon: 'people', label: 'Players', path: '/admin/users' },
     { icon: 'megaphone', label: 'Promotions', path: '/admin/promotion-links' },
@@ -320,7 +320,7 @@ function AdminLayoutInner() {
 
   const bottomTabItems = [
     { icon: 'grid', label: 'Overview', path: '/admin' },
-    { icon: 'wallet', label: 'Payments', path: '/admin/financial' },
+    { icon: 'wallet', label: 'Payments', path: '/admin/ledger' },
     { icon: 'game-controller', label: 'Games', path: '/admin/controls' },
     { icon: 'people', label: 'Players', path: '/admin/users' },
   ];
@@ -673,19 +673,19 @@ function AdminLayoutInner() {
 
                 <View style={[s.drawerFooter, { borderTopColor: currentTheme.border }]}>
                   <TouchableOpacity 
-                    style={[s.drawerHomeBtn, { backgroundColor: alpha(currentTheme.accentCyan, 0.08), borderColor: alpha(currentTheme.accentCyan, 0.3) }]} 
+                    style={[s.drawerHomeBtn, { backgroundColor: 'transparent', borderColor: '#FFFFFF', borderWidth: 1.5 }]} 
                     onPress={() => { setMobileSidebarVisible(false); router.push('/(authed)/home/gameplay' as any); }}
                   >
-                    <Ionicons name="game-controller-outline" size={17} color={currentTheme.accentCyan} />
-                    <Text style={[s.drawerHomeBtnText, { color: currentTheme.accentCyan }]}>{isEN ? 'Back to game' : 'ወደ ጨዋታ ተመለስ'}</Text>
+                    <Ionicons name="game-controller-outline" size={17} color="#FFFFFF" />
+                    <Text style={[s.drawerHomeBtnText, { color: '#FFFFFF' }]}>{isEN ? 'Back to game' : 'ወደ ጨዋታ ተመለስ'}</Text>
                   </TouchableOpacity>
 
                   <TouchableOpacity 
-                    style={[s.emergencyBtn, { backgroundColor: alpha(currentTheme.primary, 0.08), borderColor: alpha(currentTheme.primary, 0.3) }]} 
+                    style={[s.emergencyBtn, { backgroundColor: 'transparent', borderColor: '#E11D48', borderWidth: 1.5 }]} 
                     onPress={() => { setMobileSidebarVisible(false); setLogoutModalVisible(true); }}
                   >
-                    <Ionicons name="log-out-outline" size={17} color={currentTheme.primary} />
-                    <Text style={[s.emergencyText, { color: currentTheme.primary }]}>{isEN ? 'Log out' : 'ውጣ'}</Text>
+                    <Ionicons name="log-out-outline" size={17} color="#E11D48" />
+                    <Text style={[s.emergencyText, { color: '#E11D48' }]}>{isEN ? 'Log out' : 'ውጣ'}</Text>
                   </TouchableOpacity>
                 </View>
               </SafeAreaView>
@@ -770,23 +770,23 @@ function AdminLayoutInner() {
 
           <View style={[s.sidebarFooter, { borderTopColor: currentTheme.border }, collapsed && { paddingHorizontal: 8, alignItems: 'center' }]}>
             <TouchableOpacity
-              style={[s.footerHomeBtn, { backgroundColor: alpha(currentTheme.accentCyan, 0.08), borderColor: alpha(currentTheme.accentCyan, 0.3) }, collapsed && s.footerBtnCollapsed]}
-              activeOpacity={0.7}
+              style={[s.footerHomeBtn, { backgroundColor: 'transparent', borderColor: '#FFFFFF', borderWidth: 1.5 }, collapsed && s.footerBtnCollapsed]}
+              activeOpacity={0.8}
               onPress={() => router.push('/(authed)/home/gameplay' as any)}
               accessibilityLabel="Back to Home"
             >
-              <Ionicons name="game-controller-outline" size={17} color={currentTheme.accentCyan} />
-              {!collapsed && <Text style={[s.footerHomeBtnText, { color: currentTheme.accentCyan }]}>{isEN ? 'Back to game' : 'ወደ ጨዋታ'}</Text>}
+              <Ionicons name="game-controller-outline" size={17} color="#FFFFFF" />
+              {!collapsed && <Text style={[s.footerHomeBtnText, { color: '#FFFFFF' }]}>{isEN ? 'Back to game' : 'ወደ ጨዋታ'}</Text>}
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[s.emergencyBtn, { backgroundColor: alpha(currentTheme.primary, 0.08), borderColor: alpha(currentTheme.primary, 0.3) }, collapsed && s.footerBtnCollapsed]}
-              activeOpacity={0.7}
+              style={[s.emergencyBtn, { backgroundColor: 'transparent', borderColor: '#E11D48', borderWidth: 1.5 }, collapsed && s.footerBtnCollapsed]}
+              activeOpacity={0.8}
               onPress={() => setLogoutModalVisible(true)}
               accessibilityLabel="Logout"
             >
-              <Ionicons name="log-out-outline" size={17} color={currentTheme.primary} />
-              {!collapsed && <Text style={[s.emergencyText, { color: currentTheme.primary }]}>{isEN ? 'Log out' : 'ውጣ'}</Text>}
+              <Ionicons name="log-out-outline" size={17} color="#E11D48" />
+              {!collapsed && <Text style={[s.emergencyText, { color: '#E11D48' }]}>{isEN ? 'Log out' : 'ውጣ'}</Text>}
             </TouchableOpacity>
 
             <TouchableOpacity

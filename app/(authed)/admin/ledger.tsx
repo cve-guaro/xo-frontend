@@ -14,6 +14,7 @@ import {
   Pressable,
 } from 'react-native';
 import AnimatedList from '../../../components/AnimatedList';
+import Avatar from '../../../components/ui/Avatar';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../../context/authContext';
 import { API_URL } from '../../../config';
@@ -493,9 +494,7 @@ export default function AdminLedger() {
                       {/* Top: Avatar, Name & ID on left, Status Badge on right */}
                       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
-                          <View style={styles.txAvatar}>
-                            <Text style={styles.txAvatarText}>{ini}</Text>
-                          </View>
+                          <Avatar uri={(tx as any).avatar} name={tx.username || 'User'} size="sm" />
                           <View style={{ flex: 1, minWidth: 0 }}>
                             <Text style={styles.txName} numberOfLines={1}>{tx.username || 'Unknown'}</Text>
                             <Text style={styles.txId} numberOfLines={1}>ID: {tx.user_id ? tx.user_id.slice(0, 8) : '-'}</Text>
@@ -557,9 +556,7 @@ export default function AdminLedger() {
                       <View key={tx.id} style={styles.txRow}>
                         {/* User Account */}
                         <View style={[styles.txUser, { flex: 2 }]}>
-                          <View style={styles.txAvatar}>
-                            <Text style={styles.txAvatarText}>{ini}</Text>
-                          </View>
+                          <Avatar uri={(tx as any).avatar} name={tx.username || 'User'} size="sm" />
                           <View style={{ flex: 1, minWidth: 0 }}>
                             <Text style={styles.txName} numberOfLines={1}>{tx.username || 'Unknown'}</Text>
                             <Text style={styles.txId}>ID: {tx.user_id ? tx.user_id.slice(0, 8) : '-'}</Text>

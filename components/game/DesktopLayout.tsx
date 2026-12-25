@@ -313,9 +313,8 @@ function DesktopGameShowcaseCard({
             style={[
               s.showcaseCtaBtn,
               isOutlineCta && {
-                backgroundColor: `${accentColor}1E`,
-                borderWidth: 1,
-                borderColor: `${accentColor}70`,
+                backgroundColor: accentColor,
+                borderWidth: 0,
               },
               accountBanned && { opacity: 0.45 },
             ]}
@@ -328,9 +327,9 @@ function DesktopGameShowcaseCard({
                 <Ionicons
                   name={accountBanned ? 'lock-closed' : buttonIcon}
                   size={15}
-                  color={buttonTextColor}
+                  color={accentColor === '#E11D48' || accentColor === '#EF4444' ? '#FFFFFF' : '#04131A'}
                 />
-                <Text style={[s.showcaseCtaText, { color: buttonTextColor }]}>{buttonLabel}</Text>
+                <Text style={[s.showcaseCtaText, { color: accentColor === '#E11D48' || accentColor === '#EF4444' ? '#FFFFFF' : '#04131A' }]}>{buttonLabel}</Text>
               </View>
             ) : (
               <LinearGradient
@@ -362,8 +361,8 @@ function DesktopGameShowcaseCard({
           style={[
             s.showcaseExternalFooterBtn,
             {
-              borderColor: `${accentColor}44`,
-              backgroundColor: `${accentColor}12`,
+              borderColor: 'rgba(148, 163, 184, 0.16)',
+              backgroundColor: '#141B2D',
             },
             accountBanned && { opacity: 0.45 },
           ]}
@@ -371,8 +370,8 @@ function DesktopGameShowcaseCard({
           accessibilityLabel={`${footerLabel} - ${title}`}
           accessibilityState={{ disabled: accountBanned }}
         >
-          <Ionicons name="people-outline" size={14} color={accentColor} />
-          <Text style={[s.showcaseExternalFooterText, { color: '#E2E8F0' }]}>{footerLabel}</Text>
+          <Ionicons name="people-outline" size={14} color="#CBD5E1" />
+          <Text style={[s.showcaseExternalFooterText, { color: '#F8FAFC' }]}>{footerLabel}</Text>
         </TouchableOpacity>
       )}
     </Animated.View>
@@ -1216,6 +1215,7 @@ const s = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
+    paddingTop: 22,
     paddingBottom: 48,
   },
   contentContainer: {

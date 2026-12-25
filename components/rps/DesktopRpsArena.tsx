@@ -410,8 +410,8 @@ export const DesktopRpsArena: React.FC<RpsBattleStageProps> = ({
           <Feather name="arrow-left" size={18} color={rpsPalette.offwhite} />
         </TouchableOpacity>
 
-        {/* Hand Stage (Opposing vertical top/bottom giant articulated hands) */}
-        <View style={StyleSheet.absoluteFillObject} pointerEvents="none">
+        {/* Hand Stage (always ABOVE court arcs zIndex:1, BELOW center VS zIndex:22 & HUD zIndex:30) */}
+        <View style={[StyleSheet.absoluteFillObject, { zIndex: 4 }]} pointerEvents="none">
           <HandFigure
             side="top"
             isBlue={oppIsBlue}
@@ -872,7 +872,7 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     alignItems: 'center',
     justifyContent: 'center',
-    zIndex: 2,
+    zIndex: 1,
   },
   midlineRow: {
     flexDirection: 'row',

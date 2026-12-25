@@ -1897,23 +1897,20 @@ const styles = StyleSheet.create({
 
   betPill: {
     paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: 1.5,
-    borderColor: "rgba(255,215,0,0.8)",
+    paddingVertical: 7,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "rgba(148, 163, 184, 0.2)",
+    backgroundColor: "#141B2D",
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    shadowColor: '#ffd700',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.5,
-    shadowRadius: 8,
   },
 
   betText: {
-    color: "#ffd700",
-    fontWeight: "900",
-    fontSize: 10,
+    color: "#F8FAFC",
+    fontWeight: "700",
+    fontSize: 10.5,
     letterSpacing: 0.3,
     textTransform: 'uppercase',
   },
@@ -1944,18 +1941,13 @@ const styles = StyleSheet.create({
   },
 
   boardContainer: {
-    padding: 24,
-    borderRadius: 40,
-    backgroundColor: 'rgba(23, 23, 50, 0.4)', // Glassmorphism backdrop
+    padding: 20,
+    borderRadius: 24,
+    backgroundColor: '#101624',
     borderWidth: 1,
-    borderColor: 'rgba(166, 140, 255, 0.1)',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 20 },
-    shadowOpacity: 0.5,
-    shadowRadius: 30,
+    borderColor: 'rgba(148, 163, 184, 0.14)',
     position: 'relative',
     overflow: 'hidden',
-    ...(Platform.OS === 'web' ? { backdropFilter: 'blur(10px)' } as any : {})
   },
 
   boardGlowLayer: {
@@ -2082,21 +2074,19 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
 
-  languageText: { color: "#00DAF3", fontWeight: "900", fontSize: 13, letterSpacing: 1 },
+  languageText: { color: "#E2E8F0", fontWeight: "700", fontSize: 13, letterSpacing: 0.5 },
 
   leaveBtn: {
     height: 44,
     paddingHorizontal: 20,
-    borderRadius: 22,
-    backgroundColor: "rgba(253,111,133,0.1)",
-    borderWidth: 1,
-    borderColor: "rgba(253,111,133,0.2)",
+    borderRadius: 12,
+    backgroundColor: "#E11D48",
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
   },
 
-  leaveText: { color: "#fd6f85", fontWeight: "900", fontSize: 13 },
+  leaveText: { color: "#FFFFFF", fontWeight: "700", fontSize: 13 },
 
   drawFlash: { position: "absolute", left: 16, right: 16, top: 16, alignItems: "center" },
   drawFlashInner: {

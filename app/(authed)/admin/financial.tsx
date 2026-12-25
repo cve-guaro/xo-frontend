@@ -6,7 +6,7 @@ import {
   StyleSheet, Platform, useWindowDimensions, TextInput, Modal,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '../../../context/authContext';
 import { API_URL } from '../../../config';
 import { useAdminTheme } from '../../../constants/adminTheme';
@@ -67,6 +67,7 @@ export default function FinancialDashboard() {
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
   const router = useRouter();
+  const params = useLocalSearchParams<{ tab?: string }>();
   const [isMounted, setIsMounted] = useState(false);
   useEffect(() => { setIsMounted(true); }, []);
 
@@ -74,7 +75,14 @@ export default function FinancialDashboard() {
   const [refreshing, setRefreshing] = useState(false);
   const [data, setData] = useState<any>(null);
   const [range, setRange] = useState<TimeRange>('week');
-  const [tab, setTab] = useState<TabKey>('withdrawals');
+  const [tab, setTab] = useState<TabKey>(
+    params.tab === 'ledger' ? 'ledger' : params.tab === 'deposits' ? 'deposits' : 'withdrawals'
+  );
+  useEffect(() => {
+    if (params.tab === 'ledger' || params.tab === 'deposits' || params.tab === 'withdrawals') {
+      setTab(params.tab);
+    }
+  }, [params.tab]);
   const [highRisk, setHighRisk] = useState(false);
   const [ledgerRows, setLedgerRows] = useState<any[]>([]);
   const [ledgerLoading, setLedgerLoading] = useState(false);
@@ -124,7 +132,7 @@ export default function FinancialDashboard() {
     setLedgerLoading(true);
     try {
       const h = { Authorization: `Bearer ${token}`, 'x-platform': 'web' };
-      const res = await fetch(`${API_URL}/admin/transactions?limit=50&offset=0&type=ALL`, { headers: h });
+      const res = await fetch(`${API_URL}/admin/transactions?limit=50&offset=0`, { headers: h });
       if (res.ok) {
         const j = await res.json();
         setLedgerRows(Array.isArray(j.transactions) ? j.transactions : (Array.isArray(j.rows) ? j.rows : []));

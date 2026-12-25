@@ -47,19 +47,19 @@ import { isAccountBanned } from "../../../components/BannedAccountBanner";
 import WalletOverviewSection from "../../../components/transactions/WalletOverviewSection";
 import { RealSpinIcon, FivePlayerSpinIcon, XoBattleIcon, RpsBattleIcon } from "../../../components/gameplay/GameQuickIcons";
 
-function renderGameIconForLabel(text: string, size = 20): React.ReactNode | null {
+function renderGameIconForLabel(text: string, size = 24): React.ReactNode | null {
   const lower = String(text || "").toLowerCase();
   if (lower.includes("5p") || lower.includes("5-player") || lower.includes("5_player")) {
-    return <FivePlayerSpinIcon size={size} active />;
+    return <FivePlayerSpinIcon size={size} active={false} />;
   }
   if (lower.includes("spin")) {
-    return <RealSpinIcon size={size} active />;
+    return <RealSpinIcon size={size} active={false} />;
   }
   if (lower.includes("rps") || lower.includes("rock")) {
-    return <RpsBattleIcon size={size} active />;
+    return <RpsBattleIcon size={size} active={false} />;
   }
   if (lower.includes("xo") || lower.includes("game") || lower.includes("match") || lower.includes("bet")) {
-    return <XoBattleIcon size={size - 2} active />;
+    return <XoBattleIcon size={size - 2} active={false} />;
   }
   return null;
 }
@@ -353,18 +353,17 @@ const MobileTxRow = memo(function MobileTxRow({
       <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
         <View
           style={{
-            width: 44,
-            height: 44,
-            borderRadius: 22,
-            backgroundColor: iconBg,
+            width: 36,
+            height: 36,
+            backgroundColor: "transparent",
             alignItems: "center",
             justifyContent: "center",
           }}
         >
-          {(isPrize || isBet) && renderGameIconForLabel(`${(tx as any)?.tx_type || ""} ${tx?.method || ""} ${title}`, 22) ? (
-            renderGameIconForLabel(`${(tx as any)?.tx_type || ""} ${tx?.method || ""} ${title}`, 22)
+          {(isPrize || isBet) && renderGameIconForLabel(`${(tx as any)?.tx_type || ""} ${tx?.method || ""} ${title}`, 26) ? (
+            renderGameIconForLabel(`${(tx as any)?.tx_type || ""} ${tx?.method || ""} ${title}`, 26)
           ) : (
-            <Ionicons name={iconName} size={20} color={iconColor} />
+            <Ionicons name={iconName} size={24} color="#94A3B8" />
           )}
         </View>
         <View>
@@ -864,29 +863,34 @@ Status          : ${status.toUpperCase()}
 
   const handleDownloadAllReceipts = () => {
     if (filteredTxs.length === 0) return;
-    let content = `XO ETHIOPIA FINANCIAL ACTIVITIES EXPORT\nGenerated: ${new Date().toLocaleString()}\n\n`;
-    content += `TYPE\tDETAILS\tAMOUNT\tSTATUS\tDATE\n`;
-    filteredTxs.forEach(tx => {
+    const csvCell = (val: any) => `"${String(val ?? "").replace(/"/g, '""')}"`;
+    const rows: string[] = [
+      ["TYPE", "METHOD", "REFERENCE", "AMOUNT_ETB", "STATUS", "DATE"].map(csvCell).join(","),
+    ];
+    filteredTxs.forEach((tx) => {
       const type = normalizeType(tx).toUpperCase();
+      const method = tx.method || "Chapa";
       const ref = tx.ref || tx.id;
-      const amt = `${normalizeType(tx) === 'withdrawal' ? '-' : '+'}ETB ${tx.amount}`;
+      const amt = `${normalizeType(tx) === "withdrawal" ? "-" : ""}${Number(tx.amount || 0)}`;
       const status = normalizeStatus(tx).toUpperCase();
       const date = formatDate(tx.createdAt);
-      content += `${type}\t${tx.method || 'Chapa'} (${ref})\t${amt}\t${status}\t${date}\n`;
+      rows.push([type, method, ref, amt, status, date].map(csvCell).join(","));
     });
+    // Prepend UTF-8 BOM so Microsoft Excel opens Amharic/UTF-8 text cleanly
+    const csvContent = "\uFEFF" + rows.join("\r\n");
 
-    if (Platform.OS === 'web') {
+    if (Platform.OS === "web") {
       const element = document.createElement("a");
-      const file = new Blob([content], { type: 'text/plain' });
+      const file = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
       const objectUrl = URL.createObjectURL(file);
       element.href = objectUrl;
-      element.download = `xoet_transactions_export.txt`;
+      element.download = `xoet_transactions_export.csv`;
       document.body.appendChild(element);
       element.click();
       document.body.removeChild(element);
       setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
     } else {
-      showAlert("Export success", "All visible transaction data ready for download.");
+      showAlert(isEN ? "Export ready" : "አውርድ ተዘጋጅቷል", isEN ? "CSV export is available on web." : "የCSV ፋይል በድር ላይ ይገኛል።");
     }
   };
 
@@ -1114,8 +1118,28 @@ Status          : ${status.toUpperCase()}
         token={token}
         fetchTxs={fetchTxs}
       />
-      <WebDepositModal visible={depositVisible} onClose={() => setDepositVisible(false)} user={user} token={token || undefined} onSuccess={refreshProfile} language={language} />
-      <WebWithdrawModal visible={withdrawVisible} onClose={() => setWithdrawVisible(false)} user={user} token={token || undefined} onSuccess={refreshProfile} language={language} />
+      <WebDepositModal
+        visible={depositVisible}
+        onClose={() => setDepositVisible(false)}
+        user={user}
+        token={token || undefined}
+        onSuccess={() => {
+          refreshProfile();
+          fetchTxs();
+        }}
+        language={language}
+      />
+      <WebWithdrawModal
+        visible={withdrawVisible}
+        onClose={() => setWithdrawVisible(false)}
+        user={user}
+        token={token || undefined}
+        onSuccess={() => {
+          refreshProfile();
+          fetchTxs();
+        }}
+        language={language}
+      />
       <ProfileEditModal visible={!user?.username} onClose={() => {}} initialUsername={user?.username} initialDisplayName={(user as any)?.display_name} initialAvatar={(user as any)?.avatar} language={language} onSaved={refreshProfile} />
       <ReferralModal visible={showReferralModal} onClose={() => setShowReferralModal(false)} token={token || null} isEN={isEN} toast={toast} />
       <WelcomeBonusModal visible={welcomeBonusModalVisible} onClose={() => setWelcomeBonusModalVisible(false)} />
@@ -1539,15 +1563,15 @@ Status          : ${status.toUpperCase()}
 
                           return (
                             <View key={item.id} style={s.activityRow}>
-                              <View style={[s.activityIconBox, { backgroundColor: iconBg }]}>
+                              <View style={[s.activityIconBox, { backgroundColor: "transparent", borderWidth: 0 }]}>
                                 {item.gameType === "xo" ? (
-                                  <XoBattleIcon size={18} active />
+                                  <XoBattleIcon size={24} active={false} />
                                 ) : item.gameType === "spin" ? (
-                                  renderGameIconForLabel(`${item.title} ${item.subtitle}`, 20) || <RealSpinIcon size={20} active />
+                                  renderGameIconForLabel(`${item.title} ${item.subtitle}`, 26) || <RealSpinIcon size={26} active={false} />
                                 ) : item.gameType === "rps" ? (
-                                  <RpsBattleIcon size={20} active />
+                                  <RpsBattleIcon size={26} active={false} />
                                 ) : (
-                                  <Ionicons name={iconName} size={16} color={iconColor} />
+                                  <Ionicons name={iconName} size={22} color="#94A3B8" />
                                 )}
                               </View>
                               <View style={{ flex: 1, minWidth: 0 }}>
@@ -1886,20 +1910,17 @@ Status          : ${status.toUpperCase()}
                         >
                           <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1, minWidth: 0, marginRight: 10 }}>
                             <View style={{
-                              width: 42,
-                              height: 42,
-                              borderRadius: 12,
-                              borderWidth: 1,
-                              borderColor: isDeposit ? "rgba(16, 185, 129, 0.28)" : isPrize ? "rgba(245, 182, 66, 0.28)" : "rgba(255, 42, 95, 0.28)",
-                              backgroundColor: iconBg,
+                              width: 34,
+                              height: 34,
+                              backgroundColor: "transparent",
                               alignItems: "center",
                               justifyContent: "center",
                               flexShrink: 0,
                             }}>
-                              {isPrize && renderGameIconForLabel(`${(item as any)?.tx_type || ""} ${item.method || ""} ${(item as any)?.reference || ""}`, 21) ? (
-                                renderGameIconForLabel(`${(item as any)?.tx_type || ""} ${item.method || ""} ${(item as any)?.reference || ""}`, 21)
+                              {isPrize && renderGameIconForLabel(`${(item as any)?.tx_type || ""} ${item.method || ""} ${(item as any)?.reference || ""}`, 26) ? (
+                                renderGameIconForLabel(`${(item as any)?.tx_type || ""} ${item.method || ""} ${(item as any)?.reference || ""}`, 26)
                               ) : (
-                                <Ionicons name={iconName} size={18} color={iconColor} />
+                                <Ionicons name={iconName} size={24} color="#94A3B8" />
                               )}
                             </View>
 

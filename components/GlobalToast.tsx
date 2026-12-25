@@ -186,13 +186,24 @@ export default function GlobalToastContainer() {
 
   if (items.length === 0) return null;
 
-  return (
+  const content = (
     <View style={styles.container} pointerEvents="box-none">
       {items.map((item, i) => (
         <SingleToast key={item.id} item={item} index={i} onDismiss={dismiss} />
       ))}
     </View>
   );
+
+  // Render into document.body on web so toasts always appear ABOVE <Modal> popups
+  if (Platform.OS === 'web' && typeof document !== 'undefined') {
+    try {
+      const reactDom = require('react-dom');
+      if (reactDom && typeof reactDom.createPortal === 'function') {
+        return reactDom.createPortal(content, document.body);
+      }
+    } catch {}
+  }
+  return content;
 }
 
 // ─── Styles (Matching Image 5) ────────────────────────────────

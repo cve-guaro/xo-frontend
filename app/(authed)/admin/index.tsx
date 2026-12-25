@@ -391,15 +391,28 @@ export default function AdminOverview() {
       contentContainerStyle={{ padding: isMobile ? 16 : 24, paddingBottom: 100 }}
       showsVerticalScrollIndicator={false}
     >
-      {/* ─── Essential Urgent Alert Banner ───────────────────────── */}
-      {(d.pending > 0 || d.failedWithdrawals > 0) && (
+      {/* ─── Essential Urgent Alert Banner (dismisses cleanly once reviewed) ── */}
+      {(d.pending > 0 || d.failedWithdrawals > 0) &&
+        !(Platform.OS === 'web' && typeof window !== 'undefined' && window.sessionStorage?.getItem('xoet_urgent_ack') === `${d.pending}:${d.failedWithdrawals}`) && (
         <SystemTopBanner
           variant={d.failedWithdrawals > 0 ? 'red' : 'indigo'}
           title={d.failedWithdrawals > 0 ? 'Urgent Payout Failures' : `${d.pending} Pending Approvals`}
           subtitle={`Withdrawals: ${d.pendingList.length}, Verifications: ${Math.max(0, d.pending - d.pendingList.length)}${d.failedWithdrawals > 0 ? ` • ${d.failedWithdrawals} failed cashouts` : ''}`}
           actionLabel="Review Now"
-          onActionPress={() => router.push('/admin/financial' as any)}
-          dismissible={false}
+          onActionPress={() => {
+            if (Platform.OS === 'web' && typeof window !== 'undefined') {
+              try { window.sessionStorage?.setItem('xoet_urgent_ack', `${d.pending}:${d.failedWithdrawals}`); } catch {}
+            }
+            setToastBanner(null);
+            router.push('/admin/ledger' as any);
+          }}
+          dismissible={true}
+          onDismiss={() => {
+            if (Platform.OS === 'web' && typeof window !== 'undefined') {
+              try { window.sessionStorage?.setItem('xoet_urgent_ack', `${d.pending}:${d.failedWithdrawals}`); } catch {}
+            }
+            setToastBanner(null);
+          }}
           iconName={d.failedWithdrawals > 0 ? 'alert-circle-outline' : 'notifications-outline'}
           style={{ marginHorizontal: 0, marginTop: 0, marginBottom: 14 }}
         />

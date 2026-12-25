@@ -717,18 +717,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: 'rgba(245, 158, 11, 0.12)',
+    backgroundColor: '#141B2D',
     borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.35)',
+    borderColor: 'rgba(148, 163, 184, 0.2)',
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 14,
   },
   betPillText: {
-    color: '#f59e0b',
+    color: '#F8FAFC',
     fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.5,
+    fontWeight: '700',
+    letterSpacing: 0.4,
   },
 
   scrollContent: {
