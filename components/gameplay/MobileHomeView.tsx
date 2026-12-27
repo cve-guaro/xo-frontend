@@ -27,12 +27,13 @@ import {
   RpsBattleIcon,
 } from "./GameQuickIcons";
 
+const xoPcBannerImg = require("../../assets/dashboard/xo-card-poster.jpeg");
 const xoPhBannerImg = require("../../assets/dashboard/xo-ph-banner.jpeg");
 const xoArtImg = require("../../assets/dashboard/xo-foreground.webp");
-const realSpinArtImg = require("../../assets/dashboard/spin-win-foreground.png");
-const fivePSpinArtImg = require("../../assets/images/3d-5p-spin.png");
+const realSpinArtImg = require("../../assets/dashboard/real-spin-card.jpeg");
+const fivePSpinArtImg = require("../../assets/dashboard/five-p-card.jpeg");
 const rpsPhTopBannerImg = require("../../assets/dashboard/rps-ph-top-banner.jpeg");
-const rpsArtImg = require("../../assets/dashboard/rps-foreground.webp");
+const rpsArtImg = require("../../assets/dashboard/rps-ph-card.jpeg");
 const trophyArtImg = require("../../assets/promotions/promo-trophy-object-v2.webp");
 
 export interface WeeklyLeaderChampion {
@@ -94,7 +95,7 @@ export const MobileHomeView: React.FC<MobileHomeViewProps> = memo(function Mobil
 
   const safeWidth = Math.max(width || 360, 320);
   const contentWidth = safeWidth - 28;
-  const liveCardWidth = Math.min(Math.max(Math.round(contentWidth * 0.86), 272), 336);
+  const liveCardWidth = Math.min(Math.max(Math.round(contentWidth * 0.68), 228), 264);
   const liveGap = 12;
 
   const slides = useMemo(
@@ -438,26 +439,26 @@ export const MobileHomeView: React.FC<MobileHomeViewProps> = memo(function Mobil
           scrollEventThrottle={16}
           contentContainerStyle={{ gap: liveGap, paddingRight: 8 }}
         >
-          {/* Room 1: Real Spin (Compact horizontal card matching img 2) */}
+          {/* Room 1: Real Spin — exact 50/50 split, corner badge on image */}
           <View style={[s.liveCard, { width: liveCardWidth }]}>
             <View style={s.liveArtBox}>
               <Image source={realSpinArtImg} style={s.liveArtImg} resizeMode="cover" />
+              {railHasLive && (
+                <View style={s.liveImgCornerBadge}>
+                  <View style={s.liveStatusDot} />
+                  <Text style={s.liveStatusText}>LIVE</Text>
+                </View>
+              )}
             </View>
             <View style={s.liveCardMeta}>
               <View style={s.liveTopRow}>
-                <Text style={s.liveTitle} numberOfLines={2}>
-                  {isEN ? "REAL\nSPIN" : "ሪል ስፒን"}
+                <Text style={s.liveTitle} numberOfLines={1}>
+                  {isEN ? "Real Spin" : "ሪል ስፒን"}
                 </Text>
-                <View style={s.liveStatusPill}>
-                  <View style={[s.liveStatusDot, !railHasLive && { backgroundColor: "#64748B" }]} />
-                  <Text style={[s.liveStatusText, !railHasLive && { color: "#94A3B8" }]}>
-                    {railHasLive ? "LIVE" : (isEN ? "READY" : "ዝግጁ")}
-                  </Text>
-                </View>
               </View>
               <Text style={s.liveSubtitle} numberOfLines={1}>
                 {railHasLive
-                  ? (isEN ? `${railLive.current} live · 20–1,000 ETB` : `${railLive.current} በጨዋታ · 20–1,000 ብር`)
+                  ? (isEN ? `${railLive.current} live · 20–1K` : `${railLive.current} ቀጥታ`)
                   : (isEN ? "20–1,000 ETB" : "20–1,000 ብር")}
               </Text>
               <TouchableOpacity
@@ -470,36 +471,36 @@ export const MobileHomeView: React.FC<MobileHomeViewProps> = memo(function Mobil
                 disabled={accountBanned}
                 activeOpacity={0.85}
                 accessibilityRole="button"
-                accessibilityLabel={isEN ? "Join Real Spin" : "ሪል ስፒን ግባ"}
+                accessibilityLabel={railHasLive ? (isEN ? "Join Real Spin" : "ሪል ስፒን ግባ") : (isEN ? "Open Real Spin" : "ሪል ስፒን ክፈት")}
                 accessibilityState={{ disabled: accountBanned }}
                 style={[s.liveActionBtn, accountBanned && s.disabledBtn]}
               >
-                <Text style={s.liveActionText}>{railHasLive ? (isEN ? "Join" : "ግባ") : (isEN ? "Join" : "ክፈት")}</Text>
+                <Text style={s.liveActionText}>{railHasLive ? (isEN ? "Join" : "ግባ") : (isEN ? "Open" : "ክፈት")}</Text>
               </TouchableOpacity>
             </View>
           </View>
 
-          {/* Room 2: 5-Player Spin Room (Compact horizontal card matching img 2) */}
+          {/* Room 2: 5P Spin — exact 50/50 split, corner badge on image */}
           <View style={[s.liveCard, { width: liveCardWidth }]}>
             <View style={s.liveArtBox}>
               <Image source={fivePSpinArtImg} style={s.liveArtImg} resizeMode="cover" />
+              {fiveHasLive && (
+                <View style={s.liveImgCornerBadge}>
+                  <View style={s.liveStatusDot} />
+                  <Text style={s.liveStatusText}>LIVE</Text>
+                </View>
+              )}
             </View>
             <View style={s.liveCardMeta}>
               <View style={s.liveTopRow}>
                 <Text style={s.liveTitle} numberOfLines={1}>
-                  {isEN ? "5P SPIN" : "5P ስፒን"}
+                  {isEN ? "5P Spin" : "5P ስፒን"}
                 </Text>
-                {fiveHasLive && (
-                  <View style={s.liveStatusPill}>
-                    <View style={s.liveStatusDot} />
-                    <Text style={s.liveStatusText}>LIVE</Text>
-                  </View>
-                )}
               </View>
               <Text style={s.liveSubtitle} numberOfLines={1}>
                 {fiveHasLive
-                  ? (isEN ? `${fiveCurrent}/${fiveMax} · 20–1,000 ETB` : `${fiveCurrent}/${fiveMax} · 20–1,000 ብር`)
-                  : (isEN ? "20–1,000 ETB" : "20–1,000 ብር")}
+                  ? (isEN ? `${fiveCurrent}/${fiveMax} live · 20–1K` : `${fiveCurrent}/${fiveMax} ቀጥታ`)
+                  : (isEN ? `${fiveCurrent}/${fiveMax} · 20–1K ETB` : `${fiveCurrent}/${fiveMax} · 20–1K ብር`)}
               </Text>
               <TouchableOpacity
                 onPress={() => {
@@ -511,31 +512,12 @@ export const MobileHomeView: React.FC<MobileHomeViewProps> = memo(function Mobil
                 disabled={accountBanned}
                 activeOpacity={0.85}
                 accessibilityRole="button"
-                accessibilityLabel={fiveHasLive ? (isEN ? "Join 5P Spin" : "5P ስፒን ግባ") : (isEN ? "Create 5P Spin room" : "5P ስፒን ፍጠር")}
+                accessibilityLabel={fiveHasLive ? (isEN ? "Join 5P Spin" : "5P ስፒን ግባ") : (isEN ? "Open 5P Spin" : "5P ስፒን ክፈት")}
                 accessibilityState={{ disabled: accountBanned }}
                 style={[s.liveActionBtn, accountBanned && s.disabledBtn]}
               >
-                <Text style={s.liveActionText}>{fiveHasLive ? (isEN ? "Join" : "ግባ") : (isEN ? "Create" : "ፍጠር")}</Text>
+                <Text style={s.liveActionText}>{fiveHasLive ? (isEN ? "Join" : "ግባ") : (isEN ? "Open" : "ክፈት")}</Text>
               </TouchableOpacity>
-            </View>
-          </View>
-
-          {/* Room 3: Coming Soon Placeholder (matching img 2) */}
-          <View style={[s.liveCard, { width: Math.round(liveCardWidth * 0.88), backgroundColor: "#0D1320", borderColor: "rgba(255,255,255,0.06)" }]}>
-            <View style={[s.liveArtBox, { backgroundColor: "#141B2B", alignItems: "center", justifyContent: "center" }]}>
-              <MaterialIcons name="schedule" size={26} color="#475569" />
-            </View>
-            <View style={s.liveCardMeta}>
-              <View style={s.liveTopRow}>
-                <View style={{ height: 12, width: "48%", borderRadius: 6, backgroundColor: "#1B2438", marginTop: 4 }} />
-                <View style={{ backgroundColor: "#1B2438", borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 }}>
-                  <Text style={{ color: "#64748B", fontSize: 9.5, fontWeight: "800", letterSpacing: 0.6 }}>SOON</Text>
-                </View>
-              </View>
-              <View style={{ height: 8, width: "68%", borderRadius: 4, backgroundColor: "#161E31" }} />
-              <View style={[s.liveActionBtn, { backgroundColor: "#161E31" }]}>
-                <Text style={[s.liveActionText, { color: "#64748B" }]}>{isEN ? "SOON" : "በቅርቡ"}</Text>
-              </View>
             </View>
           </View>
         </ScrollView>
@@ -565,124 +547,128 @@ export const MobileHomeView: React.FC<MobileHomeViewProps> = memo(function Mobil
         </View>
 
         <View style={s.duelGrid}>
-          {/* RPS Battle */}
-          <View style={s.duelCard}>
-            <View style={s.duelTopRow}>
-              <View style={s.duelArtBox}>
-                <Image source={rpsArtImg} style={s.duelArtImg} resizeMode="cover" />
+          {/* RPS Battle — full-bleed poster card + external Play with Friend button below */}
+          <View style={s.duelCol}>
+            <View style={s.duelCard}>
+              <Image source={rpsArtImg} style={s.duelBgImg} resizeMode="cover" />
+              <LinearGradient
+                colors={["rgba(10, 14, 24, 0.08)", "rgba(10, 14, 24, 0.56)", "rgba(10, 14, 24, 0.94)"]}
+                locations={[0, 0.48, 1]}
+                style={StyleSheet.absoluteFill}
+                pointerEvents="none"
+              />
+              <View style={s.duelOverlayContent}>
+                <View style={s.duelTextBlock}>
+                  <Text style={s.duelTitle} numberOfLines={1}>
+                    {isEN ? "RPS Battle" : "RPS ፍልሚያ"}
+                  </Text>
+                  <Text style={s.duelSubtitle} numberOfLines={1}>
+                    {isEN ? "Rock · Paper · Scissors" : "ድንጋይ · ወረቀት · መቀስ"}
+                  </Text>
+                </View>
+
+                <TouchableOpacity
+                  onPress={() => {
+                    if (accountBanned) return;
+                    haptics.impact();
+                    playTickSound();
+                    onOpenRps();
+                  }}
+                  disabled={accountBanned}
+                  activeOpacity={0.86}
+                  accessibilityRole="button"
+                  accessibilityLabel={isEN ? "Play RPS Battle" : "RPS ይጫወቱ"}
+                  accessibilityState={{ disabled: accountBanned }}
+                  style={[s.primaryCardBtn, accountBanned && s.disabledBtn]}
+                >
+                  <Text style={s.primaryCardBtnText}>{isEN ? "Play Now" : "አሁን ተጫወት"}</Text>
+                </TouchableOpacity>
               </View>
-              <View style={[s.duelBadge, { backgroundColor: "rgba(0, 210, 255, 0.16)", borderColor: "rgba(0, 210, 255, 0.32)" }]}>
-                <Text style={[s.duelBadgeText, { color: "#7DF4FF" }]}>1v1</Text>
-              </View>
             </View>
 
-            <View style={s.duelTextBlock}>
-              <Text style={s.duelTitle} numberOfLines={1}>
-                {isEN ? "RPS Battle" : "RPS ፍልሚያ"}
+            <TouchableOpacity
+              onPress={() => {
+                if (accountBanned) return;
+                haptics.tap();
+                playTickSound();
+                onOpenRpsFriendMatch();
+              }}
+              disabled={accountBanned}
+              activeOpacity={0.84}
+              accessibilityRole="button"
+              accessibilityLabel={isEN ? "Play RPS with Friend" : "ከጓደኛ ጋር RPS"}
+              accessibilityState={{ disabled: accountBanned }}
+              style={[s.secondaryCardBtnExternal, accountBanned && s.disabledBtn]}
+            >
+              <MaterialIcons name="person-add" size={14} color="#E2E8F0" />
+              <Text style={s.secondaryCardBtnText} numberOfLines={1}>
+                {isEN ? "Play with Friend" : "ከጓደኛ ጋር"}
               </Text>
-              <Text style={s.duelSubtitle} numberOfLines={1}>
-                {isEN ? "Rock • Paper • Scissors" : "ድንጋይ • ወረቀት • መቀስ"}
-              </Text>
-            </View>
-
-            <View style={s.duelActions}>
-              <TouchableOpacity
-                onPress={() => {
-                  if (accountBanned) return;
-                  haptics.impact();
-                  playTickSound();
-                  onOpenRps();
-                }}
-                disabled={accountBanned}
-                activeOpacity={0.86}
-                accessibilityRole="button"
-                accessibilityLabel={isEN ? "Play RPS Battle" : "RPS ይጫወቱ"}
-                accessibilityState={{ disabled: accountBanned }}
-                style={[s.primaryCardBtn, accountBanned && s.disabledBtn]}
-              >
-                <Text style={s.primaryCardBtnText}>{isEN ? "Play Now" : "አሁን ተጫወት"}</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                onPress={() => {
-                  if (accountBanned) return;
-                  haptics.tap();
-                  playTickSound();
-                  onOpenRpsFriendMatch();
-                }}
-                disabled={accountBanned}
-                activeOpacity={0.84}
-                accessibilityRole="button"
-                accessibilityLabel={isEN ? "Play RPS with Friend" : "ከጓደኛ ጋር RPS"}
-                accessibilityState={{ disabled: accountBanned }}
-                style={[s.secondaryCardBtn, accountBanned && s.disabledBtn]}
-              >
-                <MaterialIcons name="person-add" size={14} color="#CBD5E1" />
-                <Text style={s.secondaryCardBtnText} numberOfLines={1}>
-                  {isEN ? "Play with Friend" : "ከጓደኛ ጋር"}
-                </Text>
-              </TouchableOpacity>
-            </View>
+            </TouchableOpacity>
           </View>
 
-          {/* XO Battle */}
-          <View style={s.duelCard}>
-            <View style={s.duelTopRow}>
-              <View style={s.duelArtBox}>
-                <Image source={xoArtImg} style={s.duelArtImg} resizeMode="cover" />
+          {/* XO Battle — full-bleed poster card + external Play with Friend button below */}
+          <View style={s.duelCol}>
+            <View style={s.duelCard}>
+              <Image
+                source={xoPcBannerImg}
+                style={[s.duelBgImg, Platform.OS === "web" ? ({ objectPosition: "center 20%" } as any) : {}]}
+                resizeMode="cover"
+              />
+              <LinearGradient
+                colors={["rgba(10, 14, 24, 0.08)", "rgba(10, 14, 24, 0.56)", "rgba(10, 14, 24, 0.94)"]}
+                locations={[0, 0.48, 1]}
+                style={StyleSheet.absoluteFill}
+                pointerEvents="none"
+              />
+              <View style={s.duelOverlayContent}>
+                <View style={s.duelTextBlock}>
+                  <Text style={s.duelTitle} numberOfLines={1}>
+                    {isEN ? "XO Battle" : "XO ጨዋታ"}
+                  </Text>
+                  <Text style={s.duelSubtitle} numberOfLines={1}>
+                    {isEN ? "Think · Move · Win" : "አስብ · ተጫወት · አሸንፍ"}
+                  </Text>
+                </View>
+
+                <TouchableOpacity
+                  onPress={() => {
+                    if (accountBanned) return;
+                    haptics.impact();
+                    playTickSound();
+                    onOpenXo();
+                  }}
+                  disabled={accountBanned}
+                  activeOpacity={0.86}
+                  accessibilityRole="button"
+                  accessibilityLabel={isEN ? "Play XO Battle" : "XO ይጫወቱ"}
+                  accessibilityState={{ disabled: accountBanned }}
+                  style={[s.primaryCardBtn, accountBanned && s.disabledBtn]}
+                >
+                  <Text style={s.primaryCardBtnText}>{isEN ? "Play Now" : "አሁን ተጫወት"}</Text>
+                </TouchableOpacity>
               </View>
-              <View style={s.xoBadge}>
-                <Text style={s.xoBadgeText}>1v1</Text>
-              </View>
             </View>
 
-            <View style={s.duelTextBlock}>
-              <Text style={s.duelTitle} numberOfLines={1}>
-                {isEN ? "XO Battle" : "XO ጨዋታ"}
+            <TouchableOpacity
+              onPress={() => {
+                if (accountBanned) return;
+                haptics.tap();
+                playTickSound();
+                onOpenXoFriendMatch();
+              }}
+              disabled={accountBanned}
+              activeOpacity={0.84}
+              accessibilityRole="button"
+              accessibilityLabel={isEN ? "Play XO with Friend" : "ከጓደኛ ጋር XO"}
+              accessibilityState={{ disabled: accountBanned }}
+              style={[s.secondaryCardBtnExternal, accountBanned && s.disabledBtn]}
+            >
+              <MaterialIcons name="person-add" size={14} color="#E2E8F0" />
+              <Text style={s.secondaryCardBtnText} numberOfLines={1}>
+                {isEN ? "Play with Friend" : "ከጓደኛ ጋር"}
               </Text>
-              <Text style={s.duelSubtitle} numberOfLines={1}>
-                {isEN ? "Think • Move • Win" : "አስብ • ተጫወት • አሸንፍ"}
-              </Text>
-            </View>
-
-            <View style={s.duelActions}>
-              <TouchableOpacity
-                onPress={() => {
-                  if (accountBanned) return;
-                  haptics.impact();
-                  playTickSound();
-                  onOpenXo();
-                }}
-                disabled={accountBanned}
-                activeOpacity={0.86}
-                accessibilityRole="button"
-                accessibilityLabel={isEN ? "Play XO Battle" : "XO ይጫወቱ"}
-                accessibilityState={{ disabled: accountBanned }}
-                style={[s.primaryCardBtn, accountBanned && s.disabledBtn]}
-              >
-                <Text style={s.primaryCardBtnText}>{isEN ? "Play Now" : "አሁን ተጫወት"}</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                onPress={() => {
-                  if (accountBanned) return;
-                  haptics.tap();
-                  playTickSound();
-                  onOpenXoFriendMatch();
-                }}
-                disabled={accountBanned}
-                activeOpacity={0.84}
-                accessibilityRole="button"
-                accessibilityLabel={isEN ? "Play XO with Friend" : "ከጓደኛ ጋር XO"}
-                accessibilityState={{ disabled: accountBanned }}
-                style={[s.secondaryCardBtn, accountBanned && s.disabledBtn]}
-              >
-                <MaterialIcons name="person-add" size={14} color="#CBD5E1" />
-                <Text style={s.secondaryCardBtnText} numberOfLines={1}>
-                  {isEN ? "Play with Friend" : "ከጓደኛ ጋር"}
-                </Text>
-              </TouchableOpacity>
-            </View>
+            </TouchableOpacity>
           </View>
         </View>
       </View>
@@ -1005,17 +991,18 @@ const s = StyleSheet.create({
     fontWeight: "500",
   },
 
-  // ── 3. Live Games Carousel (Compact Horizontal Card matching img 2) ──
+  // ── 3. Live Games Carousel (Compact flush card, ~2x image width) ──
   liveCard: {
-    height: 140,
+    height: 118,
     flexDirection: "row",
     alignItems: "stretch",
     backgroundColor: "#0F1623",
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.08)",
+    borderColor: "rgba(255,255,255,0.09)",
     borderRadius: 16,
-    padding: 10,
-    gap: 12,
+    padding: 0,
+    gap: 0,
+    overflow: "hidden",
   },
   liveCardTop: {
     flexDirection: "row",
@@ -1023,14 +1010,26 @@ const s = StyleSheet.create({
     gap: 12,
   },
   liveArtBox: {
-    width: 100,
+    flex: 1,
     height: "100%",
-    borderRadius: 12,
     overflow: "hidden",
     backgroundColor: "#141B2D",
+    borderRadius: 15,
+    position: "relative",
+  },
+  liveImgCornerBadge: {
+    position: "absolute",
+    top: 7,
+    left: 7,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "rgba(10, 13, 20, 0.80)",
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.06)",
-    flexShrink: 0,
+    borderColor: "rgba(255, 77, 109, 0.45)",
+    borderRadius: 999,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
   },
   liveArtImg: {
     width: "100%",
@@ -1040,37 +1039,42 @@ const s = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     justifyContent: "space-between",
-    paddingVertical: 2,
+    paddingHorizontal: 11,
+    paddingVertical: 11,
   },
   liveTopRow: {
     flexDirection: "row",
-    alignItems: "flex-start",
+    alignItems: "center",
     justifyContent: "space-between",
     gap: 6,
   },
   liveStatusPill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
-    backgroundColor: "rgba(225, 29, 72, 0.16)",
+    gap: 4,
+    backgroundColor: "rgba(225, 29, 72, 0.18)",
     borderWidth: 1,
-    borderColor: "rgba(255, 77, 109, 0.4)",
+    borderColor: "rgba(255, 77, 109, 0.42)",
     borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 2.5,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
     flexShrink: 0,
   },
+  readyStatusPill: {
+    backgroundColor: "rgba(148, 163, 184, 0.10)",
+    borderColor: "rgba(148, 163, 184, 0.22)",
+  },
   liveStatusDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
     backgroundColor: "#FF4D6D",
   },
   liveStatusText: {
     color: "#FDA4AF",
-    fontSize: 9.5,
+    fontSize: 9,
     fontWeight: "800",
-    letterSpacing: 0.5,
+    letterSpacing: 0.4,
   },
   pillRow: {
     flexDirection: "row",
@@ -1157,10 +1161,18 @@ const s = StyleSheet.create({
     alignItems: "center",
     marginTop: 4,
   },
+  liveActionBtnOutline: {
+    backgroundColor: "rgba(225, 29, 72, 0.14)",
+    borderWidth: 1.5,
+    borderColor: "#E11D48",
+  },
   liveActionText: {
     color: "#FFFFFF",
     fontSize: 12,
     fontWeight: "800",
+  },
+  liveActionTextOutline: {
+    color: "#FDA4AF",
   },
   liveDotsRow: {
     flexDirection: "row",
@@ -1174,15 +1186,45 @@ const s = StyleSheet.create({
     flexDirection: "row",
     gap: 12,
   },
-  duelCard: {
+  duelCol: {
     flex: 1,
     minWidth: 0,
+    gap: 8,
+  },
+  duelCard: {
+    width: "100%",
+    minHeight: 236,
+    backgroundColor: "#0E1420",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.10)",
+    borderRadius: 18,
+    overflow: "hidden",
+    position: "relative",
+    justifyContent: "flex-end",
+  },
+  secondaryCardBtnExternal: {
+    width: "100%",
+    minHeight: 40,
+    borderRadius: 12,
     backgroundColor: "#161C28",
     borderWidth: 1,
-    borderColor: "#232C3F",
-    borderRadius: 24,
-    padding: 13,
+    borderColor: "rgba(255,255,255,0.09)",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingHorizontal: 8,
+  },
+  duelBgImg: {
+    ...StyleSheet.absoluteFillObject,
+    width: "100%",
+    height: "100%",
+  },
+  duelOverlayContent: {
+    padding: 12,
     gap: 10,
+    zIndex: 2,
+    paddingTop: 64,
   },
   duelTopRow: {
     flexDirection: "row",
@@ -1225,15 +1267,18 @@ const s = StyleSheet.create({
   },
   duelTextBlock: {
     gap: 2,
+    alignItems: "center",
   },
   duelTitle: {
-    color: "#F1F5F9",
-    fontSize: 15,
-    fontWeight: "700",
+    color: "#FFFFFF",
+    fontSize: 16.5,
+    fontWeight: "900",
+    textAlign: "center",
   },
   duelSubtitle: {
-    color: "#94A3B8",
+    color: "#CBD5E1",
     fontSize: 11,
+    textAlign: "center",
   },
   duelActions: {
     gap: 6,

@@ -949,7 +949,7 @@ export default function GamesHistory() {
                                 <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 0 }}>
                                   <Text
                                     style={{
-                                      color: item.isWin ? "#14C38E" : "#F8FAFC",
+                                      color: item.isWin ? "#14C38E" : "#F87171",
                                       fontWeight: "700",
                                       fontSize: 13.5,
                                       fontVariant: ["tabular-nums"],
@@ -957,7 +957,7 @@ export default function GamesHistory() {
                                   >
                                     {item.isWin
                                       ? `+${item.prizeAmount.toLocaleString()} ETB`
-                                      : `${item.stakeAmount.toLocaleString()} ETB`}
+                                      : `-${item.stakeAmount.toLocaleString()} ETB`}
                                   </Text>
                                   <Ionicons
                                     name="chevron-forward"
@@ -1484,7 +1484,7 @@ export default function GamesHistory() {
 
                             <Text
                               style={{
-                                color: item.isWin ? "#14C38E" : "#F8FAFC",
+                                color: item.isWin ? "#14C38E" : "#F87171",
                                 fontWeight: "700",
                                 fontSize: 13.5,
                                 fontVariant: ["tabular-nums"],
@@ -1493,7 +1493,7 @@ export default function GamesHistory() {
                             >
                               {item.isWin
                                 ? `+${item.prizeAmount.toLocaleString()} ETB`
-                                : `${item.stakeAmount.toLocaleString()} ETB`}
+                                : `-${item.stakeAmount.toLocaleString()} ETB`}
                             </Text>
                           </TouchableOpacity>
                         );

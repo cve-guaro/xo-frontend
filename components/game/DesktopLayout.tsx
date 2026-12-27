@@ -56,13 +56,16 @@ import { colors } from "../../theme/tokens";
 
 // ──────────────── Integrated Design Assets ────────────────
 const xoPcBanner = require("../../assets/dashboard/xo-pc-banner.jpeg");
+const realSpinCardImg = require("../../assets/dashboard/real-spin-card.jpeg");
+const fivePSpinCardImg = require("../../assets/dashboard/five-p-card.jpeg");
 const xoBg = require("../../assets/images/xo-background-blue.webp");
 const xoFg = require("../../assets/dashboard/xo-foreground.webp");
 const spinBg = require("../../assets/images/spin-background-red-desktop.webp");
 const spinFg = require("../../assets/images/spin-card bord.webp");
 const rpsBg = require("../../assets/dashboard/rps-background.webp");
 const rpsFg = require("../../assets/dashboard/rps-foreground.webp");
-const rpsPcBanner = require("../../assets/dashboard/rps-pc-banner.jpeg");
+const rpsPcBanner = require("../../assets/dashboard/rps-ph-card.jpeg");
+const rpsPcCardClean = require("../../assets/dashboard/rps-pc-card-clean.jpeg");
 const rpsPcTopBanner = require("../../assets/dashboard/rps-pc-top-banner.jpeg");
 
 type LeaderboardEntry = {
@@ -260,14 +263,14 @@ function DesktopGameShowcaseCard({
           accountBanned && { opacity: 0.72 },
         ]}
       >
-        {/* Top Poster Artwork Area — centered art with soft bottom blur band */}
+        {/* Top Poster Artwork Area — centered art with optional top-left pill & smooth bottom fade */}
         <View style={s.posterArtBox}>
           <Animated.View style={[StyleSheet.absoluteFillObject, { transform: [{ scale: artScale }] }]}>
             <Image
               source={bgImage}
               style={[
                 s.cardBackgroundImg,
-                Platform.OS === 'web' ? ({ objectPosition: 'center center' } as any) : {},
+                Platform.OS === 'web' ? ({ objectPosition: 'center 28%' } as any) : {},
               ]}
               resizeMode="cover"
             />
@@ -278,14 +281,14 @@ function DesktopGameShowcaseCard({
             ) : null}
           </Animated.View>
 
-          {/* Soft frosted blur band at the bottom edge of the image (replaces heavy dark shadow) */}
-          <View style={s.posterBottomBlur} pointerEvents="none">
-            <LinearGradient
-              colors={['rgba(14, 20, 32, 0.0)', 'rgba(14, 20, 32, 0.58)']}
-              locations={[0, 1]}
-              style={StyleSheet.absoluteFillObject}
-            />
-          </View>
+          {/* Smooth bottom gradient overlay starting cleanly behind the bottom of the artwork */}
+          <View style={s.posterBottomBlur} pointerEvents="none" />
+          <LinearGradient
+            colors={['rgba(14, 20, 32, 0.0)', 'rgba(14, 20, 32, 0.28)', 'rgba(14, 20, 32, 0.78)', '#0E1420']}
+            locations={[0, 0.42, 0.78, 1]}
+            pointerEvents="none"
+            style={s.posterBottomFade}
+          />
 
           {/* Card click surface behind badge/actions */}
           <Pressable
@@ -299,23 +302,34 @@ function DesktopGameShowcaseCard({
             style={[StyleSheet.absoluteFillObject, { zIndex: 2 }]}
           />
 
-          {/* Sleek top-right • LIVE pill (only shown when badgeLabel is provided) */}
+          {/* Sleek top-left mode pill (e.g. "1v1 · Instant", "1v1 · Best of 3") */}
           {showLiveBadge && (
-            <View style={s.posterLiveBadge} pointerEvents="none">
-              <View style={[s.posterLiveDot, { backgroundColor: badgeDotColor }]} />
+            <View style={s.posterModePill} pointerEvents="none">
               <Text style={s.posterLiveText}>{badgeLabel}</Text>
             </View>
           )}
         </View>
 
-        {/* Bottom Info + Clean Action Row (centered title per owner request) */}
-        <View style={s.posterFooter}>
-          <Text style={s.showcaseTitle} numberOfLines={1}>
-            {title}
-          </Text>
-          <Text style={s.showcaseSubtitle} numberOfLines={1}>
-            {subtitle}
-          </Text>
+        {/* Bottom Info + Full-Width 50/50 Action Row (matching reference) */}
+        <View style={s.posterFooterLeft}>
+          <View style={s.posterInfoRow}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={s.showcaseTitleLeft} numberOfLines={1}>
+                {title}
+              </Text>
+              <Text style={s.showcaseSubtitleLeft} numberOfLines={1}>
+                {subtitle.includes('·') ? (
+                  <>
+                    <Text style={{ color: '#00C2FF', fontWeight: '700' }}>{subtitle.split('·')[0].trim()}</Text>
+                    <Text style={{ color: '#94A3B8' }}>{` · ${subtitle.split('·').slice(1).join('·').trim()}`}</Text>
+                  </>
+                ) : subtitle}
+              </Text>
+            </View>
+            <View style={s.win2xBadge}>
+              <Text style={s.win2xText}>2x Win</Text>
+            </View>
+          </View>
 
           <View style={s.posterActionRow}>
             <TouchableOpacity
@@ -326,7 +340,7 @@ function DesktopGameShowcaseCard({
               activeOpacity={0.86}
               style={[
                 s.showcaseCtaBtn,
-                { flex: 1, backgroundColor: accountBanned ? '#334155' : buttonColors[0] },
+                { flex: 1.9, backgroundColor: accountBanned ? '#334155' : buttonColors[0] },
                 accountBanned && { opacity: 0.45 },
               ]}
               accessibilityRole="button"
@@ -353,14 +367,17 @@ function DesktopGameShowcaseCard({
                 disabled={accountBanned}
                 activeOpacity={0.84}
                 style={[
-                  s.posterFriendIconBtn,
+                  s.posterWithFriendBtn,
                   accountBanned && { opacity: 0.45 },
                 ]}
                 accessibilityRole="button"
-                accessibilityLabel={`${footerLabel || secondaryLabel || 'Play with Friends'} - ${title}`}
+                accessibilityLabel={`${footerLabel || secondaryLabel || 'With Friend'} - ${title}`}
                 accessibilityState={{ disabled: accountBanned }}
               >
-                <Ionicons name="people" size={18} color="#F8FAFC" />
+                <Ionicons name="people" size={15} color="#F8FAFC" />
+                <Text style={s.posterWithFriendText} numberOfLines={1}>
+                  {secondaryLabel || 'With Friend'}
+                </Text>
               </TouchableOpacity>
             )}
           </View>
@@ -492,6 +509,7 @@ export default function DesktopLayout(props: DesktopLayoutProps) {
   const initialIndex = 1; // XO_GAME in the center
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const carouselRef = useRef<CarouselRef>(null);
+  const isAutoSlidingRef = useRef(false);
   const progress = useSharedValue<number>(initialIndex);
 
   // Synchronize carousel when external tab changes
@@ -502,6 +520,21 @@ export default function DesktopLayout(props: DesktopLayoutProps) {
       setCurrentIndex(targetIdx);
     }
   }, [selectedTab, carouselSlides, reducedMotion]);
+
+  // Auto-slide the 3 top featured banners every 4.5s — SILENT (no sound or haptic)
+  useEffect(() => {
+    if (reducedMotion || carouselSlides.length <= 1) return;
+    const timer = setInterval(() => {
+      const nextIdx = (currentIndex + 1) % carouselSlides.length;
+      isAutoSlidingRef.current = true;
+      carouselRef.current?.scrollTo({ index: nextIdx, animated: true });
+      setCurrentIndex(nextIdx);
+      const nextSlide = carouselSlides[nextIdx];
+      if (nextSlide) setSelectedTab(nextSlide.id);
+      setTimeout(() => { isAutoSlidingRef.current = false; }, 450);
+    }, 4500);
+    return () => clearInterval(timer);
+  }, [currentIndex, carouselSlides, reducedMotion, setSelectedTab]);
 
   // Dimensions for Carousel
   const mainContentWidth = Math.max(winW - sidebarWidth - 48, 640);
@@ -828,12 +861,15 @@ export default function DesktopLayout(props: DesktopLayoutProps) {
                 setCurrentIndex(normalizedIdx);
                 const slide = carouselSlides[normalizedIdx];
                 if (slide && slide.id !== selectedTab) {
-                  try {
-                    playTickSound();
-                  } catch {}
-                  haptics.impact();
+                  if (!isAutoSlidingRef.current) {
+                    try {
+                      playTickSound();
+                    } catch {}
+                    haptics.impact();
+                  }
                   setSelectedTab(slide.id);
                 }
+                isAutoSlidingRef.current = false;
               }}
               renderItem={({ item, index: itemIdx }) => {
                 const isCenter = currentIndex === itemIdx;
@@ -938,82 +974,6 @@ export default function DesktopLayout(props: DesktopLayoutProps) {
                   }
                 }}
               >
-                {/* ──── GAMES HEADER ROW: Title + Search Bar + Category Filters (All, Luck, 1v1) ──── */}
-                <View style={s.gamesHeaderRow}>
-                  <View style={s.gamesTitleWrap}>
-                    <Text style={s.gamesHeading}>{isEN ? "Games" : "ጨዋታዎች"}</Text>
-                  </View>
-
-                  <View style={s.gamesControlsRow}>
-                    {/* Search Input Box */}
-                    <View style={[s.gamesSearchBox, gamesSearchFocused && { borderColor: colors.primary }]}>
-                      <Ionicons name="search" size={15} color="#8893A7" style={{ marginRight: 6 }} />
-                      <TextInput
-                        value={gamesSearch}
-                        onChangeText={setGamesSearch}
-                        placeholder={isEN ? "Search games..." : "ጨዋታ ይፈልጉ..."}
-                        placeholderTextColor="#64748B"
-                        style={s.gamesSearchInput}
-                        autoCapitalize="none"
-                        autoCorrect={false}
-                        onFocus={() => setGamesSearchFocused(true)}
-                        onBlur={() => setGamesSearchFocused(false)}
-                        accessibilityLabel={isEN ? "Search games" : "ጨዋታ ይፈልጉ"}
-                      />
-                      {gamesSearch.length > 0 && (
-                        <TouchableOpacity
-                          onPress={() => {
-                            try {
-                              playTickSound();
-                            } catch {}
-                            haptics.tap();
-                            setGamesSearch("");
-                          }}
-                          accessibilityRole="button"
-                          accessibilityLabel={isEN ? "Clear game search" : "ፍለጋ አጽዳ"}
-                          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                        >
-                          <Ionicons name="close-circle" size={16} color="#8893A7" />
-                        </TouchableOpacity>
-                      )}
-                    </View>
-
-                    {/* Filter Category Pills: All, Luck, 1v1 */}
-                    <View style={s.filterGroup}>
-                      {(
-                        [
-                          { id: "all", label: isEN ? "All" : "ሁሉም" },
-                          { id: "luck", label: isEN ? "Luck" : "እድል" },
-                          { id: "1v1", label: isEN ? "1v1" : "1ለ1" },
-                        ] as const
-                      ).map((item) => {
-                        const isActive = filterCategory === item.id;
-                        return (
-                          <TouchableOpacity
-                            key={item.id}
-                            onPress={() => {
-                              try {
-                                playTickSound();
-                              } catch {}
-                              haptics.tap();
-                              setFilterCategory(item.id);
-                            }}
-                            style={[s.filterBtn, isActive && s.filterBtnActive]}
-                            activeOpacity={0.8}
-                            accessibilityRole="button"
-                            accessibilityState={{ selected: isActive }}
-                            accessibilityLabel={item.label}
-                          >
-                            <Text style={[s.filterBtnText, isActive && s.filterBtnTextActive]}>
-                              {item.label}
-                            </Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </View>
-                  </View>
-                </View>
-
                 {visibleCount > 0 ? (
                   <View style={{ gap: 28, width: "100%" }}>
                     {/* ──── LIVE GAMES ROW (Compact Horizontal Cards matching img 2) ──── */}
@@ -1074,22 +1034,21 @@ export default function DesktopLayout(props: DesktopLayoutProps) {
                           {showRealSpin && (
                             <View style={s.liveHorizCard}>
                               <View style={s.liveHorizArt}>
-                                <Image source={spinBg} style={StyleSheet.absoluteFillObject} resizeMode="cover" />
-                                <Image source={spinFg} style={s.liveHorizFgImg} resizeMode="contain" />
-                              </View>
-                              <View style={s.liveHorizBody}>
-                                <View style={s.liveHorizTopRow}>
-                                  <Text style={s.liveHorizTitle} numberOfLines={2}>
-                                    {isEN ? "REAL\nSPIN" : "ሪል ስፒን"}
-                                  </Text>
-                                  <View style={s.liveHorizPill}>
+                                <Image source={realSpinCardImg} style={s.liveHorizBgImg} resizeMode="cover" />
+                                {railHasLive && (
+                                  <View style={s.liveHorizCornerBadge}>
                                     <View style={s.liveHorizDot} />
                                     <Text style={s.liveHorizPillText}>LIVE</Text>
                                   </View>
-                                </View>
+                                )}
+                              </View>
+                              <View style={s.liveHorizBody}>
+                                <Text style={s.liveHorizTitle} numberOfLines={1}>
+                                  {isEN ? "Real Spin" : "ሪል ስፒን"}
+                                </Text>
                                 <Text style={s.liveHorizSub} numberOfLines={1}>
                                   {railHasLive
-                                    ? (isEN ? `${railLive.current} live · 20–1,000 ETB` : `${railLive.current} በጨዋታ · 20–1,000 ብር`)
+                                    ? (isEN ? `${railLive.current} live · 20–1K` : `${railLive.current} ቀጥታ`)
                                     : (isEN ? "20–1,000 ETB" : "20–1,000 ብር")}
                                 </Text>
                                 <TouchableOpacity
@@ -1103,9 +1062,9 @@ export default function DesktopLayout(props: DesktopLayoutProps) {
                                   activeOpacity={0.86}
                                   style={[s.liveHorizBtn, accountBanned && { opacity: 0.45 }]}
                                   accessibilityRole="button"
-                                  accessibilityLabel={isEN ? "Join Real Spin" : "ሪል ስፒን ግባ"}
+                                  accessibilityLabel={railHasLive ? (isEN ? "Join Real Spin" : "ሪል ስፒን ግባ") : (isEN ? "Open Real Spin" : "ሪል ስፒን ክፈት")}
                                 >
-                                  <Text style={s.liveHorizBtnText}>{railHasLive ? (isEN ? "Join" : "ግባ") : (isEN ? "Join" : "ክፈት")}</Text>
+                                  <Text style={s.liveHorizBtnText}>{railHasLive ? (isEN ? "Join" : "ግባ") : (isEN ? "Open" : "ክፈት")}</Text>
                                 </TouchableOpacity>
                               </View>
                             </View>
@@ -1114,25 +1073,22 @@ export default function DesktopLayout(props: DesktopLayoutProps) {
                           {showFiveSpin && (
                             <View style={s.liveHorizCard}>
                               <View style={s.liveHorizArt}>
-                                <Image source={spinBg} style={StyleSheet.absoluteFillObject} resizeMode="cover" />
-                                <Image source={require("../../assets/images/3d-5p-spin.png")} style={s.liveHorizFgImg} resizeMode="contain" />
+                                <Image source={fivePSpinCardImg} style={s.liveHorizBgImg} resizeMode="cover" />
+                                {fiveHasLive && (
+                                  <View style={s.liveHorizCornerBadge}>
+                                    <View style={s.liveHorizDot} />
+                                    <Text style={s.liveHorizPillText}>LIVE</Text>
+                                  </View>
+                                )}
                               </View>
                               <View style={s.liveHorizBody}>
-                                <View style={s.liveHorizTopRow}>
-                                  <Text style={s.liveHorizTitle} numberOfLines={1}>
-                                    {isEN ? "5P SPIN" : "5P ስፒን"}
-                                  </Text>
-                                  {fiveHasLive && (
-                                    <View style={s.liveHorizPill}>
-                                      <View style={s.liveHorizDot} />
-                                      <Text style={s.liveHorizPillText}>LIVE</Text>
-                                    </View>
-                                  )}
-                                </View>
+                                <Text style={s.liveHorizTitle} numberOfLines={1}>
+                                  {isEN ? "5P Spin" : "5P ስፒን"}
+                                </Text>
                                 <Text style={s.liveHorizSub} numberOfLines={1}>
                                   {fiveHasLive
-                                    ? (isEN ? `${fivePlayerLive.current}/${fivePlayerLive.max || 5} · 20–1,000 ETB` : `${fivePlayerLive.current}/${fivePlayerLive.max || 5} · 20–1,000 ብር`)
-                                    : (isEN ? "20–1,000 ETB" : "20–1,000 ብር")}
+                                    ? (isEN ? `${fivePlayerLive.current}/${fivePlayerLive.max || 5} live · 20–1K` : `${fivePlayerLive.current}/${fivePlayerLive.max || 5} ቀጥታ`)
+                                    : (isEN ? `${fivePlayerLive.current}/${fivePlayerLive.max || 5} · 20–1K ETB` : `${fivePlayerLive.current}/${fivePlayerLive.max || 5} · 20–1K ብር`)}
                                 </Text>
                                 <TouchableOpacity
                                   onPress={() => {
@@ -1152,29 +1108,33 @@ export default function DesktopLayout(props: DesktopLayoutProps) {
                                   activeOpacity={0.86}
                                   style={[s.liveHorizBtn, accountBanned && { opacity: 0.45 }]}
                                   accessibilityRole="button"
-                                  accessibilityLabel={fiveHasLive ? (isEN ? "Join 5P Spin" : "5P ስፒን ግባ") : (isEN ? "Create 5P Spin room" : "5P ስፒን ፍጠር")}
+                                  accessibilityLabel={fiveHasLive ? (isEN ? "Join 5P Spin" : "5P ስፒን ግባ") : (isEN ? "Open 5P Spin" : "5P ስፒን ክፈት")}
                                 >
-                                  <Text style={s.liveHorizBtnText}>{fiveHasLive ? (isEN ? "Join" : "ግባ") : (isEN ? "Create" : "ፍጠር")}</Text>
+                                  <Text style={s.liveHorizBtnText}>{fiveHasLive ? (isEN ? "Join" : "ግባ") : (isEN ? "Open" : "ክፈት")}</Text>
                                 </TouchableOpacity>
                               </View>
                             </View>
                           )}
 
-                          {/* Coming Soon placeholder card (matching img 2) */}
+                          {/* Coming Soon placeholder card */}
                           <View style={[s.liveHorizCard, s.soonCard]}>
                             <View style={s.soonArtBox}>
-                              <Ionicons name="time-outline" size={26} color="#475569" />
+                              <Ionicons name="time-outline" size={26} color="#64748B" />
                             </View>
                             <View style={s.liveHorizBody}>
                               <View style={s.liveHorizTopRow}>
-                                <View style={s.soonBarLg} />
+                                <Text style={[s.liveHorizTitle, { color: "#E2E8F0", fontSize: 14 }]} numberOfLines={1}>
+                                  {isEN ? "New Room" : "አዲስ ክፍል"}
+                                </Text>
                                 <View style={s.soonPill}>
                                   <Text style={s.soonPillText}>SOON</Text>
                                 </View>
                               </View>
-                              <View style={s.soonBarSm} />
+                              <Text style={s.liveHorizSub} numberOfLines={1}>
+                                {isEN ? "Launching soon" : "በቅርቡ ይጀምራል"}
+                              </Text>
                               <View style={s.soonBtn}>
-                                <Text style={s.soonBtnText}>{isEN ? "SOON" : "በቅርቡ"}</Text>
+                                <Text style={s.soonBtnText}>{isEN ? "Coming Soon" : "በቅርቡ"}</Text>
                               </View>
                             </View>
                           </View>
@@ -1182,7 +1142,7 @@ export default function DesktopLayout(props: DesktopLayoutProps) {
                       </View>
                     )}
 
-                    {/* ──── 1V1 GAMES ROW (Balanced 2-Card Grid matching img 2) ──── */}
+                    {/* ──── 1V1 GAMES ROW (Full-width Balanced 2-Card Grid matching reference) ──── */}
                     {showDuelSection && (
                       <View style={s.categorySection}>
                         <View style={s.categoryHeaderRow}>
@@ -1190,6 +1150,9 @@ export default function DesktopLayout(props: DesktopLayoutProps) {
                             <Ionicons name="game-controller" size={18} color="#93C5FD" />
                             <Text style={s.categoryHeading}>{isEN ? "1V1 GAMES" : "1ለ1 ጨዋታዎች"}</Text>
                           </View>
+                          <Text style={s.categoryMetaText}>
+                            {isEN ? "Instant matchmaking · 2x payout" : "ፈጣን ግጥሚያ · 2x ሽልማት"}
+                          </Text>
                         </View>
 
                         <View style={s.duelGridRow}>
@@ -1198,9 +1161,9 @@ export default function DesktopLayout(props: DesktopLayoutProps) {
                               index={0}
                               revealed={gamesRevealed}
                               reducedMotion={reducedMotion}
-                              badgeLabel=""
+                              badgeLabel={isEN ? "1v1 · Instant" : "1ለ1 · ፈጣን"}
                               title="XO BATTLE"
-                              subtitle={isEN ? "25–250 ETB · Instant" : "25–250 ብር · ፈጣን"}
+                              subtitle={isEN ? "25–250 ETB · Instant Strategy" : "25–250 ብር · ፈጣን ስልት"}
                               bgImage={xoPcBanner}
                               accentColor="#00C2FF"
                               buttonColors={["#00C2FF", "#00A8E8"]}
@@ -1209,8 +1172,8 @@ export default function DesktopLayout(props: DesktopLayoutProps) {
                               buttonLabel={isEN ? "Play Now" : "አሁን ተጫወት"}
                               highlighted={highlightedGame === "XO_GAME"}
                               accountBanned={accountBanned}
-                              secondaryLabel={isEN ? "Play with Friends" : "ከጓደኛ ጋር"}
-                              footerLabel={isEN ? "Play with Friends" : "ከጓደኛ ጋር ተጫወት"}
+                              secondaryLabel={isEN ? "Friend" : "ጓደኛ"}
+                              footerLabel={isEN ? "Friend" : "ጓደኛ"}
                               onPlay={() => {
                                 if (accountBanned) return;
                                 try { playTickSound(); } catch {}
@@ -1229,10 +1192,10 @@ export default function DesktopLayout(props: DesktopLayoutProps) {
                               index={1}
                               revealed={gamesRevealed}
                               reducedMotion={reducedMotion}
-                              badgeLabel=""
+                              badgeLabel={isEN ? "1v1 · Best of 3" : "1ለ1 · ከ3 ምርጥ"}
                               title="RPS BATTLE"
-                              subtitle={isEN ? "10–500 ETB · Best of 3" : "10–500 ብር · ከ3 ምርጥ"}
-                              bgImage={rpsPcBanner}
+                              subtitle={isEN ? "10–500 ETB · Rock Paper Scissors" : "10–500 ብር · ድንጋይ ወረቀት መቀስ"}
+                              bgImage={rpsPcCardClean}
                               accentColor="#00C2FF"
                               buttonColors={["#00C2FF", "#00A8E8"]}
                               buttonTextColor="#04131A"
@@ -1240,8 +1203,8 @@ export default function DesktopLayout(props: DesktopLayoutProps) {
                               buttonLabel={isEN ? "Play Now" : "አሁን ተጫወት"}
                               highlighted={highlightedGame === "RPS"}
                               accountBanned={accountBanned}
-                              secondaryLabel={isEN ? "Play with Friends" : "ከጓደኛ ጋር"}
-                              footerLabel={isEN ? "Play with Friends" : "ከጓደኛ ጋር ተጫወት"}
+                              secondaryLabel={isEN ? "Friend" : "ጓደኛ"}
+                              footerLabel={isEN ? "Friend" : "ጓደኛ"}
                               onPlay={() => {
                                 if (accountBanned) return;
                                 try { playTickSound(); } catch {}
@@ -1616,68 +1579,95 @@ const s = StyleSheet.create({
     fontWeight: "700",
   },
   liveRowContent: {
+    flexGrow: 1,
     gap: 16,
-    paddingRight: 8,
+    paddingRight: 0,
   },
   liveHorizCard: {
-    width: 332,
-    height: 140,
+    flex: 1,
+    minWidth: 260,
+    height: 134,
     flexDirection: "row",
     alignItems: "stretch",
     backgroundColor: "#0F1623",
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.08)",
-    padding: 12,
-    gap: 14,
+    borderColor: "rgba(255,255,255,0.09)",
+    padding: 0,
+    gap: 0,
+    overflow: "hidden",
   },
   liveHorizArt: {
-    width: 112,
+    flex: 1.05,
     height: "100%",
-    borderRadius: 12,
+    borderRadius: 15,
     overflow: "hidden",
     backgroundColor: "#141B2D",
     alignItems: "center",
     justifyContent: "center",
     position: "relative",
-    flexShrink: 0,
+  },
+  liveHorizBgImg: {
+    width: "100%",
+    height: "100%",
+    ...(Platform.OS === "web" ? ({ objectPosition: "center center" } as any) : {}),
+  },
+  liveHorizCornerBadge: {
+    position: "absolute",
+    top: 8,
+    left: 8,
+    zIndex: 5,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "rgba(10, 13, 20, 0.82)",
+    borderWidth: 1,
+    borderColor: "rgba(255, 77, 109, 0.45)",
+    borderRadius: 999,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
   },
   liveHorizFgImg: {
-    width: 90,
-    height: 90,
+    width: 96,
+    height: 96,
     zIndex: 2,
   },
   liveHorizBody: {
     flex: 1,
     minWidth: 0,
     justifyContent: "space-between",
-    paddingVertical: 2,
+    paddingHorizontal: 11,
+    paddingVertical: 11,
   },
   liveHorizTopRow: {
     flexDirection: "row",
-    alignItems: "flex-start",
+    alignItems: "center",
     justifyContent: "space-between",
     gap: 6,
   },
   liveHorizTitle: {
     color: "#FFFFFF",
-    fontSize: 17,
+    fontSize: 15.5,
     fontWeight: "900",
-    lineHeight: 20,
-    letterSpacing: 0.3,
+    lineHeight: 18,
+    letterSpacing: 0.2,
     flexShrink: 1,
   },
   liveHorizPill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
-    backgroundColor: "rgba(225, 29, 72, 0.16)",
+    gap: 4,
+    backgroundColor: "rgba(225, 29, 72, 0.18)",
     borderWidth: 1,
-    borderColor: "rgba(255, 77, 109, 0.4)",
+    borderColor: "rgba(255, 77, 109, 0.42)",
     borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
     flexShrink: 0,
+  },
+  liveHorizReadyPill: {
+    backgroundColor: "rgba(148, 163, 184, 0.10)",
+    borderColor: "rgba(148, 163, 184, 0.22)",
   },
   liveHorizDot: {
     width: 6,
@@ -1705,24 +1695,31 @@ const s = StyleSheet.create({
     justifyContent: "center",
     marginTop: 6,
   },
+  liveHorizBtnOutline: {
+    backgroundColor: "rgba(225, 29, 72, 0.14)",
+    borderWidth: 1.5,
+    borderColor: "#E11D48",
+  },
   liveHorizBtnText: {
     color: "#FFFFFF",
     fontSize: 13,
     fontWeight: "800",
     letterSpacing: 0.2,
   },
+  liveHorizBtnTextOutline: {
+    color: "#FDA4AF",
+  },
   soonCard: {
     backgroundColor: "#0D1320",
     borderColor: "rgba(255,255,255,0.06)",
   },
   soonArtBox: {
-    width: 112,
+    flex: 1,
     height: "100%",
-    borderRadius: 12,
+    borderRadius: 15,
     backgroundColor: "#141B2B",
     alignItems: "center",
     justifyContent: "center",
-    flexShrink: 0,
   },
   soonBarLg: {
     height: 12,
@@ -1767,25 +1764,98 @@ const s = StyleSheet.create({
     flexDirection: "row",
     gap: 18,
     width: "100%",
-    flexWrap: "wrap",
     alignItems: "stretch",
+  },
+  categoryMetaText: {
+    color: "#94A3B8",
+    fontSize: 12,
+    fontWeight: "600",
   },
   showcaseColWrap: {
     flex: 1,
-    minWidth: 280,
-    maxWidth: 420,
+    minWidth: 0,
+  },
+  posterModePill: {
+    position: "absolute",
+    top: 12,
+    left: 12,
+    zIndex: 6,
+    backgroundColor: "rgba(10, 13, 20, 0.78)",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.14)",
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  posterFooterLeft: {
+    backgroundColor: "#0E1420",
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 16,
+    gap: 10,
+  },
+  posterInfoRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+  },
+  showcaseTitleLeft: {
+    color: "#FFFFFF",
+    fontSize: 20,
+    fontWeight: "900",
+    letterSpacing: 0.3,
+  },
+  showcaseSubtitleLeft: {
+    color: "#94A3B8",
+    fontSize: 12,
+    fontWeight: "500",
+    marginTop: 2,
+  },
+  win2xBadge: {
+    backgroundColor: "rgba(16, 185, 129, 0.14)",
+    borderWidth: 1,
+    borderColor: "rgba(16, 185, 129, 0.32)",
+    borderRadius: 8,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    flexShrink: 0,
+  },
+  win2xText: {
+    color: "#34D399",
+    fontSize: 11,
+    fontWeight: "800",
+  },
+  posterWithFriendBtn: {
+    flex: 1,
+    minWidth: 108,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: "#1B2334",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.09)",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+  },
+  posterWithFriendText: {
+    color: "#F8FAFC",
+    fontSize: 13,
+    fontWeight: "700",
   },
   showcaseCardPressable: {
-    borderRadius: 18,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.08)",
+    borderColor: "rgba(255,255,255,0.09)",
     overflow: "hidden",
     backgroundColor: "#0E1420",
     ...(Platform.OS === "web" ? ({ cursor: "pointer" } as any) : {}),
   },
   posterArtBox: {
     width: "100%",
-    height: 224,
+    height: 228,
     position: "relative",
     overflow: "hidden",
     backgroundColor: "#0A0F1A",
@@ -1795,14 +1865,24 @@ const s = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    height: 44,
+    height: 92,
     zIndex: 3,
     ...(Platform.OS === "web"
       ? ({
-          backdropFilter: "blur(12px)",
-          WebkitBackdropFilter: "blur(12px)",
+          backdropFilter: "blur(14px)",
+          WebkitBackdropFilter: "blur(14px)",
+          maskImage: "linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.45) 48%, black 100%)",
+          WebkitMaskImage: "linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.45) 48%, black 100%)",
         } as any)
       : {}),
+  },
+  posterBottomFade: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 112,
+    zIndex: 4,
   },
   posterFgWrap: {
     ...StyleSheet.absoluteFillObject,
