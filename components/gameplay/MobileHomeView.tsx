@@ -94,7 +94,7 @@ export const MobileHomeView: React.FC<MobileHomeViewProps> = memo(function Mobil
 
   const safeWidth = Math.max(width || 360, 320);
   const contentWidth = safeWidth - 28;
-  const liveCardWidth = Math.min(Math.max(Math.round(contentWidth * 0.78), 240), 320);
+  const liveCardWidth = Math.min(Math.max(Math.round(contentWidth * 0.86), 272), 336);
   const liveGap = 12;
 
   const slides = useMemo(
@@ -438,51 +438,28 @@ export const MobileHomeView: React.FC<MobileHomeViewProps> = memo(function Mobil
           scrollEventThrottle={16}
           contentContainerStyle={{ gap: liveGap, paddingRight: 8 }}
         >
-          {/* Room 1: Real Spin */}
+          {/* Room 1: Real Spin (Compact horizontal card matching img 2) */}
           <View style={[s.liveCard, { width: liveCardWidth }]}>
-            <View style={s.liveCardTop}>
-              <View style={s.liveArtBox}>
-                <Image source={realSpinArtImg} style={s.liveArtImg} resizeMode="cover" />
-              </View>
-              <View style={s.liveCardMeta}>
-                <View style={s.pillRow}>
-                  <View style={s.neutralPill}>
-                    <Text style={s.neutralPillText}>{isEN ? "Main" : "ዋና"}</Text>
-                  </View>
-                  <View style={railHasLive ? s.openPill : s.neutralPill}>
-                    <Text style={railHasLive ? s.openPillText : s.neutralPillText}>
-                      {railHasLive ? (isEN ? "Active" : "ክፍት") : isEN ? "Ready" : "ዝግጁ"}
-                    </Text>
-                  </View>
-                </View>
-                <Text style={s.liveTitle} numberOfLines={1}>
-                  {isEN ? "Real Spin" : "ሪል ስፒን"}
-                </Text>
-                <Text style={s.liveSubtitle} numberOfLines={1}>
-                  {railHasLive
-                    ? isEN
-                      ? `${railLive.current} player${railLive.current === 1 ? "" : "s"} in wheel`
-                      : `${railLive.current} ተጫዋቾች በመጫወት ላይ`
-                    : isEN
-                    ? "Open a room to start spinning"
-                    : "ጨዋታ ለመጀመር ክፍል ይክፈቱ"}
-                </Text>
-              </View>
+            <View style={s.liveArtBox}>
+              <Image source={realSpinArtImg} style={s.liveArtImg} resizeMode="cover" />
             </View>
-
-            <View style={s.liveCardFooter}>
-              <View style={s.liveNowRow}>
-                <View style={[s.liveNowDot, !railHasLive && { backgroundColor: "#64748B" }]} />
-                <Text style={s.liveNowText}>
-                  {railHasLive
-                    ? isEN
-                      ? "Live now"
-                      : "አሁን ቀጥታ"
-                    : isEN
-                    ? "No active round"
-                    : "ንቁ ዙር የለም"}
+            <View style={s.liveCardMeta}>
+              <View style={s.liveTopRow}>
+                <Text style={s.liveTitle} numberOfLines={2}>
+                  {isEN ? "REAL\nSPIN" : "ሪል ስፒን"}
                 </Text>
+                <View style={s.liveStatusPill}>
+                  <View style={[s.liveStatusDot, !railHasLive && { backgroundColor: "#64748B" }]} />
+                  <Text style={[s.liveStatusText, !railHasLive && { color: "#94A3B8" }]}>
+                    {railHasLive ? "LIVE" : (isEN ? "READY" : "ዝግጁ")}
+                  </Text>
+                </View>
               </View>
+              <Text style={s.liveSubtitle} numberOfLines={1}>
+                {railHasLive
+                  ? (isEN ? `${railLive.current} live · 20–1,000 ETB` : `${railLive.current} በጨዋታ · 20–1,000 ብር`)
+                  : (isEN ? "20–1,000 ETB" : "20–1,000 ብር")}
+              </Text>
               <TouchableOpacity
                 onPress={() => {
                   if (accountBanned) return;
@@ -493,80 +470,37 @@ export const MobileHomeView: React.FC<MobileHomeViewProps> = memo(function Mobil
                 disabled={accountBanned}
                 activeOpacity={0.85}
                 accessibilityRole="button"
-                accessibilityLabel={
-                  railHasLive
-                    ? isEN
-                      ? "Join Real Spin"
-                      : "ሪል ስፒን ይቀላቀሉ"
-                    : isEN
-                    ? "Open Real Spin room"
-                    : "የሪል ስፒን ክፍል ክፈት"
-                }
+                accessibilityLabel={isEN ? "Join Real Spin" : "ሪል ስፒን ግባ"}
                 accessibilityState={{ disabled: accountBanned }}
                 style={[s.liveActionBtn, accountBanned && s.disabledBtn]}
               >
-                <Text style={s.liveActionText}>
-                  {railHasLive
-                    ? isEN
-                      ? "Join Room"
-                      : "ክፍል ግባ"
-                    : isEN
-                    ? "Open Room"
-                    : "ክፍል ክፈት"}
-                </Text>
+                <Text style={s.liveActionText}>{railHasLive ? (isEN ? "Join" : "ግባ") : (isEN ? "Join" : "ክፈት")}</Text>
               </TouchableOpacity>
             </View>
           </View>
 
-          {/* Room 2: 5-Player Spin Room */}
+          {/* Room 2: 5-Player Spin Room (Compact horizontal card matching img 2) */}
           <View style={[s.liveCard, { width: liveCardWidth }]}>
-            <View style={s.liveCardTop}>
-              <View style={s.liveArtBox}>
-                <Image source={fivePSpinArtImg} style={s.liveArtImg} resizeMode="cover" />
-              </View>
-              <View style={s.liveCardMeta}>
-                <View style={s.pillRow}>
-                  <View style={s.spinPill}>
-                    <Text style={s.spinPillText}>{isEN ? "5P Room" : "ባለ 5 ክፍል"}</Text>
-                  </View>
-                  <View style={s.neutralPill}>
-                    <Text style={[s.neutralPillText, { color: "#F1F5F9", fontVariant: ["tabular-nums"] }]}>
-                      {fiveCurrent}/{fiveMax}
-                    </Text>
-                  </View>
-                </View>
-                <Text style={s.liveTitle} numberOfLines={1}>
-                  {isEN ? "5-Player Spin" : "ባለ 5 ተጫዋች ስፒን"}
-                </Text>
-                <Text style={s.liveSubtitle} numberOfLines={1}>
-                  {fiveHasLive
-                    ? fiveSlotsLeft > 0
-                      ? isEN
-                        ? `${fiveSlotsLeft} slots left • Starts full`
-                        : `${fiveSlotsLeft} ቦታ ቀርቷል • ሲሞላ ይጀምራል`
-                      : isEN
-                      ? "Room full • Round starting"
-                      : "ክፍል ሞልቷል • እየተጀመረ ነው"
-                    : isEN
-                    ? "No players yet • Starts at 5"
-                    : "ገና ተጫዋች የለም • 5 ሲሞላ ይጀምራል"}
-                </Text>
-              </View>
+            <View style={s.liveArtBox}>
+              <Image source={fivePSpinArtImg} style={s.liveArtImg} resizeMode="cover" />
             </View>
-
-            <View style={s.liveCardFooter}>
-              <View style={s.liveNowRow}>
-                <View style={[s.liveNowDot, !fiveHasLive && { backgroundColor: "#64748B" }]} />
-                <Text style={s.liveNowText}>
-                  {fiveHasLive
-                    ? isEN
-                      ? "Live now"
-                      : "አሁን ቀጥታ"
-                    : isEN
-                    ? "Room empty"
-                    : "ክፍሉ ባዶ ነው"}
+            <View style={s.liveCardMeta}>
+              <View style={s.liveTopRow}>
+                <Text style={s.liveTitle} numberOfLines={1}>
+                  {isEN ? "5P SPIN" : "5P ስፒን"}
                 </Text>
+                {fiveHasLive && (
+                  <View style={s.liveStatusPill}>
+                    <View style={s.liveStatusDot} />
+                    <Text style={s.liveStatusText}>LIVE</Text>
+                  </View>
+                )}
               </View>
+              <Text style={s.liveSubtitle} numberOfLines={1}>
+                {fiveHasLive
+                  ? (isEN ? `${fiveCurrent}/${fiveMax} · 20–1,000 ETB` : `${fiveCurrent}/${fiveMax} · 20–1,000 ብር`)
+                  : (isEN ? "20–1,000 ETB" : "20–1,000 ብር")}
+              </Text>
               <TouchableOpacity
                 onPress={() => {
                   if (accountBanned) return;
@@ -577,28 +511,31 @@ export const MobileHomeView: React.FC<MobileHomeViewProps> = memo(function Mobil
                 disabled={accountBanned}
                 activeOpacity={0.85}
                 accessibilityRole="button"
-                accessibilityLabel={
-                  fiveHasLive
-                    ? isEN
-                      ? "Join 5-Player Spin room"
-                      : "ባለ 5 ክፍል ይቀላቀሉ"
-                    : isEN
-                    ? "Open 5-Player Spin room"
-                    : "ባለ 5 ክፍል ክፈት"
-                }
+                accessibilityLabel={fiveHasLive ? (isEN ? "Join 5P Spin" : "5P ስፒን ግባ") : (isEN ? "Create 5P Spin room" : "5P ስፒን ፍጠር")}
                 accessibilityState={{ disabled: accountBanned }}
                 style={[s.liveActionBtn, accountBanned && s.disabledBtn]}
               >
-                <Text style={s.liveActionText}>
-                  {fiveHasLive
-                    ? isEN
-                      ? "Join Room"
-                      : "ክፍል ግባ"
-                    : isEN
-                    ? "Open Room"
-                    : "ክፍል ክፈት"}
-                </Text>
+                <Text style={s.liveActionText}>{fiveHasLive ? (isEN ? "Join" : "ግባ") : (isEN ? "Create" : "ፍጠር")}</Text>
               </TouchableOpacity>
+            </View>
+          </View>
+
+          {/* Room 3: Coming Soon Placeholder (matching img 2) */}
+          <View style={[s.liveCard, { width: Math.round(liveCardWidth * 0.88), backgroundColor: "#0D1320", borderColor: "rgba(255,255,255,0.06)" }]}>
+            <View style={[s.liveArtBox, { backgroundColor: "#141B2B", alignItems: "center", justifyContent: "center" }]}>
+              <MaterialIcons name="schedule" size={26} color="#475569" />
+            </View>
+            <View style={s.liveCardMeta}>
+              <View style={s.liveTopRow}>
+                <View style={{ height: 12, width: "48%", borderRadius: 6, backgroundColor: "#1B2438", marginTop: 4 }} />
+                <View style={{ backgroundColor: "#1B2438", borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 }}>
+                  <Text style={{ color: "#64748B", fontSize: 9.5, fontWeight: "800", letterSpacing: 0.6 }}>SOON</Text>
+                </View>
+              </View>
+              <View style={{ height: 8, width: "68%", borderRadius: 4, backgroundColor: "#161E31" }} />
+              <View style={[s.liveActionBtn, { backgroundColor: "#161E31" }]}>
+                <Text style={[s.liveActionText, { color: "#64748B" }]}>{isEN ? "SOON" : "በቅርቡ"}</Text>
+              </View>
             </View>
           </View>
         </ScrollView>
@@ -1068,13 +1005,16 @@ const s = StyleSheet.create({
     fontWeight: "500",
   },
 
-  // ── 3. Live Games Carousel ──
+  // ── 3. Live Games Carousel (Compact Horizontal Card matching img 2) ──
   liveCard: {
-    backgroundColor: "#161C28",
+    height: 140,
+    flexDirection: "row",
+    alignItems: "stretch",
+    backgroundColor: "#0F1623",
     borderWidth: 1,
-    borderColor: "#232C3F",
-    borderRadius: 24,
-    padding: 16,
+    borderColor: "rgba(255,255,255,0.08)",
+    borderRadius: 16,
+    padding: 10,
     gap: 12,
   },
   liveCardTop: {
@@ -1083,13 +1023,13 @@ const s = StyleSheet.create({
     gap: 12,
   },
   liveArtBox: {
-    width: 56,
-    height: 56,
-    borderRadius: 16,
+    width: 100,
+    height: "100%",
+    borderRadius: 12,
     overflow: "hidden",
-    backgroundColor: "#1E2636",
+    backgroundColor: "#141B2D",
     borderWidth: 1,
-    borderColor: "#232C3F",
+    borderColor: "rgba(255,255,255,0.06)",
     flexShrink: 0,
   },
   liveArtImg: {
@@ -1099,6 +1039,38 @@ const s = StyleSheet.create({
   liveCardMeta: {
     flex: 1,
     minWidth: 0,
+    justifyContent: "space-between",
+    paddingVertical: 2,
+  },
+  liveTopRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: 6,
+  },
+  liveStatusPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: "rgba(225, 29, 72, 0.16)",
+    borderWidth: 1,
+    borderColor: "rgba(255, 77, 109, 0.4)",
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 2.5,
+    flexShrink: 0,
+  },
+  liveStatusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#FF4D6D",
+  },
+  liveStatusText: {
+    color: "#FDA4AF",
+    fontSize: 9.5,
+    fontWeight: "800",
+    letterSpacing: 0.5,
   },
   pillRow: {
     flexDirection: "row",
@@ -1140,13 +1112,16 @@ const s = StyleSheet.create({
     fontWeight: "700",
   },
   liveTitle: {
-    color: "#F1F5F9",
-    fontSize: 15,
-    fontWeight: "700",
+    color: "#FFFFFF",
+    fontSize: 16,
+    fontWeight: "900",
+    lineHeight: 19,
+    flexShrink: 1,
   },
   liveSubtitle: {
     color: "#94A3B8",
-    fontSize: 11,
+    fontSize: 11.5,
+    fontWeight: "600",
     marginTop: 2,
   },
   liveCardFooter: {
@@ -1175,12 +1150,12 @@ const s = StyleSheet.create({
   },
   liveActionBtn: {
     paddingHorizontal: 14,
-    paddingVertical: 10,
-    minHeight: 40,
-    borderRadius: 12,
+    height: 36,
+    borderRadius: 10,
     backgroundColor: "#E11D48",
     justifyContent: "center",
     alignItems: "center",
+    marginTop: 4,
   },
   liveActionText: {
     color: "#FFFFFF",

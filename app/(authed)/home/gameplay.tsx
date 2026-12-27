@@ -1231,6 +1231,8 @@ export default function Landing() {
             setFriendModalVisible(true);
           }}
           onOpenFivePlayerSpin={handleOpenFivePlayerModal}
+          railLive={railLiveState}
+          fivePlayerLive={fivePlayerSeats}
           refreshProfile={refreshProfile}
           handleLanguageToggle={handleLanguageToggle}
           handleSendInvite={handleSendInvite}

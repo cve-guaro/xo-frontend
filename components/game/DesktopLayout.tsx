@@ -126,6 +126,8 @@ type DesktopLayoutProps = {
   onStartRpsMatchmaking?: (stakeAmount: number) => void;
   onOpenRpsFriendMatch?: () => void;
   onOpenFivePlayerSpin?: () => void;
+  railLive?: { current: number; activeRoundId: string | null };
+  fivePlayerLive?: { current: number; max: number; activeRoundId: string | null };
   refreshProfile: (force?: boolean) => void;
   handleLanguageToggle: () => void;
   router: any;
@@ -258,22 +260,32 @@ function DesktopGameShowcaseCard({
           accountBanned && { opacity: 0.72 },
         ]}
       >
-        {/* Top Poster Artwork Area (seamless dark bottom fade matching reference img 2) */}
+        {/* Top Poster Artwork Area — centered art with soft bottom blur band */}
         <View style={s.posterArtBox}>
           <Animated.View style={[StyleSheet.absoluteFillObject, { transform: [{ scale: artScale }] }]}>
-            <Image source={bgImage} style={s.cardBackgroundImg} resizeMode="cover" />
+            <Image
+              source={bgImage}
+              style={[
+                s.cardBackgroundImg,
+                Platform.OS === 'web' ? ({ objectPosition: 'center center' } as any) : {},
+              ]}
+              resizeMode="cover"
+            />
             {fgImage ? (
               <View style={s.posterFgWrap} pointerEvents="none">
                 <Image source={fgImage} style={s.posterFgImg} resizeMode="contain" />
               </View>
             ) : null}
           </Animated.View>
-          <LinearGradient
-            colors={['rgba(14, 20, 32, 0.0)', 'rgba(14, 20, 32, 0.18)', '#0E1420']}
-            locations={[0, 0.62, 1]}
-            pointerEvents="none"
-            style={StyleSheet.absoluteFillObject}
-          />
+
+          {/* Soft frosted blur band at the bottom edge of the image (replaces heavy dark shadow) */}
+          <View style={s.posterBottomBlur} pointerEvents="none">
+            <LinearGradient
+              colors={['rgba(14, 20, 32, 0.0)', 'rgba(14, 20, 32, 0.58)']}
+              locations={[0, 1]}
+              style={StyleSheet.absoluteFillObject}
+            />
+          </View>
 
           {/* Card click surface behind badge/actions */}
           <Pressable
@@ -287,7 +299,7 @@ function DesktopGameShowcaseCard({
             style={[StyleSheet.absoluteFillObject, { zIndex: 2 }]}
           />
 
-          {/* Sleek top-right • LIVE pill (only shown when badgeLabel is provided, matching img 2) */}
+          {/* Sleek top-right • LIVE pill (only shown when badgeLabel is provided) */}
           {showLiveBadge && (
             <View style={s.posterLiveBadge} pointerEvents="none">
               <View style={[s.posterLiveDot, { backgroundColor: badgeDotColor }]} />
@@ -395,6 +407,8 @@ export default function DesktopLayout(props: DesktopLayoutProps) {
     handleLanguageToggle,
     router,
     onOpenFivePlayerSpin,
+    railLive = { current: 0, activeRoundId: null },
+    fivePlayerLive = { current: 0, max: 5, activeRoundId: null },
     selectedTab = "XO_GAME",
     setSelectedTab,
     bgMusicPlaying = true,
@@ -420,6 +434,8 @@ export default function DesktopLayout(props: DesktopLayoutProps) {
   const [highlightedGame, setHighlightedGame] = useState<DesktopTabType | null>(null);
   const [gamesRevealed, setGamesRevealed] = useState(false);
   const mainScrollRef = useRef<ScrollView>(null);
+  const liveGamesScrollRef = useRef<ScrollView>(null);
+  const liveScrollXRef = useRef(0);
   const contentContainerYRef = useRef(0);
   const gamesSectionYRef = useRef(0);
   const highlightTimerRef = useRef<any>(null);
@@ -907,6 +923,10 @@ export default function DesktopLayout(props: DesktopLayoutProps) {
 
             const visibleCount =
               (showXo ? 1 : 0) + (showRealSpin ? 1 : 0) + (showFiveSpin ? 1 : 0) + (showRps ? 1 : 0);
+            const showLiveSection = showRealSpin || showFiveSpin;
+            const showDuelSection = showXo || showRps;
+            const railHasLive = railLive.current > 0 || Boolean(railLive.activeRoundId);
+            const fiveHasLive = fivePlayerLive.current > 0 || Boolean(fivePlayerLive.activeRoundId);
 
             return (
               <View
@@ -994,130 +1014,248 @@ export default function DesktopLayout(props: DesktopLayoutProps) {
                   </View>
                 </View>
 
-                {/* ──── GAMES CARDS GRID (4-CARD BALANCED LAYOUT) ──── */}
                 {visibleCount > 0 ? (
-                  <View style={s.gamesGridRow}>
-                    {showXo && (
-                      <DesktopGameShowcaseCard
-                        index={0}
-                        revealed={gamesRevealed}
-                        reducedMotion={reducedMotion}
-                        badgeLabel=""
-                        title="XO BATTLE"
-                        subtitle={isEN ? "25–250 ETB · Instant" : "25–250 ብር · ፈጣን"}
-                        bgImage={xoPcBanner}
-                        accentColor="#00C2FF"
-                        buttonColors={["#00C2FF", "#00A8E8"]}
-                        buttonTextColor="#04131A"
-                        buttonIcon="play"
-                        buttonLabel={isEN ? "Play Now" : "አሁን ተጫወት"}
-                        highlighted={highlightedGame === "XO_GAME"}
-                        accountBanned={accountBanned}
-                        secondaryLabel={isEN ? "Play with Friends" : "ከጓደኛ ጋር"}
-                        footerLabel={isEN ? "Play with Friends" : "ከጓደኛ ጋር ተጫወት"}
-                        onPlay={() => {
-                          if (accountBanned) return;
-                          try { playTickSound(); } catch {}
-                          haptics.tap();
-                          openRoomSheet("STAKES");
-                        }}
-                        onSecondary={() => {
-                          if (accountBanned) return;
-                          handleOpenFriendMatch("xo");
-                        }}
-                      />
+                  <View style={{ gap: 28, width: "100%" }}>
+                    {/* ──── LIVE GAMES ROW (Compact Horizontal Cards matching img 2) ──── */}
+                    {showLiveSection && (
+                      <View style={s.categorySection}>
+                        <View style={s.categoryHeaderRow}>
+                          <View style={s.categoryTitleWrap}>
+                            <Ionicons name="radio-button-on" size={17} color="#E2E8F0" />
+                            <Text style={s.categoryHeading}>{isEN ? "LIVE GAMES" : "የቀጥታ ጨዋታዎች"}</Text>
+                          </View>
+
+                          <View style={s.categoryControls}>
+                            <TouchableOpacity
+                              onPress={() => {
+                                liveGamesScrollRef.current?.scrollTo({ x: Math.max(0, liveScrollXRef.current - 340), y: 0, animated: !reducedMotion });
+                              }}
+                              style={s.catArrowBtn}
+                              activeOpacity={0.8}
+                              accessibilityRole="button"
+                              accessibilityLabel={isEN ? "Scroll live games left" : "ወደ ግራ"}
+                            >
+                              <Ionicons name="chevron-back" size={15} color="#CBD5E1" />
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              onPress={() => {
+                                liveGamesScrollRef.current?.scrollTo({ x: liveScrollXRef.current + 340, y: 0, animated: !reducedMotion });
+                              }}
+                              style={[s.catArrowBtn, s.catArrowBtnActive]}
+                              activeOpacity={0.8}
+                              accessibilityRole="button"
+                              accessibilityLabel={isEN ? "Scroll live games right" : "ወደ ቀኝ"}
+                            >
+                              <Ionicons name="chevron-forward" size={15} color="#04131A" />
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              onPress={() => {
+                                haptics.tap();
+                                setFilterCategory("luck");
+                              }}
+                              style={s.catSeeAllBtn}
+                              activeOpacity={0.8}
+                              accessibilityRole="button"
+                              accessibilityLabel={isEN ? "See all live games" : "ሁሉንም እይ"}
+                            >
+                              <Text style={s.catSeeAllText}>{isEN ? "See all" : "ሁሉንም"}</Text>
+                            </TouchableOpacity>
+                          </View>
+                        </View>
+
+                        <ScrollView
+                          ref={liveGamesScrollRef}
+                          horizontal
+                          showsHorizontalScrollIndicator={false}
+                          scrollEventThrottle={32}
+                          onScroll={(e) => { liveScrollXRef.current = e.nativeEvent.contentOffset.x; }}
+                          contentContainerStyle={s.liveRowContent}
+                        >
+                          {showRealSpin && (
+                            <View style={s.liveHorizCard}>
+                              <View style={s.liveHorizArt}>
+                                <Image source={spinBg} style={StyleSheet.absoluteFillObject} resizeMode="cover" />
+                                <Image source={spinFg} style={s.liveHorizFgImg} resizeMode="contain" />
+                              </View>
+                              <View style={s.liveHorizBody}>
+                                <View style={s.liveHorizTopRow}>
+                                  <Text style={s.liveHorizTitle} numberOfLines={2}>
+                                    {isEN ? "REAL\nSPIN" : "ሪል ስፒን"}
+                                  </Text>
+                                  <View style={s.liveHorizPill}>
+                                    <View style={s.liveHorizDot} />
+                                    <Text style={s.liveHorizPillText}>LIVE</Text>
+                                  </View>
+                                </View>
+                                <Text style={s.liveHorizSub} numberOfLines={1}>
+                                  {railHasLive
+                                    ? (isEN ? `${railLive.current} live · 20–1,000 ETB` : `${railLive.current} በጨዋታ · 20–1,000 ብር`)
+                                    : (isEN ? "20–1,000 ETB" : "20–1,000 ብር")}
+                                </Text>
+                                <TouchableOpacity
+                                  onPress={() => {
+                                    if (accountBanned) return;
+                                    try { playTickSound(); } catch {}
+                                    haptics.tap();
+                                    setSpinBetModalVisible(true);
+                                  }}
+                                  disabled={accountBanned}
+                                  activeOpacity={0.86}
+                                  style={[s.liveHorizBtn, accountBanned && { opacity: 0.45 }]}
+                                  accessibilityRole="button"
+                                  accessibilityLabel={isEN ? "Join Real Spin" : "ሪል ስፒን ግባ"}
+                                >
+                                  <Text style={s.liveHorizBtnText}>{railHasLive ? (isEN ? "Join" : "ግባ") : (isEN ? "Join" : "ክፈት")}</Text>
+                                </TouchableOpacity>
+                              </View>
+                            </View>
+                          )}
+
+                          {showFiveSpin && (
+                            <View style={s.liveHorizCard}>
+                              <View style={s.liveHorizArt}>
+                                <Image source={spinBg} style={StyleSheet.absoluteFillObject} resizeMode="cover" />
+                                <Image source={require("../../assets/images/3d-5p-spin.png")} style={s.liveHorizFgImg} resizeMode="contain" />
+                              </View>
+                              <View style={s.liveHorizBody}>
+                                <View style={s.liveHorizTopRow}>
+                                  <Text style={s.liveHorizTitle} numberOfLines={1}>
+                                    {isEN ? "5P SPIN" : "5P ስፒን"}
+                                  </Text>
+                                  {fiveHasLive && (
+                                    <View style={s.liveHorizPill}>
+                                      <View style={s.liveHorizDot} />
+                                      <Text style={s.liveHorizPillText}>LIVE</Text>
+                                    </View>
+                                  )}
+                                </View>
+                                <Text style={s.liveHorizSub} numberOfLines={1}>
+                                  {fiveHasLive
+                                    ? (isEN ? `${fivePlayerLive.current}/${fivePlayerLive.max || 5} · 20–1,000 ETB` : `${fivePlayerLive.current}/${fivePlayerLive.max || 5} · 20–1,000 ብር`)
+                                    : (isEN ? "20–1,000 ETB" : "20–1,000 ብር")}
+                                </Text>
+                                <TouchableOpacity
+                                  onPress={() => {
+                                    if (accountBanned) return;
+                                    try { playTickSound(); } catch {}
+                                    haptics.tap();
+                                    if (onOpenFivePlayerSpin) {
+                                      onOpenFivePlayerSpin();
+                                    } else {
+                                      router.push({
+                                        pathname: "/(authed)/home/spin",
+                                        params: { mode: "5_PLAYER" },
+                                      } as any);
+                                    }
+                                  }}
+                                  disabled={accountBanned}
+                                  activeOpacity={0.86}
+                                  style={[s.liveHorizBtn, accountBanned && { opacity: 0.45 }]}
+                                  accessibilityRole="button"
+                                  accessibilityLabel={fiveHasLive ? (isEN ? "Join 5P Spin" : "5P ስፒን ግባ") : (isEN ? "Create 5P Spin room" : "5P ስፒን ፍጠር")}
+                                >
+                                  <Text style={s.liveHorizBtnText}>{fiveHasLive ? (isEN ? "Join" : "ግባ") : (isEN ? "Create" : "ፍጠር")}</Text>
+                                </TouchableOpacity>
+                              </View>
+                            </View>
+                          )}
+
+                          {/* Coming Soon placeholder card (matching img 2) */}
+                          <View style={[s.liveHorizCard, s.soonCard]}>
+                            <View style={s.soonArtBox}>
+                              <Ionicons name="time-outline" size={26} color="#475569" />
+                            </View>
+                            <View style={s.liveHorizBody}>
+                              <View style={s.liveHorizTopRow}>
+                                <View style={s.soonBarLg} />
+                                <View style={s.soonPill}>
+                                  <Text style={s.soonPillText}>SOON</Text>
+                                </View>
+                              </View>
+                              <View style={s.soonBarSm} />
+                              <View style={s.soonBtn}>
+                                <Text style={s.soonBtnText}>{isEN ? "SOON" : "በቅርቡ"}</Text>
+                              </View>
+                            </View>
+                          </View>
+                        </ScrollView>
+                      </View>
                     )}
 
-                    {showRealSpin && (
-                      <DesktopGameShowcaseCard
-                        index={1}
-                        revealed={gamesRevealed}
-                        reducedMotion={reducedMotion}
-                        badgeLabel="LIVE"
-                        badgeDotColor="#FF4D6D"
-                        title="SPIN & WIN"
-                        subtitle={isEN ? "Real Spin · 20–1,000 ETB" : "እውነተኛ እሽክርክሪት · 20–1,000 ብር"}
-                        bgImage={spinBg}
-                        fgImage={spinFg}
-                        accentColor="#E11D48"
-                        buttonColors={["#E11D48", "#E11D48"]}
-                        buttonTextColor="#FFFFFF"
-                        buttonIcon="refresh"
-                        buttonLabel={isEN ? "Real Spin" : "እሽክርክሪት"}
-                        highlighted={highlightedGame === "SPIN"}
-                        accountBanned={accountBanned}
-                        onPlay={() => {
-                          if (accountBanned) return;
-                          try { playTickSound(); } catch {}
-                          haptics.tap();
-                          setSpinBetModalVisible(true);
-                        }}
-                      />
-                    )}
+                    {/* ──── 1V1 GAMES ROW (Balanced 2-Card Grid matching img 2) ──── */}
+                    {showDuelSection && (
+                      <View style={s.categorySection}>
+                        <View style={s.categoryHeaderRow}>
+                          <View style={s.categoryTitleWrap}>
+                            <Ionicons name="game-controller" size={18} color="#93C5FD" />
+                            <Text style={s.categoryHeading}>{isEN ? "1V1 GAMES" : "1ለ1 ጨዋታዎች"}</Text>
+                          </View>
+                        </View>
 
-                    {showFiveSpin && (
-                      <DesktopGameShowcaseCard
-                        index={2}
-                        revealed={gamesRevealed}
-                        reducedMotion={reducedMotion}
-                        badgeLabel="LIVE"
-                        badgeDotColor="#FF4D6D"
-                        title="SPIN & WIN"
-                        subtitle={isEN ? "5 People Spin · 20–1,000 ETB" : "የ5 ሰዎች እሽክርክሪት · 20–1,000 ብር"}
-                        bgImage={spinBg}
-                        fgImage={spinFg}
-                        accentColor="#E11D48"
-                        buttonColors={["#E11D48", "#E11D48"]}
-                        buttonTextColor="#FFFFFF"
-                        buttonIcon="people"
-                        buttonLabel={isEN ? "5 People Spin" : "5 ሰዎች"}
-                        highlighted={highlightedGame === "SPIN"}
-                        accountBanned={accountBanned}
-                        onPlay={() => {
-                          if (accountBanned) return;
-                          try { playTickSound(); } catch {}
-                          haptics.tap();
-                          if (onOpenFivePlayerSpin) {
-                            onOpenFivePlayerSpin();
-                          } else {
-                            router.push({
-                              pathname: "/(authed)/home/spin",
-                              params: { mode: "5_PLAYER" },
-                            } as any);
-                          }
-                        }}
-                      />
-                    )}
+                        <View style={s.duelGridRow}>
+                          {showXo && (
+                            <DesktopGameShowcaseCard
+                              index={0}
+                              revealed={gamesRevealed}
+                              reducedMotion={reducedMotion}
+                              badgeLabel=""
+                              title="XO BATTLE"
+                              subtitle={isEN ? "25–250 ETB · Instant" : "25–250 ብር · ፈጣን"}
+                              bgImage={xoPcBanner}
+                              accentColor="#00C2FF"
+                              buttonColors={["#00C2FF", "#00A8E8"]}
+                              buttonTextColor="#04131A"
+                              buttonIcon="play"
+                              buttonLabel={isEN ? "Play Now" : "አሁን ተጫወት"}
+                              highlighted={highlightedGame === "XO_GAME"}
+                              accountBanned={accountBanned}
+                              secondaryLabel={isEN ? "Play with Friends" : "ከጓደኛ ጋር"}
+                              footerLabel={isEN ? "Play with Friends" : "ከጓደኛ ጋር ተጫወት"}
+                              onPlay={() => {
+                                if (accountBanned) return;
+                                try { playTickSound(); } catch {}
+                                haptics.tap();
+                                openRoomSheet("STAKES");
+                              }}
+                              onSecondary={() => {
+                                if (accountBanned) return;
+                                handleOpenFriendMatch("xo");
+                              }}
+                            />
+                          )}
 
-                    {showRps && (
-                      <DesktopGameShowcaseCard
-                        index={3}
-                        revealed={gamesRevealed}
-                        reducedMotion={reducedMotion}
-                        badgeLabel=""
-                        title="RPS BATTLE"
-                        subtitle={isEN ? "10–500 ETB · Best of 3" : "10–500 ብር · ከ3 ምርጥ"}
-                        bgImage={rpsPcBanner}
-                        accentColor="#00C2FF"
-                        buttonColors={["#00C2FF", "#00A8E8"]}
-                        buttonTextColor="#04131A"
-                        buttonIcon="play"
-                        buttonLabel={isEN ? "Play Now" : "አሁን ተጫወት"}
-                        highlighted={highlightedGame === "RPS"}
-                        accountBanned={accountBanned}
-                        secondaryLabel={isEN ? "Play with Friends" : "ከጓደኛ ጋር"}
-                        footerLabel={isEN ? "Play with Friends" : "ከጓደኛ ጋር ተጫወት"}
-                        onPlay={() => {
-                          if (accountBanned) return;
-                          try { playTickSound(); } catch {}
-                          haptics.tap();
-                          setRpsBetModalVisible(true);
-                        }}
-                        onSecondary={() => {
-                          if (accountBanned) return;
-                          handleOpenFriendMatch("rps");
-                        }}
-                      />
+                          {showRps && (
+                            <DesktopGameShowcaseCard
+                              index={1}
+                              revealed={gamesRevealed}
+                              reducedMotion={reducedMotion}
+                              badgeLabel=""
+                              title="RPS BATTLE"
+                              subtitle={isEN ? "10–500 ETB · Best of 3" : "10–500 ብር · ከ3 ምርጥ"}
+                              bgImage={rpsPcBanner}
+                              accentColor="#00C2FF"
+                              buttonColors={["#00C2FF", "#00A8E8"]}
+                              buttonTextColor="#04131A"
+                              buttonIcon="play"
+                              buttonLabel={isEN ? "Play Now" : "አሁን ተጫወት"}
+                              highlighted={highlightedGame === "RPS"}
+                              accountBanned={accountBanned}
+                              secondaryLabel={isEN ? "Play with Friends" : "ከጓደኛ ጋር"}
+                              footerLabel={isEN ? "Play with Friends" : "ከጓደኛ ጋር ተጫወት"}
+                              onPlay={() => {
+                                if (accountBanned) return;
+                                try { playTickSound(); } catch {}
+                                haptics.tap();
+                                setRpsBetModalVisible(true);
+                              }}
+                              onSecondary={() => {
+                                if (accountBanned) return;
+                                handleOpenFriendMatch("rps");
+                              }}
+                            />
+                          )}
+                        </View>
+                      </View>
                     )}
                   </View>
                 ) : (
@@ -1421,10 +1559,221 @@ const s = StyleSheet.create({
     flexWrap: "wrap",
     alignItems: "flex-start",
   },
+  categorySection: {
+    width: "100%",
+    gap: 14,
+  },
+  categoryHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  categoryTitleWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  categoryHeading: {
+    color: "#F8FAFC",
+    fontSize: 16,
+    fontWeight: "900",
+    letterSpacing: 0.6,
+  },
+  categoryControls: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  catArrowBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    backgroundColor: "#141B2D",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.08)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  catArrowBtnActive: {
+    backgroundColor: "#00C2FF",
+    borderColor: "#00C2FF",
+  },
+  catSeeAllBtn: {
+    height: 30,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    backgroundColor: "#141B2D",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.08)",
+    alignItems: "center",
+    justifyContent: "center",
+    marginLeft: 2,
+  },
+  catSeeAllText: {
+    color: "#CBD5E1",
+    fontSize: 11.5,
+    fontWeight: "700",
+  },
+  liveRowContent: {
+    gap: 16,
+    paddingRight: 8,
+  },
+  liveHorizCard: {
+    width: 332,
+    height: 140,
+    flexDirection: "row",
+    alignItems: "stretch",
+    backgroundColor: "#0F1623",
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.08)",
+    padding: 12,
+    gap: 14,
+  },
+  liveHorizArt: {
+    width: 112,
+    height: "100%",
+    borderRadius: 12,
+    overflow: "hidden",
+    backgroundColor: "#141B2D",
+    alignItems: "center",
+    justifyContent: "center",
+    position: "relative",
+    flexShrink: 0,
+  },
+  liveHorizFgImg: {
+    width: 90,
+    height: 90,
+    zIndex: 2,
+  },
+  liveHorizBody: {
+    flex: 1,
+    minWidth: 0,
+    justifyContent: "space-between",
+    paddingVertical: 2,
+  },
+  liveHorizTopRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: 6,
+  },
+  liveHorizTitle: {
+    color: "#FFFFFF",
+    fontSize: 17,
+    fontWeight: "900",
+    lineHeight: 20,
+    letterSpacing: 0.3,
+    flexShrink: 1,
+  },
+  liveHorizPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: "rgba(225, 29, 72, 0.16)",
+    borderWidth: 1,
+    borderColor: "rgba(255, 77, 109, 0.4)",
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    flexShrink: 0,
+  },
+  liveHorizDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#FF4D6D",
+  },
+  liveHorizPillText: {
+    color: "#FDA4AF",
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.5,
+  },
+  liveHorizSub: {
+    color: "#94A3B8",
+    fontSize: 12,
+    fontWeight: "600",
+    marginTop: 2,
+  },
+  liveHorizBtn: {
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: "#E11D48",
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 6,
+  },
+  liveHorizBtnText: {
+    color: "#FFFFFF",
+    fontSize: 13,
+    fontWeight: "800",
+    letterSpacing: 0.2,
+  },
+  soonCard: {
+    backgroundColor: "#0D1320",
+    borderColor: "rgba(255,255,255,0.06)",
+  },
+  soonArtBox: {
+    width: 112,
+    height: "100%",
+    borderRadius: 12,
+    backgroundColor: "#141B2B",
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
+  soonBarLg: {
+    height: 12,
+    width: "52%",
+    borderRadius: 6,
+    backgroundColor: "#1B2438",
+    marginTop: 4,
+  },
+  soonBarSm: {
+    height: 8,
+    width: "68%",
+    borderRadius: 4,
+    backgroundColor: "#161E31",
+  },
+  soonPill: {
+    backgroundColor: "#1B2438",
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  soonPillText: {
+    color: "#64748B",
+    fontSize: 9.5,
+    fontWeight: "800",
+    letterSpacing: 0.6,
+  },
+  soonBtn: {
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: "#161E31",
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 6,
+  },
+  soonBtnText: {
+    color: "#64748B",
+    fontSize: 12,
+    fontWeight: "800",
+    letterSpacing: 0.6,
+  },
+  duelGridRow: {
+    flexDirection: "row",
+    gap: 18,
+    width: "100%",
+    flexWrap: "wrap",
+    alignItems: "stretch",
+  },
   showcaseColWrap: {
     flex: 1,
-    minWidth: 230,
-    maxWidth: 380,
+    minWidth: 280,
+    maxWidth: 420,
   },
   showcaseCardPressable: {
     borderRadius: 18,
@@ -1436,10 +1785,24 @@ const s = StyleSheet.create({
   },
   posterArtBox: {
     width: "100%",
-    height: 196,
+    height: 224,
     position: "relative",
     overflow: "hidden",
     backgroundColor: "#0A0F1A",
+  },
+  posterBottomBlur: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 44,
+    zIndex: 3,
+    ...(Platform.OS === "web"
+      ? ({
+          backdropFilter: "blur(12px)",
+          WebkitBackdropFilter: "blur(12px)",
+        } as any)
+      : {}),
   },
   posterFgWrap: {
     ...StyleSheet.absoluteFillObject,
@@ -1569,8 +1932,8 @@ const s = StyleSheet.create({
   },
   showcaseTitle: {
     color: "#FFFFFF",
-    fontSize: 16.5,
-    fontWeight: "800",
+    fontSize: 21,
+    fontWeight: "900",
     letterSpacing: 0.4,
     textAlign: "center",
   },
