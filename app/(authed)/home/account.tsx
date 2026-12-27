@@ -125,7 +125,7 @@ export default function ProfileScreen() {
     if (isMissing) {
       toast.warning(
         isEN ? "Profile Required" : "መገለጫ መሙላት ግዴታ ነው",
-        isEN ? "Please fill in your username, display name, age, and gender to complete your profile." : "እባክዎን የተጠቃሚ ስም፣ የሚታይ ስም፣ ዕድሜ እና ጾታ ይሙሉ"
+        isEN ? "Please fill in your username, display name, and gender to complete your profile." : "እባክዎን የተጠቃሚ ስም፣ የሚታይ ስም እና ጾታ ይሙሉ"
       );
       return;
     }
