@@ -40,10 +40,17 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useBackgroundMusic } from "../../../context/BackgroundMusicProvider";
 import { haptics } from "../../../lib/haptcs";
 import { WebPressable } from "../../../components/WebPressable";
-import { BoardCell, CellSymbol } from "../../../components/game/XOCell";
-import { PlayerHeroBadge as PlayerBadge } from "../../../components/game/PlayerHeroBadge";
 import { RematchOfferModal } from "../../../components/game/RematchOfferModal";
-import EmojiBar, { FloatingEmojiReaction } from "../../../components/game/EmojiBar";
+import { FloatingEmojiReaction } from "../../../components/game/EmojiBar";
+import {
+  XO_PALETTE,
+  XoBoardGrid,
+  XoDesktopPlayerCard,
+  XoMatchHeader,
+  XoPrizePill,
+  XoReactionBar,
+  XoRoomTopBar,
+} from "../../../components/game/XoBattleComponents";
 import { colors } from "../../../theme/tokens";
 import { useReducedMotion } from "../../../lib/motion";
 
@@ -88,18 +95,17 @@ export default function GameRoom() {
 
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const isLandscape = windowWidth > windowHeight && windowHeight < 500;
-  const isDesktop = windowWidth >= 768 && !isLandscape;
+  const isDesktop = windowWidth >= 900 && !isLandscape;
   
-  // Calculate maximum safe board dimension so it fits width and 100dvh height cleanly on PC & mobile browsers.
-  const verticalReserve = isLandscape ? 105 : (isDesktop ? 235 : 345);
-  const horizontalReserve = isDesktop ? 440 : 40;
-  const safeBox = Math.min(windowWidth - horizontalReserve, windowHeight - verticalReserve);
-  const minBoardSize = isLandscape ? 185 : (isDesktop ? 250 : 210);
-  const maxBoardSize = isLandscape ? 280 : (isDesktop ? 405 : 420);
-  const boardOuterSize = Math.max(minBoardSize, Math.min(safeBox, maxBoardSize));
-  const boardInnerSize = boardOuterSize - (isLandscape ? 32 : 40);
-
-  const dynamicCellSize = Math.floor(boardInnerSize / 3) - 8;
+  // Fit cleanly inside both narrow phones (360-390px) AND PC browser screens (1280x600 - 1920x1080) inside 100dvh
+  const boardHorizontalPad = isDesktop ? 620 : 32;
+  const boardVerticalReserve = isLandscape ? 180 : isDesktop ? 210 : 350;
+  const maxBoardCap = isLandscape ? 260 : isDesktop ? 468 : 336;
+  const minBoardCap = isLandscape ? 180 : isDesktop ? 280 : 236;
+  const boardOuterSize = Math.max(
+    minBoardCap,
+    Math.min(windowWidth - boardHorizontalPad, windowHeight - boardVerticalReserve, maxBoardCap)
+  );
 
   const matchId = useMemo(() => String(params?.id || ""), [params?.id]);
   const amountParam = useMemo(() => String(params?.amount || "0"), [params?.amount]);
@@ -359,9 +365,27 @@ export default function GameRoom() {
     }
   }, [speakerMuted, opponentId]);
 
-  // Win line state
+  // Win line & outcome showcase state
   const [winLine, setWinLine] = useState<number[] | null>(null);
+  const [matchWinner, setMatchWinner] = useState<"X" | "O" | "draw" | null>(null);
+  const [winPrize, setWinPrize] = useState<number | null>(null);
   const winLineAnim = useRef(new Animated.Value(0)).current;
+
+  // Smooth screen entrance
+  const screenEnter = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
+  useEffect(() => {
+    if (reducedMotion) {
+      screenEnter.setValue(1);
+      return;
+    }
+    screenEnter.setValue(0);
+    Animated.timing(screenEnter, {
+      toValue: 1,
+      duration: 240,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: Platform.OS !== "web",
+    }).start();
+  }, [matchId, reducedMotion, screenEnter]);
 
   // Navigation guard
   const handledNavigateRef = useRef(false);
@@ -404,6 +428,8 @@ export default function GameRoom() {
 
       setResult({ visible: false, outcome: "win", amount: 0 });
       setWinLine(null);
+      setMatchWinner(null);
+      setWinPrize(null);
 
       handledNavigateRef.current = false;
 
@@ -761,6 +787,8 @@ export default function GameRoom() {
 
           case "match_found": {
             gameEndedRef.current = false;
+            setWaitingForRematch(false);
+            setRematchOffer(null);
             // new match => gate until we receive state on the new screen
             resetForNewGame({ keepIdentity: false });
 
@@ -827,10 +855,14 @@ export default function GameRoom() {
             }
 
             const amt = Number(params?.amount ?? 0) || 0;
-            // Delay result overlay to show win line first
+            const resolvedPrize = Number(p?.prizeAmount || calculateWinAmount(amt) || amt) || 0;
+            setMatchWinner(winnerSymbol);
+            setWinPrize(resolvedPrize);
+
+            // Delay result overlay to show win line & concave bridge animation first
             setTimeout(() => {
               setResult({ visible: true, outcome: meWon ? "win" : "lose", amount: meWon ? (p?.prizeAmount || amt) : amt });
-            }, wl ? 2000 : 0);
+            }, wl ? 2000 : 800);
 
             setToast({
               msg: meWon ? tRef.current("victory") : tRef.current("defeat"),
@@ -846,6 +878,7 @@ export default function GameRoom() {
           }
 
           case "game_draw": {
+            setMatchWinner("draw");
             triggerDrawFlash();
             setToast({ msg: tRef.current("draw"), color: "#ffd700", icon: "shuffle" });
             refreshProfile?.();
@@ -861,6 +894,9 @@ export default function GameRoom() {
             playWin();
 
             const amt = Number(params?.amount ?? 0) || 0;
+            const resolvedPrize = Number(p.prizeAmount || calculateWinAmount(amt) || amt) || 0;
+            setMatchWinner(mySymbolRef.current);
+            setWinPrize(resolvedPrize);
             setResult({ visible: true, outcome: "win", amount: p.prizeAmount || amt });
 
             setToast({
@@ -910,14 +946,41 @@ export default function GameRoom() {
           }
 
           case "rematch_result": {
+            setWaitingForRematch(false);
             if (!p.accepted) {
-              setWaitingForRematch(false);
-              const declinedMsg = languageRef.current === 'am' 
-                ? `${opponentRef.current || 'ተጋጣሚ'} እንደገና መጫወትን አልተቀበለም` 
+              const declinedMsg = languageRef.current === 'am'
+                ? `${opponentRef.current || 'ተጋጣሚ'} እንደገና መጫወትን አልተቀበለም`
                 : `${opponentRef.current || 'Opponent'} declined the rematch`;
               setToast({ msg: declinedMsg, color: "#FF4B4B", icon: "walk" });
-              // Keep user on the Result Overlay so they decide whether to go home
               setResult((r) => ({ ...r, visible: true }));
+              break;
+            }
+            if (p.error) {
+              setToast({
+                msg: String(p.error),
+                color: "#FF4B4B",
+                icon: "alert-circle",
+              });
+              setResult((r) => ({ ...r, visible: true }));
+              break;
+            }
+            if (p.matchId && String(p.matchId) !== matchIdRef.current) {
+              gameEndedRef.current = false;
+              setRematchOffer(null);
+              resetForNewGame({ keepIdentity: false });
+              startSyncGuard(1200);
+              setLocked(false);
+              safeReplace({
+                pathname: "/game/room",
+                params: {
+                  id: String(p.matchId),
+                  symbol: String(p.youAre || ""),
+                  vs: String(opponentRef.current || ""),
+                  oppId: String(opponentIdRef.current || ""),
+                  amount: String(params?.amount ?? ""),
+                  _k: String(Date.now()),
+                },
+              } as any);
             }
             break;
           }
@@ -932,6 +995,7 @@ export default function GameRoom() {
           case "error": {
             const m = p?.message || "Unknown error";
             setLocked(false);
+            setWaitingForRematch(false);
             stopSyncGuard();
 
             setToast({
@@ -1095,7 +1159,13 @@ export default function GameRoom() {
     try {
       if (opponentId) {
         setWaitingForRematch(true);
-        send("rematch_request", { token, opponentId, amount: amt });
+        const res = await emitAck("rematch_request", { token, opponentId, amount: amt }, 6000);
+        if (res && res.ok === false) {
+          setWaitingForRematch(false);
+          setResult((r) => ({ ...r, visible: true }));
+          setToast({ msg: res.error || "Could not send rematch request", color: "#FF4B4B", icon: "alert-circle" });
+          return;
+        }
         setToast({ msg: "Rematch offer sent!", color: "#00daf3", icon: "paper-plane" });
       } else {
         // Fallback: If for some reason opponentId is lost
@@ -1204,484 +1274,337 @@ export default function GameRoom() {
     );
   }
 
-  return (
-    <View style={styles.container}>
-      {Platform.OS !== 'web' && <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />}
-      
-      {/* Background Decor */}
-      {isDesktop && (
-        <>
-          <View style={[styles.glowBg, { top: '5%', left: '5%', width: 500, height: 500, backgroundColor: 'rgba(0,218,243,0.06)' }]} />
-          <View style={[styles.glowBg, { bottom: '5%', right: '5%', width: 400, height: 400, backgroundColor: 'rgba(0,218,243,0.04)' }]} />
-        </>
-      )}
+  const displayPrize = winPrize ?? calculateWinAmount(Number(amountParam) || 0);
+  const stakeNum = Number(amountParam) || 0;
+  const oppSymbol: "X" | "O" = mySymbol === "X" ? "O" : "X";
 
-      {/* Background XO Illustrations */}
-      <View style={StyleSheet.absoluteFill} pointerEvents="none">
-        <Text style={{ position: 'absolute', top: '15%', left: '-10%', fontSize: 240, fontWeight: '900', color: '#00daf3', opacity: 0.03, transform: [{ rotate: '-15deg' }] }}>X</Text>
-        <Text style={{ position: 'absolute', bottom: '20%', right: '-15%', fontSize: 280, fontWeight: '900', color: '#00daf3', opacity: 0.02, transform: [{ rotate: '25deg' }] }}>O</Text>
-      </View>
+  return (
+    <View style={[styles.container, { backgroundColor: XO_PALETTE.surface }]}>
+      {Platform.OS !== "web" && <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />}
 
       <FlashToast amount={parseInt(amountParam)} ref={toastRef} message={language === "am" ? "ተጋጣሚ ተገኝቷል" : "Match Found"} />
 
       <MainWrapper style={styles.safe}>
-        {/* Shared Interactive Floating Emoji Reactions (aligned above player sides) */}
-        <FloatingEmojiReaction
-          reaction={youReaction}
-          senderLabel={language === "am" ? "እርስዎ" : "You"}
-          side="you"
-          accentColor={mySymbol === "X" ? colors.danger : colors.primary}
-          style={isDesktop ? { top: 96, left: "14%" } : { top: 86, left: 12 }}
-        />
+        {/* Floating Emoji Reactions */}
         <FloatingEmojiReaction
           reaction={opponentReaction}
           senderLabel={oppName}
           side="opponent"
-          accentColor={mySymbol === "X" ? colors.primary : colors.danger}
-          style={isDesktop ? { top: 96, right: "14%" } : { top: 86, right: 12 }}
+          accentColor={oppSymbol === "X" ? XO_PALETTE.xMain : XO_PALETTE.oMain}
+          style={isDesktop ? { top: 88, left: "12%" } : { top: 108, left: 24 }}
+        />
+        <FloatingEmojiReaction
+          reaction={youReaction}
+          senderLabel={language === "am" ? "እርስዎ" : "You"}
+          side="you"
+          accentColor={mySymbol === "X" ? XO_PALETTE.xMain : XO_PALETTE.oMain}
+          style={isDesktop ? { top: 88, right: "12%" } : { top: 108, right: 24 }}
         />
 
-        <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: isDesktop ? 'center' : 'space-between', paddingBottom: isDesktop ? 16 : 12 }} showsVerticalScrollIndicator={false}>
-
-          {/* MAIN GAME LAYOUT */}
-          <View style={[isDesktop && { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, marginTop: 10 }]}>
-            {/* LEFT COLUMN: Player 1 (On mobile, this acts as the Top Bar) */}
-            <View style={[isDesktop ? { flex: 1, alignItems: 'flex-end', paddingRight: 32 } : styles.topBar]}>
-              <PlayerBadge
-                name={user?.username || (languageRef.current === "en" ? "You" : "እርስዎ")}
-                isMe={true}
-                sub=""
-                symbol={mySymbol}
-                time={timers[mySymbol]}
-                active={turn === mySymbol}
-                timerColor="#fff"
-                avatar={user?.avatar}
+        <Animated.View
+          style={{
+            flex: 1,
+            width: "100%",
+            maxWidth: isDesktop ? 1120 : 452,
+            alignSelf: "center",
+            paddingHorizontal: isDesktop ? 32 : 16,
+            paddingTop: isDesktop ? 14 : Platform.OS === "web" ? 16 : 10,
+            paddingBottom: isDesktop ? 14 : Platform.OS === "web" ? 16 : 12,
+            justifyContent: "space-between",
+            opacity: screenEnter,
+            transform: [
+              {
+                translateY: screenEnter.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [10, 0],
+                }),
+              },
+            ],
+          }}
+        >
+          {isDesktop ? (
+            <>
+              {/* DESKTOP TOP ROOM BAR */}
+              <XoRoomTopBar
+                matchId={matchId}
+                language={language}
+                matchWinner={matchWinner}
+                bgMusicOn={bgMusicOn}
+                isDesktop
+                onToggleSound={handleToggleSound}
+                onToggleLanguage={handleLanguageToggle}
               />
 
-              {!isDesktop && (
-                <View style={[styles.betWrapper, windowWidth < 385 && { paddingHorizontal: 2 }]}>
-                  <View style={[styles.betPill, windowWidth < 385 && { paddingHorizontal: 7, paddingVertical: 6, gap: 4 }, { backgroundColor: 'rgba(255,215,0,0.1)' }]}>
-                    <Ionicons name="trophy" size={windowWidth < 385 ? 12 : 14} color="#ffd700" />
-                    <Text style={[styles.betText, windowWidth < 385 && { fontSize: 9.5 }]} numberOfLines={1}>
-                      {language === "am" ? "ሽልማት" : "PRIZE"}: {calculateWinAmount(Number(amountParam))} ETB
-                    </Text>
-                  </View>
-                </View>
-              )}
-
-              {!isDesktop && (
-                <PlayerBadge
-                  name={opponent}
-                  isMe={false}
-                  sub=""
-                  symbol={mySymbol === "X" ? "O" : "X"}
-                  time={timers[mySymbol === "X" ? "O" : "X"]}
-                  active={turn !== mySymbol}
-                  timerColor="#fff"
-                  avatar={(params as any)?.opponentAvatar}
-                />
-              )}
-            </View>
-
-            {/* CENTER COLUMN: Bet (Desktop), Turn Banner, Board */}
-            <View style={[isDesktop && { alignItems: 'center' }]}>
-              {isDesktop && (
-                <View style={{ alignItems: 'center', marginBottom: 10 }}>
-                  <View style={[styles.betPill, { backgroundColor: 'rgba(255,215,0,0.1)' }]}>
-                    <Ionicons name="trophy" size={14} color="#ffd700" />
-                    <Text style={styles.betText}>PRIZE: {calculateWinAmount(Number(amountParam))} ETB</Text>
-                  </View>
-                </View>
-              )}
-
+              {/* DESKTOP 3-COLUMN ARENA: Opponent | Board + Prize Pill + Reactions | You */}
               <View
-                style={[
-                  styles.turnBanner,
-                  {
-                    backgroundColor: isMyTurn ? "rgba(0,218,243,0.14)" : "rgba(255, 255, 255, 0.05)",
-                    borderColor: isMyTurn ? "rgba(0,218,243,0.42)" : "rgba(255, 255, 255, 0.14)",
-                    opacity: bannerGlowOpacity,
-                    maxWidth: isDesktop ? 420 : 'auto',
-                    alignSelf: isDesktop ? 'center' : 'auto',
-                    width: isDesktop ? '100%' : 'auto',
-                    marginBottom: isDesktop ? 10 : undefined,
-                  },
-                ]}
-              >
-                <Ionicons name={isMyTurn ? "sparkles" : "hourglass-outline"} size={16} color={isMyTurn ? "#00daf3" : "#94a3b8"} />
-                <Text style={[styles.turnText, { color: isMyTurn ? "#00daf3" : "rgba(255,255,255,0.88)" }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
-                  {isMyTurn ? t("your_turn") : t("opponent_turn")}
-                </Text>
-              </View>
-
-              <View style={[styles.boardSection, { alignItems: 'center' }, isDesktop && { justifyContent: 'center', marginTop: 0 }]}>
-                <View style={[styles.boardContainer, { width: boardOuterSize, height: boardOuterSize, padding: isLandscape ? 16 : 22, backgroundColor: 'rgba(17,17,40,0.6)' }]}>
-                  <View style={styles.boardGlowLayer} />
-                  <View style={[styles.mainBoard, { width: boardInnerSize, height: boardInnerSize }]}>
-                    {[0, 1, 2].map((r) => (
-                      <View key={r} style={styles.boardRow}>
-                        {[0, 1, 2].map((c) => {
-                          const idx = r * 3 + c;
-                          const isWinning = !!(winLine && winLine.includes(idx));
-                          return (
-                            <BoardCell
-                              key={idx}
-                              index={idx}
-                              symbol={board[idx]}
-                              isMyTurn={isMyTurn}
-                              mySymbol={mySymbol}
-                              cellSize={dynamicCellSize}
-                              isDesktop={isDesktop}
-                              isWinning={isWinning}
-                              onPress={makeMove}
-                            />
-                          );
-                        })}
-                      </View>
-                    ))}
-
-                    {/* Win Line Overlay */}
-                    {winLine && (() => {
-                      const cellSize = (boardInnerSize - 24) / 3;
-                      const getCenter = (idx: number) => {
-                        const col = idx % 3;
-                        const row = Math.floor(idx / 3);
-                        return {
-                          x: col * (cellSize + 12) + cellSize / 2,
-                          y: row * (cellSize + 12) + cellSize / 2
-                        };
-                      };
-                      const p1 = getCenter(winLine[0]);
-                      const p2 = getCenter(winLine[2]);
-                      const dx = p2.x - p1.x;
-                      const dy = p2.y - p1.y;
-                      const length = Math.sqrt(dx * dx + dy * dy);
-                      const angle = Math.atan2(dy, dx) * (180 / Math.PI);
-                      const winSymbol = board[winLine[0]];
-                      const lineColor = winSymbol === 'X' ? '#fd6f85' : '#00daf3';
-                      return (
-                        <Animated.View
-                          pointerEvents="none"
-                          style={{
-                            position: 'absolute',
-                            left: p1.x,
-                            top: p1.y - 3,
-                            width: winLineAnim.interpolate({ inputRange: [0, 1], outputRange: [0, length] }),
-                            height: 6,
-                            backgroundColor: lineColor,
-                            borderRadius: 3,
-                            transform: [
-                              { translateX: 0 },
-                              { translateY: 0 },
-                              { rotate: `${angle}deg` }
-                            ],
-                            transformOrigin: 'left center',
-                            shadowColor: lineColor,
-                            shadowOffset: { width: 0, height: 0 },
-                            shadowOpacity: 0.8,
-                            shadowRadius: 10,
-                            zIndex: 10,
-                          }}
-                        />
-                      );
-                    })()}
-                  </View>
-                </View>
-              </View>
-            </View>
-
-            {/* RIGHT COLUMN: Player 2 (Desktop only, mobile renders in Top Bar) */}
-            {isDesktop && (
-              <View style={{ flex: 1, alignItems: 'flex-start', paddingLeft: 40 }}>
-                <PlayerBadge
-                  name={opponent}
-                  isMe={false}
-                  sub=""
-                  symbol={mySymbol === "X" ? "O" : "X"}
-                  time={timers[mySymbol === "X" ? "O" : "X"]}
-                  active={turn !== mySymbol}
-                  timerColor="#fff"
-                  avatar={(params as any)?.opponentAvatar}
-                />
-              </View>
-            )}
-          </View>
-
-          {/* Waiting for Rematch UI */}
-          {waitingForRematch && (
-            <View style={{
-              alignSelf: 'center',
-              backgroundColor: 'rgba(124, 58, 237, 0.15)',
-              borderWidth: 1,
-              borderColor: 'rgba(124, 58, 237, 0.4)',
-              borderRadius: 16,
-              paddingVertical: 12,
-              paddingHorizontal: 20,
-              marginTop: 20,
-              marginHorizontal: 16,
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 12
-            }}>
-              <ActivityIndicator color="#00daf3" />
-              <Text style={{ color: '#fff', fontSize: 14, fontWeight: '700', flexShrink: 1 }}>
-                {language === "am" ? `${opponent} እንዲቀበል በመጠበቅ ላይ...` : `Waiting for ${opponent} to accept...`}
-              </Text>
-            </View>
-          )}
-
-          {/* XO Real-time Voice Chat HUD + Interactive 5-Emoji Bar */}
-          {!result.visible && !waitingForRematch && (
-            <View style={{
-              marginVertical: 10,
-              alignSelf: "center",
-              width: "100%",
-              maxWidth: 384,
-              paddingHorizontal: 12,
-              gap: 10,
-            }}>
-              <EmojiBar
-                emojis={XO_EMOJIS}
-                onSend={handleSendEmoji}
-                cooldownMs={1000}
-                compact
-                renderMode="text"
-                accentColor={mySymbol === "X" ? colors.danger : colors.primary}
-              />
-
-              <View style={{
-                paddingHorizontal: 14,
-                paddingVertical: 10,
-                borderRadius: 20,
-                backgroundColor: "rgba(15, 23, 42, 0.72)",
-                borderWidth: 1,
-                borderColor: isSpeaking || opponentSpeaking ? "rgba(34, 197, 94, 0.45)" : "rgba(255, 255, 255, 0.10)",
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 8,
-              }}>
-              {/* Voice status info & speaking waves */}
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flex: 1, minWidth: 0 }}>
-                <View style={{
-                  width: 34,
-                  height: 34,
-                  borderRadius: 17,
-                  backgroundColor: !micMuted ? "rgba(34, 197, 94, 0.15)" : "rgba(100, 116, 139, 0.15)",
-                  borderWidth: 1,
-                  borderColor: !micMuted ? "#22c55e" : "rgba(255, 255, 255, 0.1)",
+                style={{
+                  flex: 1,
+                  flexDirection: "row",
                   alignItems: "center",
                   justifyContent: "center",
-                  flexShrink: 0,
-                }}>
-                  <Ionicons
-                    name={!micMuted ? "mic" : "mic-off"}
-                    size={16}
-                    color={!micMuted ? "#22c55e" : "#94a3b8"}
+                  gap: Math.max(24, Math.min(48, Math.round((windowWidth - 820) * 0.1))),
+                  paddingVertical: 8,
+                }}
+              >
+                <View style={{ flex: 1, alignItems: "flex-end", justifyContent: "center" }}>
+                  <XoDesktopPlayerCard
+                    name={oppName}
+                    isMe={false}
+                    symbol={oppSymbol}
+                    avatar={(params as any)?.opponentAvatar}
+                    stakeAmount={stakeNum}
+                    prizeAmount={displayPrize}
+                    time={timers[oppSymbol]}
+                    active={matchWinner === null && turn === oppSymbol}
+                    won={matchWinner === oppSymbol}
+                    gameOver={matchWinner !== null}
+                    language={language}
+                    audioActive={!speakerMuted}
+                    speaking={opponentSpeaking}
+                    onToggleAudio={toggleSpeaker}
                   />
                 </View>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={{ fontSize: 11.5, fontWeight: "700", color: "#f8fafc" }} numberOfLines={1}>
-                    {language === "am"
-                      ? `ድምፅ ${voiceConnected ? "• ቀጥታ" : "• ዝግጁ"}`
-                      : `Voice Chat ${voiceConnected ? "• Live" : "• Ready"}`}
-                  </Text>
-                  <Text
-                    style={{ fontSize: 10.5, color: opponentSpeaking ? "#22c55e" : isSpeaking ? "#38bdf8" : "#94a3b8" }}
-                    numberOfLines={1}
-                  >
-                    {opponentSpeaking
-                      ? (language === "am" ? "ተጋጣሚ እየተናገረ ነው..." : "Opponent speaking...")
-                      : isSpeaking
-                      ? (language === "am" ? "እየተናገሩ ነው..." : "You are speaking...")
-                      : micMuted
-                      ? (language === "am" ? "ለመናገር ማይክ ይንኩ" : "Tap mic to unmute")
-                      : (language === "am" ? "ማይክ ክፍት ነው" : "Mic is open")}
-                  </Text>
+
+                <View style={{ alignItems: "center", justifyContent: "center", gap: 10 }}>
+                  <View style={{ marginBottom: -18, zIndex: 10 }}>
+                    <XoPrizePill
+                      matchWinner={matchWinner}
+                      mySymbol={mySymbol}
+                      prizeAmount={displayPrize}
+                      oppName={oppName}
+                      language={language}
+                      large
+                    />
+                  </View>
+
+                  <XoBoardGrid
+                    board={board}
+                    boardOuterSize={boardOuterSize}
+                    isMyTurn={isMyTurn}
+                    mySymbol={mySymbol}
+                    winLine={winLine}
+                    onPressCell={makeMove}
+                  />
+
+                  {!result.visible && !waitingForRematch && (
+                    <XoReactionBar
+                      width={boardOuterSize}
+                      language={language}
+                      isDesktop
+                      onSend={handleSendEmoji}
+                    />
+                  )}
+                </View>
+
+                <View style={{ flex: 1, alignItems: "flex-start", justifyContent: "center" }}>
+                  <XoDesktopPlayerCard
+                    name={meName}
+                    isMe
+                    symbol={mySymbol}
+                    avatar={user?.avatar}
+                    stakeAmount={stakeNum}
+                    prizeAmount={displayPrize}
+                    time={timers[mySymbol]}
+                    active={matchWinner === null && turn === mySymbol}
+                    won={matchWinner === mySymbol}
+                    gameOver={matchWinner !== null}
+                    language={language}
+                    audioActive={!micMuted}
+                    speaking={isSpeaking}
+                    onToggleAudio={toggleMic}
+                  />
                 </View>
               </View>
 
-              {/* Action buttons: Mic and Speaker toggles (>=44px touch targets) */}
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 0 }}>
-                <TouchableOpacity
-                  onPress={toggleSpeaker}
+              {/* DESKTOP FOOTER: Centered Leave Match Button */}
+              <View style={{ alignItems: "center", paddingTop: 4 }}>
+                <WebPressable
+                  onPress={leaveMatch}
+                  activeScale={0.98}
                   accessibilityRole="button"
-                  accessibilityLabel={
-                    speakerMuted
-                      ? (language === "am" ? "የተጋጣሚ ድምፅ ክፈት" : "Unmute opponent audio")
-                      : (language === "am" ? "የተጋጣሚ ድምፅ ዝጋ" : "Mute opponent audio")
-                  }
+                  accessibilityLabel={t("leave_match")}
                   style={{
-                    width: 44,
-                    height: 44,
-                    borderRadius: 22,
-                    backgroundColor: speakerMuted ? "rgba(239, 68, 68, 0.15)" : "rgba(255, 255, 255, 0.08)",
+                    width: "100%",
+                    maxWidth: 280,
+                    height: 46,
+                    borderRadius: 16,
+                    backgroundColor: XO_PALETTE.surfaceHigh,
                     borderWidth: 1,
-                    borderColor: speakerMuted ? "#ef4444" : "rgba(255, 255, 255, 0.15)",
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                  activeOpacity={0.7}
-                >
-                  <Ionicons
-                    name={speakerMuted ? "volume-mute" : "volume-high"}
-                    size={17}
-                    color={speakerMuted ? "#ef4444" : "#e2e8f0"}
-                  />
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={toggleMic}
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    micMuted
-                      ? (language === "am" ? "ማይክ ክፈት" : "Unmute microphone")
-                      : (language === "am" ? "ማይክ ዝጋ" : "Mute microphone")
-                  }
-                  style={{
-                    minHeight: 44,
-                    paddingHorizontal: 14,
-                    borderRadius: 22,
-                    backgroundColor: !micMuted ? "#22c55e" : "rgba(255, 255, 255, 0.1)",
-                    borderWidth: 1,
-                    borderColor: !micMuted ? "#4ade80" : "rgba(255, 255, 255, 0.2)",
+                    borderColor: "rgba(225, 29, 72, 0.50)",
                     flexDirection: "row",
                     alignItems: "center",
                     justifyContent: "center",
-                    gap: 6,
+                    gap: 8,
                   }}
-                  activeOpacity={0.8}
                 >
-                  <Ionicons
-                    name={!micMuted ? "mic" : "mic-off"}
-                    size={15}
-                    color={!micMuted ? "#052e16" : "#ffffff"}
-                  />
-                  <Text style={{
-                    fontSize: 12,
-                    fontWeight: "800",
-                    color: !micMuted ? "#052e16" : "#ffffff",
-                  }}>
-                    {!micMuted
-                      ? (language === "am" ? "ዝጋ" : "Mute")
-                      : (language === "am" ? "ክፈት" : "Unmute")}
+                  <Ionicons name="log-out-outline" size={18} color={XO_PALETTE.xSoft} />
+                  <Text style={{ color: XO_PALETTE.xSoft, fontSize: 14.5, fontWeight: "600" }}>
+                    {language === "am" ? "ጨዋታውን ውጣ" : "Leave Match"}
                   </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-            </View>
-          )}
-
-          {/* BOTTOM UI */}
-          <View style={[styles.bottomBar, isDesktop && { width: 520, alignSelf: 'center', borderTopWidth: 0, paddingTop: 24, paddingBottom: 32 }]}>
-            <WebPressable
-              onPress={handleToggleSound}
-              style={styles.iconMini}
-              accessibilityRole="button"
-              accessibilityLabel={bgMusicOn ? (language === "am" ? "ድምፅ አጥፋ" : "Mute sound") : (language === "am" ? "ድምፅ አብራ" : "Unmute sound")}
-            >
-              <Ionicons name={bgMusicOn ? "volume-high" : "volume-mute"} size={16} color="#a8a7d4" />
-            </WebPressable>
-            <WebPressable
-              onPress={handleLanguageToggle}
-              style={styles.languageBtn}
-              accessibilityRole="button"
-              accessibilityLabel={language === "en" ? "Switch language to Amharic" : "Switch language to English"}
-            >
-              <Text style={styles.languageText}>{language === "en" ? "EN" : "አማ"}</Text>
-            </WebPressable>
-            <WebPressable
-              onPress={leaveMatch}
-              style={styles.leaveBtn}
-              accessibilityRole="button"
-              accessibilityLabel={t("leave_match")}
-            >
-              <Ionicons name="exit-outline" size={16} color="#fd6f85" />
-              <Text style={styles.leaveText}>{t("leave_match")}</Text>
-            </WebPressable>
-          </View>
-
-          <GameStartAlert
-            visible={isFocused && gameStartAlert}
-            scale={gameStartScale}
-            opacity={gameStartOpacity}
-            language={language}
-            betAmount={params?.amount}
-          />
-
-          <Toast
-            visible={isFocused && !!toast}
-            message={toast?.msg || ""}
-            color={toast?.color}
-            icon={toast?.icon as any}
-            onHide={() => setToast(null)}
-          />
-
-          {drawFlash && (
-            <Animated.View pointerEvents="none" style={[styles.drawFlash, { opacity: drawOpacity }]}>
-              <View style={[styles.drawFlashInner, { backgroundColor: '#303244' }]}>
-                <Ionicons name="shuffle" size={18} color="#ffd700" />
-                <Text style={styles.drawFlashText}>
-                  {language === "en" ? "Draw — next round…" : "ተመሳሳይ — ቀጣዩ ሙከራ…"}
-                </Text>
-              </View>
-            </Animated.View>
-          )}
-
-          <ResultOverlay
-            key={`result-${matchId}`}
-            visible={isFocused && result.visible}
-            outcome={result.outcome}
-            amount={result.amount}
-            onHome={goHome}
-            onPlayAgain={handlePlayAgain}
-            insufficientBalance={(Number(user?.available_balance ?? 0) + Number(user?.bonus_balance ?? 0)) < Number(params?.amount ?? 0)}
-          />
-
-          <RematchOfferModal
-            visible={isFocused && rematchOffer?.visible === true}
-            fromName={rematchOffer?.fromName}
-            amount={rematchOffer?.amount}
-            onAccept={handleAcceptRematch}
-            onDecline={handleDeclineRematch}
-          />
-
-          {waitingForRematch && (
-            <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 99999, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(3, 7, 18, 0.74)', paddingHorizontal: 16 }}>
-              <View style={{ width: '100%', maxWidth: 400, backgroundColor: '#101624', borderRadius: 18, padding: 20, borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.16)' }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 18 }}>
-                  <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: '#161E31', alignItems: 'center', justifyContent: 'center' }}>
-                    <ActivityIndicator size="small" color="#00D2FF" />
-                  </View>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={{ color: '#F8FAFC', fontSize: 15.5, fontWeight: '700' }}>
-                      {language === 'am' ? 'የዳግም ጨዋታ ምላሽ በመጠበቅ ላይ...' : 'Waiting for rematch response'}
-                    </Text>
-                    <Text style={{ color: '#94A3B8', fontSize: 12.5, fontWeight: '500', marginTop: 2 }}>
-                      {language === 'am' ? 'ጥያቄዎ ተልኳል። እባክዎ ይጠብቁ።' : 'Offer sent. Waiting for opponent to accept.'}
-                    </Text>
-                  </View>
-                </View>
-                <WebPressable
-                  onPress={handleCancelRematch}
-                  activeScale={0.97}
-                  accessibilityRole="button"
-                  accessibilityLabel={language === 'am' ? 'የዳግም ጨዋታ ጥያቄ ሰርዝ' : 'Cancel rematch request'}
-                  style={{ height: 44, borderRadius: 12, backgroundColor: '#1E293B', borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.08)', alignItems: 'center', justifyContent: 'center' }}
-                >
-                  <Text style={{ color: '#F8FAFC', fontWeight: '700', fontSize: 13.5 }}>{language === 'am' ? 'ጥያቄ ሰርዝ' : 'Cancel request'}</Text>
                 </WebPressable>
               </View>
-            </View>
-          )}
+            </>
+          ) : (
+            <>
+              {/* MOBILE TOP: Room Header + Unified Split VS Card + Overlapping Prize/Winner Pill */}
+              <XoMatchHeader
+                matchId={matchId}
+                language={language}
+                stakeAmount={stakeNum}
+                prizeAmount={displayPrize}
+                mySymbol={mySymbol}
+                turn={turn}
+                matchWinner={matchWinner}
+                myName={meName}
+                myAvatar={user?.avatar}
+                oppName={oppName}
+                oppAvatar={(params as any)?.opponentAvatar}
+                myTime={timers[mySymbol]}
+                oppTime={timers[oppSymbol]}
+                speakerMuted={speakerMuted}
+                micMuted={micMuted}
+                voiceConnected={voiceConnected}
+                isSpeaking={isSpeaking}
+                opponentSpeaking={opponentSpeaking}
+                bgMusicOn={bgMusicOn}
+                onToggleSpeaker={toggleSpeaker}
+                onToggleMic={toggleMic}
+                onToggleSound={handleToggleSound}
+                onToggleLanguage={handleLanguageToggle}
+              />
 
-          <LeaveGameConfirmation
-            visible={leaveConfirmVisible}
-            onCancel={() => setLeaveConfirmVisible(false)}
-            onConfirm={confirmLeaveMatch}
-            stakeAmount={Number(params?.amount ?? 0)}
-          />
-        </ScrollView>
+              {/* MOBILE CENTER: Clean Tile XO Board + Concave Bridges + Strike Line + Quick Reaction Bar */}
+              <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 14, paddingVertical: 10 }}>
+                <XoBoardGrid
+                  board={board}
+                  boardOuterSize={boardOuterSize}
+                  isMyTurn={isMyTurn}
+                  mySymbol={mySymbol}
+                  winLine={winLine}
+                  onPressCell={makeMove}
+                />
+
+                {!result.visible && !waitingForRematch && (
+                  <XoReactionBar
+                    width={boardOuterSize}
+                    language={language}
+                    onSend={handleSendEmoji}
+                  />
+                )}
+              </View>
+
+              {/* MOBILE FOOTER: Full-Width Leave Match Button */}
+              <View style={{ paddingTop: 4 }}>
+                <WebPressable
+                  onPress={leaveMatch}
+                  activeScale={0.98}
+                  accessibilityRole="button"
+                  accessibilityLabel={t("leave_match")}
+                  style={{
+                    width: "100%",
+                    height: 48,
+                    borderRadius: 16,
+                    backgroundColor: XO_PALETTE.surfaceHigh,
+                    borderWidth: 1,
+                    borderColor: "rgba(225, 29, 72, 0.50)",
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 8,
+                  }}
+                >
+                  <Ionicons name="log-out-outline" size={18} color={XO_PALETTE.xSoft} />
+                  <Text style={{ color: XO_PALETTE.xSoft, fontSize: 15, fontWeight: "600" }}>
+                    {language === "am" ? "ጨዋታውን ውጣ" : "Leave Match"}
+                  </Text>
+                </WebPressable>
+              </View>
+            </>
+          )}
+        </Animated.View>
+
+        <GameStartAlert
+          visible={isFocused && gameStartAlert}
+          scale={gameStartScale}
+          opacity={gameStartOpacity}
+          language={language}
+          betAmount={params?.amount}
+        />
+
+        <Toast
+          visible={isFocused && !!toast}
+          message={toast?.msg || ""}
+          color={toast?.color}
+          icon={toast?.icon as any}
+          onHide={() => setToast(null)}
+        />
+
+        {drawFlash && (
+          <Animated.View pointerEvents="none" style={[styles.drawFlash, { opacity: drawOpacity }]}>
+            <View style={[styles.drawFlashInner, { backgroundColor: XO_PALETTE.surfaceCard, borderColor: "rgba(245, 158, 11, 0.35)" }]}>
+              <Ionicons name="shuffle" size={18} color={XO_PALETTE.amberSoft} />
+              <Text style={styles.drawFlashText}>
+                {language === "en" ? "Draw — next round…" : "ተመሳሳይ — ቀጣዩ ሙከራ…"}
+              </Text>
+            </View>
+          </Animated.View>
+        )}
+
+        <ResultOverlay
+          key={`result-${matchId}`}
+          visible={isFocused && result.visible}
+          outcome={result.outcome}
+          amount={result.amount}
+          onHome={goHome}
+          onPlayAgain={handlePlayAgain}
+          insufficientBalance={(Number(user?.available_balance ?? 0) + Number(user?.bonus_balance ?? 0)) < Number(params?.amount ?? 0)}
+        />
+
+        <RematchOfferModal
+          visible={isFocused && rematchOffer?.visible === true}
+          fromName={rematchOffer?.fromName}
+          amount={rematchOffer?.amount}
+          onAccept={handleAcceptRematch}
+          onDecline={handleDeclineRematch}
+        />
+
+        {waitingForRematch && (
+          <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 99999, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(3, 7, 18, 0.74)', paddingHorizontal: 16 }}>
+            <View style={{ width: '100%', maxWidth: 400, backgroundColor: '#101624', borderRadius: 18, padding: 20, borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.16)' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 18 }}>
+                <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: '#161E31', alignItems: 'center', justifyContent: 'center' }}>
+                  <ActivityIndicator size="small" color="#00D2FF" />
+                </View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={{ color: '#F8FAFC', fontSize: 15.5, fontWeight: '700' }}>
+                    {language === 'am' ? 'የዳግም ጨዋታ ምላሽ በመጠበቅ ላይ...' : 'Waiting for rematch response'}
+                  </Text>
+                  <Text style={{ color: '#94A3B8', fontSize: 12.5, fontWeight: '500', marginTop: 2 }}>
+                    {language === 'am' ? 'ጥያቄዎ ተልኳል። እባክዎ ይጠብቁ።' : 'Offer sent. Waiting for opponent to accept.'}
+                  </Text>
+                </View>
+              </View>
+              <WebPressable
+                onPress={handleCancelRematch}
+                activeScale={0.97}
+                accessibilityRole="button"
+                accessibilityLabel={language === 'am' ? 'የዳግም ጨዋታ ጥያቄ ሰርዝ' : 'Cancel rematch request'}
+                style={{ height: 44, borderRadius: 12, backgroundColor: '#1E293B', borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.08)', alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Text style={{ color: '#F8FAFC', fontWeight: '700', fontSize: 13.5 }}>{language === 'am' ? 'ጥያቄ ሰርዝ' : 'Cancel request'}</Text>
+              </WebPressable>
+            </View>
+          </View>
+        )}
+
+        <LeaveGameConfirmation
+          visible={leaveConfirmVisible}
+          onCancel={() => setLeaveConfirmVisible(false)}
+          onConfirm={confirmLeaveMatch}
+          stakeAmount={stakeNum}
+          potAmount={displayPrize}
+          opponentName={oppName}
+        />
       </MainWrapper>
     </View>
   );
