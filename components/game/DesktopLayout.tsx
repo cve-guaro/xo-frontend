@@ -166,7 +166,7 @@ function DesktopGameShowcaseCard({
   index,
   revealed,
   badgeLabel,
-  badgeDotColor = '#EF4444',
+  badgeDotColor = '#FF4D6D',
   title,
   subtitle,
   bgImage,
@@ -225,17 +225,12 @@ function DesktopGameShowcaseCard({
 
   const revealTranslateY = revealAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [16, 0],
+    outputRange: [14, 0],
   });
 
   const hoverTranslateY = hoverAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [0, -5],
-  });
-
-  const hoverScale = hoverAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [1, 1.018],
+    outputRange: [0, -4],
   });
 
   const artScale = hoverAnim.interpolate({
@@ -243,16 +238,15 @@ function DesktopGameShowcaseCard({
     outputRange: [1, 1.05],
   });
 
+  const showLiveBadge = Boolean(badgeLabel);
+
   return (
     <Animated.View
       style={[
         s.showcaseColWrap,
         {
           opacity: revealAnim,
-          transform: [
-            { translateY: Animated.add(revealTranslateY, hoverTranslateY) },
-            { scale: hoverScale },
-          ],
+          transform: [{ translateY: Animated.add(revealTranslateY, hoverTranslateY) }],
         },
       ]}
     >
@@ -260,43 +254,50 @@ function DesktopGameShowcaseCard({
         {...(Platform.OS === 'web' ? ({ onMouseEnter: handleHoverIn, onMouseLeave: handleHoverOut } as any) : {})}
         style={[
           s.showcaseCardPressable,
-          { borderColor: hovered || highlighted ? 'rgba(255, 255, 255, 0.24)' : 'rgba(255, 255, 255, 0.08)' },
+          { borderColor: hovered || highlighted ? 'rgba(255, 255, 255, 0.22)' : 'rgba(255, 255, 255, 0.08)' },
           accountBanned && { opacity: 0.72 },
         ]}
       >
-        {/* Full-bleed radial artwork plate */}
-        <Image source={bgImage} style={s.cardBackgroundImg} resizeMode="cover" />
-        <LinearGradient
-          colors={['rgba(6, 9, 20, 0.04)', 'rgba(6, 9, 20, 0.14)', 'rgba(6, 9, 20, 0.86)']}
-          locations={[0, 0.56, 1]}
-          pointerEvents="none"
-          style={StyleSheet.absoluteFillObject}
-        />
-
-        {/* Card click surface as sibling behind CTA so no <button> nests inside <button> */}
-        <Pressable
-          onPress={() => {
-            if (!accountBanned) onPlay();
-          }}
-          disabled={accountBanned}
-          accessibilityRole="button"
-          accessibilityLabel={`${title}, ${subtitle}`}
-          accessibilityState={{ disabled: accountBanned }}
-          style={[StyleSheet.absoluteFillObject, { zIndex: 2 }]}
-        />
-
-        {/* Clean top area — overlay pills (1v1 / With Friend) removed per owner request */}
-        <View style={s.showcaseTopBar} pointerEvents="none" />
-
-        {/* Centered floating foreground artwork */}
-        {fgImage ? (
-          <Animated.View style={[s.showcaseArtCenter, { transform: [{ scale: artScale }] }]} pointerEvents="none">
-            <Image source={fgImage} style={s.showcaseArtImg} resizeMode="contain" />
+        {/* Top Poster Artwork Area (seamless dark bottom fade matching reference img 2) */}
+        <View style={s.posterArtBox}>
+          <Animated.View style={[StyleSheet.absoluteFillObject, { transform: [{ scale: artScale }] }]}>
+            <Image source={bgImage} style={s.cardBackgroundImg} resizeMode="cover" />
+            {fgImage ? (
+              <View style={s.posterFgWrap} pointerEvents="none">
+                <Image source={fgImage} style={s.posterFgImg} resizeMode="contain" />
+              </View>
+            ) : null}
           </Animated.View>
-        ) : null}
+          <LinearGradient
+            colors={['rgba(14, 20, 32, 0.0)', 'rgba(14, 20, 32, 0.18)', '#0E1420']}
+            locations={[0, 0.62, 1]}
+            pointerEvents="none"
+            style={StyleSheet.absoluteFillObject}
+          />
 
-        {/* Bottom Info + Full-Width Primary CTA Button */}
-        <View style={s.showcaseFooterInner} pointerEvents="box-none">
+          {/* Card click surface behind badge/actions */}
+          <Pressable
+            onPress={() => {
+              if (!accountBanned) onPlay();
+            }}
+            disabled={accountBanned}
+            accessibilityRole="button"
+            accessibilityLabel={`${title}, ${subtitle}`}
+            accessibilityState={{ disabled: accountBanned }}
+            style={[StyleSheet.absoluteFillObject, { zIndex: 2 }]}
+          />
+
+          {/* Sleek top-right • LIVE pill (only shown when badgeLabel is provided, matching img 2) */}
+          {showLiveBadge && (
+            <View style={s.posterLiveBadge} pointerEvents="none">
+              <View style={[s.posterLiveDot, { backgroundColor: badgeDotColor }]} />
+              <Text style={s.posterLiveText}>{badgeLabel}</Text>
+            </View>
+          )}
+        </View>
+
+        {/* Bottom Info + Clean Action Row (centered title per owner request) */}
+        <View style={s.posterFooter}>
           <Text style={s.showcaseTitle} numberOfLines={1}>
             {title}
           </Text>
@@ -304,76 +305,55 @@ function DesktopGameShowcaseCard({
             {subtitle}
           </Text>
 
-          <TouchableOpacity
-            onPress={() => {
-              if (!accountBanned) onPlay();
-            }}
-            disabled={accountBanned}
-            activeOpacity={0.86}
-            style={[
-              s.showcaseCtaBtn,
-              isOutlineCta && {
-                backgroundColor: accentColor,
-                borderWidth: 0,
-              },
-              accountBanned && { opacity: 0.45 },
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel={`${buttonLabel} ${title}`}
-            accessibilityState={{ disabled: accountBanned }}
-          >
-            {isOutlineCta ? (
+          <View style={s.posterActionRow}>
+            <TouchableOpacity
+              onPress={() => {
+                if (!accountBanned) onPlay();
+              }}
+              disabled={accountBanned}
+              activeOpacity={0.86}
+              style={[
+                s.showcaseCtaBtn,
+                { flex: 1, backgroundColor: accountBanned ? '#334155' : buttonColors[0] },
+                accountBanned && { opacity: 0.45 },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={`${buttonLabel} ${title}`}
+              accessibilityState={{ disabled: accountBanned }}
+            >
               <View style={s.showcaseCtaInner}>
-                <Ionicons
-                  name={accountBanned ? 'lock-closed' : buttonIcon}
-                  size={15}
-                  color={accentColor === '#E11D48' || accentColor === '#EF4444' ? '#FFFFFF' : '#04131A'}
-                />
-                <Text style={[s.showcaseCtaText, { color: accentColor === '#E11D48' || accentColor === '#EF4444' ? '#FFFFFF' : '#04131A' }]}>{buttonLabel}</Text>
-              </View>
-            ) : (
-              <LinearGradient
-                colors={accountBanned ? ['#334155', '#1E293B'] : buttonColors}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={s.showcaseCtaGrad}
-              >
                 <Ionicons
                   name={accountBanned ? 'lock-closed' : buttonIcon}
                   size={15}
                   color={buttonTextColor}
                 />
-                <Text style={[s.showcaseCtaText, { color: buttonTextColor }]}>{buttonLabel}</Text>
-              </LinearGradient>
+                <Text style={[s.showcaseCtaText, { color: buttonTextColor }]} numberOfLines={1}>
+                  {buttonLabel}
+                </Text>
+              </View>
+            </TouchableOpacity>
+
+            {onSecondary && (
+              <TouchableOpacity
+                onPress={() => {
+                  if (!accountBanned) onSecondary();
+                }}
+                disabled={accountBanned}
+                activeOpacity={0.84}
+                style={[
+                  s.posterFriendIconBtn,
+                  accountBanned && { opacity: 0.45 },
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel={`${footerLabel || secondaryLabel || 'Play with Friends'} - ${title}`}
+                accessibilityState={{ disabled: accountBanned }}
+              >
+                <Ionicons name="people" size={18} color="#F8FAFC" />
+              </TouchableOpacity>
             )}
-          </TouchableOpacity>
+          </View>
         </View>
       </View>
-
-      {/* Optional Footer Action Pill Below Card (e.g. Play with Friends) */}
-      {footerLabel && onSecondary && (
-        <TouchableOpacity
-          onPress={() => {
-            if (!accountBanned) onSecondary();
-          }}
-          disabled={accountBanned}
-          activeOpacity={0.85}
-          style={[
-            s.showcaseExternalFooterBtn,
-            {
-              borderColor: 'rgba(148, 163, 184, 0.16)',
-              backgroundColor: '#141B2D',
-            },
-            accountBanned && { opacity: 0.45 },
-          ]}
-          accessibilityRole="button"
-          accessibilityLabel={`${footerLabel} - ${title}`}
-          accessibilityState={{ disabled: accountBanned }}
-        >
-          <Ionicons name="people-outline" size={14} color="#CBD5E1" />
-          <Text style={[s.showcaseExternalFooterText, { color: '#F8FAFC' }]}>{footerLabel}</Text>
-        </TouchableOpacity>
-      )}
     </Animated.View>
   );
 }
@@ -1022,20 +1002,18 @@ export default function DesktopLayout(props: DesktopLayoutProps) {
                         index={0}
                         revealed={gamesRevealed}
                         reducedMotion={reducedMotion}
-                        badgeLabel="LIVE • 1V1"
-                        badgeDotColor="#00DAF3"
+                        badgeLabel=""
                         title="XO BATTLE"
-                        subtitle={isEN ? "25 – 250 ETB • Instant Match" : "25 – 250 ብር • ፈጣን ጨዋታ"}
-                        bgImage={xoBg}
-                        fgImage={xoFg}
-                        accentColor="#00D2FF"
-                        buttonColors={["#00D2FF", "#00B8D9"]}
+                        subtitle={isEN ? "25–250 ETB · Instant" : "25–250 ብር · ፈጣን"}
+                        bgImage={xoPcBanner}
+                        accentColor="#00C2FF"
+                        buttonColors={["#00C2FF", "#00A8E8"]}
                         buttonTextColor="#04131A"
                         buttonIcon="play"
                         buttonLabel={isEN ? "Play Now" : "አሁን ተጫወት"}
                         highlighted={highlightedGame === "XO_GAME"}
                         accountBanned={accountBanned}
-                        secondaryLabel={isEN ? "With Friends" : "ከጓደኛ ጋር"}
+                        secondaryLabel={isEN ? "Play with Friends" : "ከጓደኛ ጋር"}
                         footerLabel={isEN ? "Play with Friends" : "ከጓደኛ ጋር ተጫወት"}
                         onPlay={() => {
                           if (accountBanned) return;
@@ -1055,17 +1033,17 @@ export default function DesktopLayout(props: DesktopLayoutProps) {
                         index={1}
                         revealed={gamesRevealed}
                         reducedMotion={reducedMotion}
-                        badgeLabel="LIVE • WHEEL"
-                        badgeDotColor="#FF3B57"
+                        badgeLabel="LIVE"
+                        badgeDotColor="#FF4D6D"
                         title="SPIN & WIN"
-                        subtitle={isEN ? "Real Spin • 20 – 1,000 ETB" : "እውነተኛ እሽክርክሪት • 20 – 1,000 ብር"}
+                        subtitle={isEN ? "Real Spin · 20–1,000 ETB" : "እውነተኛ እሽክርክሪት · 20–1,000 ብር"}
                         bgImage={spinBg}
                         fgImage={spinFg}
                         accentColor="#E11D48"
-                        buttonColors={["#E11D48", "#BE123C"]}
+                        buttonColors={["#E11D48", "#E11D48"]}
                         buttonTextColor="#FFFFFF"
                         buttonIcon="refresh"
-                        buttonLabel={isEN ? "Real Spin" : "እሽክርክሪት ጀምር"}
+                        buttonLabel={isEN ? "Real Spin" : "እሽክርክሪት"}
                         highlighted={highlightedGame === "SPIN"}
                         accountBanned={accountBanned}
                         onPlay={() => {
@@ -1082,17 +1060,17 @@ export default function DesktopLayout(props: DesktopLayoutProps) {
                         index={2}
                         revealed={gamesRevealed}
                         reducedMotion={reducedMotion}
-                        badgeLabel="LIVE • 5 PEOPLE"
-                        badgeDotColor="#FB7185"
+                        badgeLabel="LIVE"
+                        badgeDotColor="#FF4D6D"
                         title="SPIN & WIN"
-                        subtitle={isEN ? "5 People Spin • 20 – 1,000 ETB" : "የ5 ሰዎች እሽክርክሪት • 20 – 1,000 ብር"}
+                        subtitle={isEN ? "5 People Spin · 20–1,000 ETB" : "የ5 ሰዎች እሽክርክሪት · 20–1,000 ብር"}
                         bgImage={spinBg}
                         fgImage={spinFg}
                         accentColor="#E11D48"
-                        buttonColors={["#E11D48", "#BE123C"]}
+                        buttonColors={["#E11D48", "#E11D48"]}
                         buttonTextColor="#FFFFFF"
                         buttonIcon="people"
-                        buttonLabel={isEN ? "5 People Spin" : "የ5 ሰዎች ክፍል"}
+                        buttonLabel={isEN ? "5 People Spin" : "5 ሰዎች"}
                         highlighted={highlightedGame === "SPIN"}
                         accountBanned={accountBanned}
                         onPlay={() => {
@@ -1116,19 +1094,18 @@ export default function DesktopLayout(props: DesktopLayoutProps) {
                         index={3}
                         revealed={gamesRevealed}
                         reducedMotion={reducedMotion}
-                        badgeLabel="LIVE • DUEL"
-                        badgeDotColor="#00D2FF"
+                        badgeLabel=""
                         title="RPS BATTLE"
-                        subtitle={isEN ? "10 – 500 ETB • Best of 3" : "10 – 500 ብር • ከ3 ምርጥ"}
+                        subtitle={isEN ? "10–500 ETB · Best of 3" : "10–500 ብር · ከ3 ምርጥ"}
                         bgImage={rpsPcBanner}
-                        accentColor="#00D2FF"
-                        buttonColors={["#00D2FF", "#00B8D9"]}
+                        accentColor="#00C2FF"
+                        buttonColors={["#00C2FF", "#00A8E8"]}
                         buttonTextColor="#04131A"
                         buttonIcon="play"
                         buttonLabel={isEN ? "Play Now" : "አሁን ተጫወት"}
                         highlighted={highlightedGame === "RPS"}
                         accountBanned={accountBanned}
-                        secondaryLabel={isEN ? "With Friends" : "ከጓደኛ ጋር"}
+                        secondaryLabel={isEN ? "Play with Friends" : "ከጓደኛ ጋር"}
                         footerLabel={isEN ? "Play with Friends" : "ከጓደኛ ጋር ተጫወት"}
                         onPlay={() => {
                           if (accountBanned) return;
@@ -1446,20 +1423,84 @@ const s = StyleSheet.create({
   },
   showcaseColWrap: {
     flex: 1,
-    minWidth: 220,
+    minWidth: 230,
     maxWidth: 380,
-    gap: 10,
   },
   showcaseCardPressable: {
-    height: 310,
     borderRadius: 18,
-    borderWidth: 1.5,
-    borderColor: "rgba(255,255,255,0.12)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.08)",
     overflow: "hidden",
-    backgroundColor: "#0D1320",
-    justifyContent: "space-between",
-    position: "relative",
+    backgroundColor: "#0E1420",
     ...(Platform.OS === "web" ? ({ cursor: "pointer" } as any) : {}),
+  },
+  posterArtBox: {
+    width: "100%",
+    height: 196,
+    position: "relative",
+    overflow: "hidden",
+    backgroundColor: "#0A0F1A",
+  },
+  posterFgWrap: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 14,
+  },
+  posterFgImg: {
+    width: 148,
+    height: 148,
+  },
+  posterLiveBadge: {
+    position: "absolute",
+    top: 12,
+    right: 12,
+    zIndex: 6,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "rgba(10, 13, 20, 0.84)",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.14)",
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  posterLiveDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  posterLiveText: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.7,
+  },
+  posterFooter: {
+    backgroundColor: "#0E1420",
+    paddingHorizontal: 14,
+    paddingTop: 10,
+    paddingBottom: 14,
+    alignItems: "center",
+    gap: 3,
+  },
+  posterActionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    width: "100%",
+    marginTop: 8,
+  },
+  posterFriendIconBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: "#1A2234",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.08)",
+    alignItems: "center",
+    justifyContent: "center",
   },
   showcaseTopBar: {
     flexDirection: "row",
@@ -1528,17 +1569,17 @@ const s = StyleSheet.create({
   },
   showcaseTitle: {
     color: "#FFFFFF",
-    fontSize: 18,
-    fontWeight: "900",
-    letterSpacing: 0.5,
+    fontSize: 16.5,
+    fontWeight: "800",
+    letterSpacing: 0.4,
     textAlign: "center",
   },
   showcaseSubtitle: {
-    color: "#CBD5E1",
-    fontSize: 11.5,
-    fontWeight: "600",
+    color: "#94A3B8",
+    fontSize: 12,
+    fontWeight: "500",
     textAlign: "center",
-    marginBottom: 8,
+    marginBottom: 4,
   },
   showcaseCtaBtn: {
     width: "100%",

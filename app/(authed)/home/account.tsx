@@ -66,18 +66,18 @@ export default function ProfileScreen() {
   const [unreadCount, setUnreadCount] = useState(0);
   const isEN = language === "en";
 
-  // Sidebar navigation helpers
+  // Sidebar navigation helpers (replace avoids stacking duplicate home tabs in memory)
   const handleNavClick = (screen: string) => {
     if (screen === 'home') {
-      router.push('/(authed)/home/gameplay');
+      router.replace('/(authed)/home/gameplay');
     } else if (screen === 'history') {
-      router.push('/(authed)/home/history');
+      router.replace('/(authed)/home/history');
     } else if (screen === 'leaderboard') {
-      router.push('/(authed)/home/leaderboard');
+      router.replace('/(authed)/home/leaderboard');
     } else if (screen === 'profile') {
-      router.push('/(authed)/home/account');
+      router.replace('/(authed)/home/account');
     } else if (screen === 'transactions') {
-      router.push('/(authed)/home/transactions');
+      router.replace('/(authed)/home/transactions');
     } else if (screen === 'admin') {
       router.push('/admin');
     }

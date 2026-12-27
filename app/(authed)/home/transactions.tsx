@@ -1206,13 +1206,7 @@ Status          : ${status.toUpperCase()}
                 onBonusPress={() => {
                   try { playTickSound(); } catch {}
                   haptics.tap();
-                  const claimed = Boolean(
-                    ((user as any)?.claimed_giveaway_version && Number((user as any).claimed_giveaway_version) > 0) ||
-                    (Platform.OS === 'web' && typeof window !== 'undefined' && window.sessionStorage?.getItem('xoet_bonus_claimed') === 'true') ||
-                    bonusLogs.some((b: any) => String(b?.bonus_type || '').toUpperCase() === 'WELCOME')
-                  );
-                  if (claimed) setBonusModalVisible(true);
-                  else setWelcomeBonusModalVisible(true);
+                  router.replace("/(authed)/home/bonuses" as any);
                 }}
                 accountBanned={accountBanned}
                 isCompact={false}
@@ -1747,13 +1741,7 @@ Status          : ${status.toUpperCase()}
                 }}
                 onBonusPress={() => {
                   haptics.tap();
-                  const claimed = Boolean(
-                    ((user as any)?.claimed_giveaway_version && Number((user as any).claimed_giveaway_version) > 0) ||
-                    (Platform.OS === 'web' && typeof window !== 'undefined' && window.sessionStorage?.getItem('xoet_bonus_claimed') === 'true') ||
-                    bonusLogs.some((b: any) => String(b?.bonus_type || '').toUpperCase() === 'WELCOME')
-                  );
-                  if (claimed) setBonusModalVisible(true);
-                  else setWelcomeBonusModalVisible(true);
+                  router.replace("/(authed)/home/bonuses" as any);
                 }}
                 accountBanned={accountBanned}
                 isCompact={width < 560}

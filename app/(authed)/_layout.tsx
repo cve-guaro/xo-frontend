@@ -740,9 +740,9 @@ export default function AuthedLayout() {
                     <Text style={{ fontWeight: '700', color: '#e5e3ff', fontSize: 13 }}>ETB {Number(user?.available_balance ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
                     {Number((user as any)?.bonus_balance ?? 0) > 0 && (
                       <TouchableOpacity
-                        onPress={() => setBonusModalVisible(true)}
+                        onPress={() => router.replace("/(authed)/home/bonuses" as any)}
                         accessibilityRole="button"
-                        accessibilityLabel={isEN ? "View bonus balance" : "የቦነስ ሂሳብ እይ"}
+                        accessibilityLabel={isEN ? "Open bonuses page" : "የቦነስ ገጽ ክፈት"}
                         hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
                         style={{ marginLeft: 5, backgroundColor: 'rgba(0,218,243,0.15)', paddingHorizontal: 6, paddingVertical: 3, borderRadius: 6, borderWidth: 1, borderColor: 'rgba(0,218,243,0.3)', flexDirection: 'row', alignItems: 'center', gap: 3 }}
                       >

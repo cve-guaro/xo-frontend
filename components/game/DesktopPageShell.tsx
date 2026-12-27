@@ -5,7 +5,7 @@
 // - Right: Top DesktopHeader (wallet balance on the left, language / notification / download / profile on the right)
 //   followed by the page-specific content area.
 import React from "react";
-import { View, StyleSheet, useWindowDimensions } from "react-native";
+import { View, StyleSheet, useWindowDimensions, Platform } from "react-native";
 import DesktopHeader from "./DesktopHeader";
 import DesktopSidebar, { DesktopNavScreen } from "./DesktopSidebar";
 import { useSidebarCollapse } from "../../hooks/useSidebarCollapse";
@@ -87,7 +87,7 @@ export default function DesktopPageShell({
         />
 
         {/* Page Content Body */}
-        <View style={s.pageContentArea}>
+        <View style={s.pageContentArea} {...(Platform.OS === 'web' ? { role: 'main' as any } : {})}>
           {children}
         </View>
       </View>

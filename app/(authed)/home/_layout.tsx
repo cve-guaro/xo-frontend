@@ -98,29 +98,28 @@ export default function AuthedLayout() {
   const navigateTab = useCallback(
     (targetPath: "/(authed)/home/gameplay" | "/(authed)/home/history" | "/(authed)/home/leaderboard" | "/(authed)/home/transactions") => {
       try { playTickSound(); } catch {}
-      if (!reducedMotion) {
-        try { LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut); } catch {}
-      }
       haptics.tap();
       const shortPath = targetPath.replace("/(authed)", "");
       if (pathname === shortPath) return;
-      if (switchTimerRef.current) clearTimeout(switchTimerRef.current);
-      setSwitchingTo(shortPath);
       router.replace(targetPath as any);
-      switchTimerRef.current = setTimeout(() => {
-        setSwitchingTo(null);
-      }, 1200);
     },
-    [pathname, reducedMotion, router]
+    [pathname, router]
   );
 
+  // Warm sibling tab chunks in the background after initial paint so tab switches feel instant
   useEffect(() => {
-    if (!switchingTo) return;
-    if (pathname === switchingTo) {
-      const id = setTimeout(() => setSwitchingTo(null), 160);
-      return () => clearTimeout(id);
-    }
-  }, [pathname, switchingTo]);
+    if (hasPrefetchedScreens.current) return;
+    hasPrefetchedScreens.current = true;
+    const t = setTimeout(() => {
+      const prefetch = (router as any)?.prefetch;
+      if (typeof prefetch === "function") {
+        ["/(authed)/home/history", "/(authed)/home/leaderboard", "/(authed)/home/transactions", "/(authed)/home/account", "/(authed)/home/bonuses"].forEach((p) => {
+          try { prefetch.call(router, p); } catch {}
+        });
+      }
+    }, 800);
+    return () => clearTimeout(t);
+  }, [router]);
 
   useEffect(() => {
     return () => {
@@ -221,7 +220,7 @@ export default function AuthedLayout() {
         </Tabs>
       </React.Suspense>
 
-      {switchingTo && !isDesktop && !isInGameRoom && (
+      {false && switchingTo && !isDesktop && !isInGameRoom && (
         <View
           pointerEvents="none"
           style={{

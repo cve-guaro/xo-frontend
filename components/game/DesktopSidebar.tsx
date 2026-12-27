@@ -93,11 +93,11 @@ export default function DesktopSidebar({
     } catch {}
     haptics.tap();
     if (screen === currentScreen) return;
-    if (screen === "home") router.push("/(authed)/home/gameplay");
-    else if (screen === "history") router.push("/(authed)/home/history");
-    else if (screen === "leaderboard") router.push("/(authed)/home/leaderboard");
-    else if (screen === "transactions") router.push("/(authed)/home/transactions");
-    else if (screen === "profile") router.push("/(authed)/home/account");
+    if (screen === "home") router.replace("/(authed)/home/gameplay");
+    else if (screen === "history") router.replace("/(authed)/home/history");
+    else if (screen === "leaderboard") router.replace("/(authed)/home/leaderboard");
+    else if (screen === "transactions") router.replace("/(authed)/home/transactions");
+    else if (screen === "profile") router.replace("/(authed)/home/account");
     else if (screen === "admin") router.push("/admin" as any);
   };
 
@@ -200,7 +200,7 @@ export default function DesktopSidebar({
             onPress={() => {
               try { playTickSound(); } catch {}
               haptics.tap();
-              router.push("/(authed)/home/bonuses" as any);
+              router.replace("/(authed)/home/bonuses" as any);
             }}
             style={s.welcomeCard}
             activeOpacity={0.85}
@@ -229,7 +229,7 @@ export default function DesktopSidebar({
             onPress={() => {
               try { playTickSound(); } catch {}
               haptics.tap();
-              router.push("/(authed)/home/bonuses" as any);
+              router.replace("/(authed)/home/bonuses" as any);
             }}
             style={s.welcomeCardRail}
             activeOpacity={0.85}

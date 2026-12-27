@@ -1647,21 +1647,29 @@ export default function GameRoom() {
           />
 
           {waitingForRematch && (
-            <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 99999, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.65)' }}>
-              <View style={{ width: '94%', maxWidth: 480, backgroundColor: 'rgba(13, 16, 32, 0.98)', borderRadius: 24, padding: 24, borderWidth: 1.5, borderColor: '#00e5ff', alignItems: 'center', shadowColor: '#00e5ff', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.4, shadowRadius: 20, elevation: 20 }}>
-                <ActivityIndicator size="large" color="#00e5ff" style={{ marginBottom: 16 }} />
-                <Text style={{ color: '#fff', fontSize: 17, fontWeight: '900', textAlign: 'center', marginBottom: 6 }}>
-                  {language === 'am' ? 'ተጋጣሚውን በመጠበቅ ላይ...' : 'Waiting for opponent to accept rematch...'}
-                </Text>
-                <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 13, textAlign: 'center', marginBottom: 20 }}>
-                  {language === 'am' ? 'እባክዎን ይጠብቁ' : 'Offer sent! Waiting for response...'}
-                </Text>
+            <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 99999, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(3, 7, 18, 0.74)', paddingHorizontal: 16 }}>
+              <View style={{ width: '100%', maxWidth: 400, backgroundColor: '#101624', borderRadius: 18, padding: 20, borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.16)' }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 18 }}>
+                  <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: '#161E31', alignItems: 'center', justifyContent: 'center' }}>
+                    <ActivityIndicator size="small" color="#00D2FF" />
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={{ color: '#F8FAFC', fontSize: 15.5, fontWeight: '700' }}>
+                      {language === 'am' ? 'የዳግም ጨዋታ ምላሽ በመጠበቅ ላይ...' : 'Waiting for rematch response'}
+                    </Text>
+                    <Text style={{ color: '#94A3B8', fontSize: 12.5, fontWeight: '500', marginTop: 2 }}>
+                      {language === 'am' ? 'ጥያቄዎ ተልኳል። እባክዎ ይጠብቁ።' : 'Offer sent. Waiting for opponent to accept.'}
+                    </Text>
+                  </View>
+                </View>
                 <WebPressable
                   onPress={handleCancelRematch}
-                  activeScale={0.96}
-                  style={{ paddingVertical: 12, paddingHorizontal: 28, borderRadius: 16, backgroundColor: 'rgba(255,107,107,0.15)', borderWidth: 1, borderColor: '#ff6b6b' }}
+                  activeScale={0.97}
+                  accessibilityRole="button"
+                  accessibilityLabel={language === 'am' ? 'የዳግም ጨዋታ ጥያቄ ሰርዝ' : 'Cancel rematch request'}
+                  style={{ height: 44, borderRadius: 12, backgroundColor: '#1E293B', borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.08)', alignItems: 'center', justifyContent: 'center' }}
                 >
-                  <Text style={{ color: '#ff6b6b', fontWeight: '900', fontSize: 14 }}>{language === 'am' ? 'ሰርዝ' : 'Cancel Request'}</Text>
+                  <Text style={{ color: '#F8FAFC', fontWeight: '700', fontSize: 13.5 }}>{language === 'am' ? 'ጥያቄ ሰርዝ' : 'Cancel request'}</Text>
                 </WebPressable>
               </View>
             </View>
