@@ -1,6 +1,6 @@
 // XO ET — Service Worker (PWA offline support + caching)
-// v12: Flush stale v11 caches, never cache HTML as JS/CSS, always revalidate entry manifest.
-const CACHE_NAME = "xoet-v12";
+// v13: Flush v12 caches, cache-first for content-hashed /_expo/static/ bundles, network-first for HTML.
+const CACHE_NAME = "xoet-v13";
 const STATIC_ASSETS = [
   "/",
   "/manifest.json",
@@ -112,19 +112,44 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // For JS and CSS bundles: NETWORK-FIRST to always serve fresh code.
-  // Never cache text/html responses (SPA fallback) as JS/CSS.
-  if (url.pathname.match(/\.(js|css)$/) || url.pathname.startsWith("/_expo/static/")) {
-    const isEntryManifest = /\/entry-[a-f0-9]+\.js$/i.test(url.pathname);
+  // Content-hashed Expo static assets (JS/CSS/media/fonts) are immutable: serve CACHE-FIRST
+  // for instant loads. HTML navigation stays network-first so new deploys always update cleanly.
+  if (url.pathname.startsWith("/_expo/static/")) {
     event.respondWith(
-      fetch(isEntryManifest ? new Request(event.request, { cache: "no-store" }) : event.request)
+      caches.open(CACHE_NAME).then((cache) =>
+        cache.match(event.request).then((cached) => {
+          if (cached) {
+            const ct = (cached.headers.get("content-type") || "").toLowerCase();
+            if (!ct.includes("text/html")) return cached;
+          }
+          return fetch(event.request)
+            .then((response) => {
+              const ct = (response.headers.get("content-type") || "").toLowerCase();
+              if (ct.includes("text/html")) {
+                return new Response("", { status: 404, statusText: "Chunk Not Found" });
+              }
+              if (response && response.status === 200) {
+                cache.put(event.request, response.clone()).catch(() => {});
+              }
+              return response;
+            })
+            .catch(() => new Response("", { status: 503, statusText: "Service Unavailable" }));
+        })
+      )
+    );
+    return;
+  }
+
+  // Non-hashed JS and CSS files: NETWORK-FIRST to stay fresh.
+  if (url.pathname.match(/\.(js|css)$/)) {
+    event.respondWith(
+      fetch(event.request)
         .then((response) => {
           const ct = (response.headers.get("content-type") || "").toLowerCase();
-          const isHtmlForAsset = ct.includes("text/html");
-          if (isHtmlForAsset) {
-            return new Response("", { status: 404, statusText: "Chunk Not Found" });
+          if (ct.includes("text/html")) {
+            return new Response("", { status: 404, statusText: "Asset Not Found" });
           }
-          if (response && response.status === 200 && !isEntryManifest) {
+          if (response && response.status === 200) {
             const clone = response.clone();
             caches
               .open(CACHE_NAME)
