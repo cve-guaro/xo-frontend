@@ -26,8 +26,13 @@ export const WebDepositModal = ({ visible, onClose, user, token, onSuccess, lang
   const [dontShowAgain, setDontShowAgain] = useState(false);
 
   const [loading, setLoading] = useState(false);
+  const [submitError, setSubmitError] = useState('');
   const { rendered, isDesktop, backdropOpacity: opacity, sheetTranslateY: translateY, modalScale: scale } = useSmoothModalSheet(visible);
   const toast = useToast();
+
+  useEffect(() => {
+    if (visible) setSubmitError('');
+  }, [visible]);
 
   useEffect(() => {
     if (!visible || Platform.OS !== 'web' || typeof window === 'undefined') return;
@@ -48,8 +53,8 @@ export const WebDepositModal = ({ visible, onClose, user, token, onSuccess, lang
     const n = Number(val);
     if (val && (!n || n < 10)) {
       setAmtError(isEN ? 'Minimum deposit is ETB 10' : 'ቢያንስ 10 ብር ያስገቡ');
-    } else if (val && n > 100000) {
-      setAmtError(isEN ? 'Maximum deposit is ETB 100,000' : 'ከ 100,000 ብር በላይ ማስገባት አይቻልም');
+    } else if (val && n > 50000) {
+      setAmtError(isEN ? 'Maximum deposit is ETB 50,000' : 'ከ 50,000 ብር በላይ ማስገባት አይቻልም');
     } else {
       setAmtError('');
     }
@@ -57,12 +62,20 @@ export const WebDepositModal = ({ visible, onClose, user, token, onSuccess, lang
 
   const handleDeposit = async () => {
     const amt = Number(amount);
-    if (!amt || amt < 10 || amt > 100000) {
-      toast.warning(isEN ? 'Invalid Amount' : 'የተሳሳተ መጠን', isEN ? 'Valid range is ETB 10 - 100,000' : 'በ 10 እና 100,000 መሃል ያስገቡ።');
+    if (!amt || amt < 10 || amt > 50000) {
+      const msg = isEN ? 'Valid range is ETB 10 - 50,000' : 'በ 10 እና 50,000 መሃል ያስገቡ።';
+      setSubmitError(msg);
+      toast.warning(isEN ? 'Invalid Amount' : 'የተሳሳተ መጠን', msg);
       return;
     }
-    if (!token) { toast.error(isEN ? 'Not Logged In' : 'አልገቡም', isEN ? 'Please log in first.' : 'እባክዎ መጀመሪያ ይግቡ።'); return; }
+    if (!token) {
+      const msg = isEN ? 'Please log in first.' : 'እባክዎ መጀመሪያ ይግቡ።';
+      setSubmitError(msg);
+      toast.error(isEN ? 'Not Logged In' : 'አልገቡም', msg);
+      return;
+    }
 
+    setSubmitError('');
     setLoading(true);
     try {
       const res = await fetch(`${API_URL}/payments/deposit`, {
@@ -75,10 +88,18 @@ export const WebDepositModal = ({ visible, onClose, user, token, onSuccess, lang
         }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({} as any));
 
       if (!res.ok) {
-        toast.error(isEN ? 'Deposit Failed' : 'ማስገባት አልተቻለም', data.detail || (isEN ? 'Could not initiate deposit.' : 'ሂደቱን መጀመር አልተቻለም።'));
+        const errMsg =
+          data?.detail ||
+          data?.error ||
+          data?.message ||
+          (isEN
+            ? `Deposit service unavailable (HTTP ${res.status}). No money was charged.`
+            : `የክፍያ አገልግሎት ለጊዜው አይገኝም (HTTP ${res.status})። ምንም ገንዘብ አልተቆረጠም።`);
+        setSubmitError(errMsg);
+        toast.error(isEN ? 'Deposit Failed' : 'ማስገባት አልተቻለም', errMsg);
         return;
       }
 
@@ -88,15 +109,22 @@ export const WebDepositModal = ({ visible, onClose, user, token, onSuccess, lang
         const bounceUrl = `${API_URL}/payments/chapa-bounce?url=${encodeURIComponent(checkoutUrl)}`;
         window.location.href = bounceUrl;
         return;
-      } else {
-        toast.info(isEN ? 'Deposit Initiated' : 'ተጀምሯል', isEN ? 'Deposit request sent. Follow your provider instructions.' : 'የማስገባት ጥያቄ ተልኳል። መመሪያውን ይከተሉ።');
+      } else if (!checkoutUrl) {
+        const errMsg = isEN
+          ? 'Payment provider did not return a checkout link. No money was charged — please try again later.'
+          : 'የክፍያ ማስፈንጠሪያ አልተገኘም። ምንም ገንዘብ አልተቆረጠም — እባክዎ ቆይተው ይሞክሩ።';
+        setSubmitError(errMsg);
+        toast.error(isEN ? 'Deposit Unavailable' : 'ክፍያ አልተጀመረም', errMsg);
+        return;
       }
 
       onSuccess?.();
       onClose();
     } catch (e: any) {
       console.error('[deposit]', e);
-      toast.error(isEN ? 'Deposit Error' : 'ስህተት', e?.message || (isEN ? 'Deposit failed. Check your connection.' : 'ማስገባት አልተቻለም። ግንኙነትዎን ያረጋግጡ።'));
+      const errMsg = e?.message || (isEN ? 'Deposit failed. Check your connection and try again.' : 'ማስገባት አልተቻለም። ግንኙነትዎን ያረጋግጡ።');
+      setSubmitError(errMsg);
+      toast.error(isEN ? 'Deposit Error' : 'ስህተት', errMsg);
     } finally {
       setLoading(false);
     }
@@ -151,7 +179,7 @@ export const WebDepositModal = ({ visible, onClose, user, token, onSuccess, lang
               <TextInput
                 style={styles.input}
                 value={amount}
-                onChangeText={(t) => { const v = t.replace(/[^0-9]/g, ""); setAmount(v); validateAmount(v); }}
+                onChangeText={(t) => { const v = t.replace(/[^0-9]/g, ""); setAmount(v); validateAmount(v); if (submitError) setSubmitError(''); }}
                 placeholder="0"
                 placeholderTextColor="rgba(16,185,129,0.35)"
                 inputMode="decimal"
@@ -184,11 +212,21 @@ export const WebDepositModal = ({ visible, onClose, user, token, onSuccess, lang
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.methodName}>Chapa</Text>
-                <Text style={styles.methodSub}>Card &amp; Bank Checkout</Text>
+                <Text style={styles.methodSub}>{isEN ? "Card, Telebirr & Bank Checkout" : "ካርድ፣ ቴሌብር እና ባንክ"}</Text>
               </View>
               <Ionicons name="checkmark-circle" size={20} color="#10b981" />
             </TouchableOpacity>
           </View>
+
+          {!!submitError && (
+            <View
+              accessibilityRole="alert"
+              style={styles.inlineErrorBox}
+            >
+              <Ionicons name="alert-circle" size={18} color="#f87171" style={{ marginTop: 1 }} />
+              <Text style={styles.inlineErrorText}>{submitError}</Text>
+            </View>
+          )}
 
           <TouchableOpacity
             style={[styles.ctaBtn, loading && { opacity: 0.6 }]}
@@ -197,8 +235,10 @@ export const WebDepositModal = ({ visible, onClose, user, token, onSuccess, lang
             accessibilityLabel={isEN ? "Deposit funds" : "ገንዘብ አስገባ"}
             onPress={() => {
               const amt = Number(amount);
-              if (!amt || amt < 10 || amt > 100000) {
-                toast.warning(isEN ? 'Invalid Amount' : 'የተሳሳተ መጠን', isEN ? 'Valid range is ETB 10 - 100,000' : 'በ 10 እና 100,000 መሃል ያስገቡ።');
+              if (!amt || amt < 10 || amt > 50000) {
+                const msg = isEN ? 'Valid range is ETB 10 - 50,000' : 'በ 10 እና 50,000 መሃል ያስገቡ።';
+                setSubmitError(msg);
+                toast.warning(isEN ? 'Invalid Amount' : 'የተሳሳተ መጠን', msg);
                 return;
               }
               handleDeposit();
@@ -395,4 +435,22 @@ const styles = StyleSheet.create({
   ctaGradient: { paddingVertical: 16, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 10 },
   ctaText: { color: '#fff', fontSize: 15, fontWeight: '900', letterSpacing: 0.5 },
   errorText: { color: '#f87171', fontSize: 11, fontWeight: '700', marginTop: 6, marginLeft: 2 },
+  inlineErrorBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: 'rgba(239,68,68,0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(248,113,113,0.4)',
+    marginBottom: 14,
+  },
+  inlineErrorText: {
+    flex: 1,
+    color: '#fecaca',
+    fontSize: 12,
+    lineHeight: 17,
+    fontWeight: '600',
+  },
 });

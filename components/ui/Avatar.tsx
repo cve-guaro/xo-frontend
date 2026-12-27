@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useId } from 'react';
+import React, { useState, useMemo, useId, useEffect } from 'react';
 import { View, Image, StyleSheet, StyleProp, ViewStyle, ImageStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Stop, Circle, Rect, Text as SvgText } from 'react-native-svg';
 import { API_URL } from '../../config';
@@ -125,6 +125,10 @@ export default function Avatar({
     }
     return base;
   }, [uri, cacheKey]);
+
+  useEffect(() => {
+    setHasError(false);
+  }, [resolvedUri]);
 
   const initials = useMemo(() => getInitials(name), [name]);
   const seed = useMemo(() => hashSeed(String(name || 'player')), [name]);

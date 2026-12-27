@@ -1307,11 +1307,11 @@ export default function Landing() {
   // ── Mobile return (Variation A: Promo & Live Carousel) ──
   return (
     <View style={{ flex: 1, backgroundColor: "#0A0D14" }}>
-      <SafeAreaView style={{ flex: 1 }} edges={['left', 'right', 'top']}>
+      <SafeAreaView style={{ flex: 1 }} edges={['left', 'right', 'top']} {...(Platform.OS === 'web' ? { role: 'main' as any } : {})}>
         <ScrollView
           showsVerticalScrollIndicator={false}
           style={{ flex: 1, width: "100%" }}
-          contentContainerStyle={[styles.scroll, { flexGrow: 1, paddingBottom: 110 }]}
+          contentContainerStyle={[styles.scroll, { flexGrow: 1, paddingBottom: 148 }]}
           keyboardShouldPersistTaps="handled"
         >
 

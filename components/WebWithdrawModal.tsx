@@ -29,6 +29,7 @@ export const WebWithdrawModal = ({ visible, onClose, user, token, onSuccess, lan
   const [accountNumber, setAccountNumber] = useState(defaultPhone);
 
   const [loading, setLoading] = useState(false);
+  const [submitError, setSubmitError] = useState('');
   const [isSuccess, setIsSuccess] = useState(false);
   const [submittedData, setSubmittedData] = useState<any>(null);
   const { rendered, isDesktop, backdropOpacity: opacity, sheetTranslateY: translateY, modalScale: scale } = useSmoothModalSheet(visible);
@@ -40,6 +41,7 @@ export const WebWithdrawModal = ({ visible, onClose, user, token, onSuccess, lan
   useEffect(() => {
     if (visible) {
       setAccountNumber(user?.number || "");
+      setSubmitError('');
       setIsSuccess(false);
       setSubmittedData(null);
     }
@@ -90,6 +92,7 @@ export const WebWithdrawModal = ({ visible, onClose, user, token, onSuccess, lan
       return;
     }
 
+    setSubmitError('');
     setLoading(true);
     try {
       const res = await fetch(`${API_URL}/payments/withdraw`, {
@@ -102,8 +105,10 @@ export const WebWithdrawModal = ({ visible, onClose, user, token, onSuccess, lan
         }),
       });
 
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message || 'Withdrawal failed');
+      const data = await res.json().catch(() => ({} as any));
+      if (!res.ok) {
+        throw new Error(data?.detail || data?.message || data?.error || (isEN ? `Withdrawal failed (HTTP ${res.status})` : `ማውጣት አልተቻለም (HTTP ${res.status})`));
+      }
 
       const checkoutUrl = data.checkout_url;
 
@@ -125,7 +130,9 @@ export const WebWithdrawModal = ({ visible, onClose, user, token, onSuccess, lan
       onSuccess?.();
       setAmount('');
     } catch (e: any) {
-      toast.error(isEN ? 'Withdrawal Failed' : 'ስህተት', e.message || (isEN ? 'Could not process withdrawal.' : 'ማውጣት አልተቻለም።'));
+      const errMsg = e?.message || (isEN ? 'Could not process withdrawal.' : 'ማውጣት አልተቻለም።');
+      setSubmitError(errMsg);
+      toast.error(isEN ? 'Withdrawal Failed' : 'ስህተት', errMsg);
     } finally {
       setLoading(false);
     }
@@ -237,7 +244,7 @@ export const WebWithdrawModal = ({ visible, onClose, user, token, onSuccess, lan
                 <TextInput
                   style={[styles.input, { fontSize: 18 }]}
                   value={amount}
-                  onChangeText={(t) => { const v = t.replace(/[^0-9]/g, ""); setAmount(v); validateAmount(v); }}
+                  onChangeText={(t) => { const v = t.replace(/[^0-9]/g, ""); setAmount(v); validateAmount(v); if (submitError) setSubmitError(''); }}
                   placeholder="0"
                   placeholderTextColor="rgba(255,42,95,0.35)"
                   inputMode="numeric"
@@ -264,7 +271,7 @@ export const WebWithdrawModal = ({ visible, onClose, user, token, onSuccess, lan
                 <TextInput
                   style={[styles.input, { fontSize: 18 }]}
                   value={accountNumber}
-                  onChangeText={setAccountNumber}
+                  onChangeText={(t) => { setAccountNumber(t); if (submitError) setSubmitError(''); }}
                   placeholder="251..."
                   placeholderTextColor="rgba(255,42,95,0.35)"
                   inputMode="tel"
@@ -291,6 +298,13 @@ export const WebWithdrawModal = ({ visible, onClose, user, token, onSuccess, lan
                 ))}
               </View>
             </View>
+
+            {!!submitError && (
+              <View accessibilityRole="alert" style={styles.inlineErrorBox}>
+                <Ionicons name="alert-circle" size={18} color="#f87171" style={{ marginTop: 1 }} />
+                <Text style={styles.inlineErrorText}>{submitError}</Text>
+              </View>
+            )}
 
             <TouchableOpacity
               style={[styles.ctaBtn, loading && { opacity: 0.6 }]}
@@ -427,5 +441,23 @@ const styles = StyleSheet.create({
   balanceLabel: { color: 'rgba(255,42,95,0.7)', fontSize: 10, fontWeight: '800', letterSpacing: 1, marginBottom: 6 },
   balanceValue: { color: '#fff', fontSize: 24, fontWeight: '900' },
   errorText: { color: '#f87171', fontSize: 11, fontWeight: '700', marginTop: 6, marginLeft: 2 },
+  inlineErrorBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: 'rgba(239,68,68,0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(248,113,113,0.4)',
+    marginBottom: 14,
+  },
+  inlineErrorText: {
+    flex: 1,
+    color: '#fecaca',
+    fontSize: 12,
+    lineHeight: 17,
+    fontWeight: '600',
+  },
   hintText: { color: 'rgba(255,42,95,0.7)', fontSize: 11, fontWeight: '600', marginTop: 6, marginLeft: 2 },
 });

@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { ServerIcon, ConstructIcon } from "../../components/SvgIcons";
 import { LinearGradient } from "expo-linear-gradient";
+import { Link } from "expo-router";
 import Head from "expo-router/head";
 import React from "react";
 import {
@@ -258,8 +259,13 @@ export default function LoginScreen() {
     <View style={styles.cardFooter}>
       <Text style={styles.footerInfo}>
         By continuing, you agree to our{" "}
-        <Text style={styles.footerLink} onPress={() => router.push('/(auth)/terms')}>Terms of Service</Text> and{" "}
-        <Text style={styles.footerLink} onPress={() => router.push('/(auth)/privacy')}>Privacy Policy</Text>
+        <Link href="/(auth)/terms" style={styles.footerLink} accessibilityRole="link">
+          Terms of Service
+        </Link>{" "}
+        and{" "}
+        <Link href="/(auth)/privacy" style={styles.footerLink} accessibilityRole="link">
+          Privacy Policy
+        </Link>
       </Text>
     </View>
   );
@@ -325,8 +331,8 @@ export default function LoginScreen() {
                 </View>
 
                 {/* Right: Form */}
-                <View style={styles.desktopFormWrap}>
-                  <Text style={styles.cardTitle}>{welcomeTitle}</Text>
+                <View style={styles.desktopFormWrap} {...(Platform.OS === 'web' ? { role: 'main' as any } : {})}>
+                  <Text style={styles.cardTitle} accessibilityRole="header" {...(Platform.OS === 'web' ? { 'aria-level': 1 } : {})}>{welcomeTitle}</Text>
                   <Text style={styles.cardSub}>{welcomeSub}</Text>
                   {renderForm()}
                   {renderFooter()}
@@ -353,9 +359,9 @@ export default function LoginScreen() {
                 />
               </View>
 
-              <View style={styles.mobileBody}>
+              <View style={styles.mobileBody} {...(Platform.OS === 'web' ? { role: 'main' as any } : {})}>
                 <View style={styles.mobileHeaderWrap}>
-                  <Text style={styles.mobileTitle}>{welcomeTitle}</Text>
+                  <Text style={styles.mobileTitle} accessibilityRole="header" {...(Platform.OS === 'web' ? { 'aria-level': 1 } : {})}>{welcomeTitle}</Text>
                   <Text style={styles.mobileSub}>{welcomeSub}</Text>
                 </View>
                 <View style={styles.mobileBottomSection}>

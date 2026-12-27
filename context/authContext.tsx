@@ -1355,7 +1355,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             // Transparent Token Rotation on 401
             if (profileErr?.status === 401) {
               const rt = await storage.getItemAsync(REFRESH_KEY);
-              if (!rt) return;
+              if (!rt) {
+                await storage.deleteItemAsync(KEY);
+                await storage.deleteItemAsync(USER_KEY);
+                setToken(null);
+                setUser(null);
+                return;
+              }
 
               const refRes = await fetch(`${API_URL}/auth/refresh`, {
                 method: 'POST',
@@ -1363,7 +1369,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 body: JSON.stringify({ refreshToken: rt })
               }).catch(() => null);
 
-              if (!refRes || !refRes.ok) return;
+              if (!refRes || !refRes.ok) {
+                await storage.deleteItemAsync(KEY);
+                await storage.deleteItemAsync(REFRESH_KEY);
+                await storage.deleteItemAsync(USER_KEY);
+                setToken(null);
+                setUser(null);
+                return;
+              }
 
               const { token: newToken, refreshToken: newRt } = await refRes.json().catch(() => ({}));
               if (newToken) {
@@ -1377,6 +1390,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                   setUser(profile);
                   await storage.setItemAsync(USER_KEY, JSON.stringify(profile));
                 } catch (_) {}
+              } else {
+                await storage.deleteItemAsync(KEY);
+                await storage.deleteItemAsync(REFRESH_KEY);
+                await storage.deleteItemAsync(USER_KEY);
+                setToken(null);
+                setUser(null);
+                return;
               }
             } else {
               console.warn('[refreshProfile] Profile fetch failed (offline/network):', profileErr?.message || profileErr);
