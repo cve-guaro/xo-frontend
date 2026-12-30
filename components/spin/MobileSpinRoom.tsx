@@ -116,7 +116,7 @@ export const MobileSpinRoom: React.FC<MobileSpinRoomProps> = ({
   const avatarPlayers = playersForWheel.slice(0, 4);
   const extraPlayersCount = Math.max(0, playersForWheel.length - 4);
   const maxBalance = Math.max(10, Math.floor(balance));
-  const maxStake = Math.min(10000, maxBalance);
+  const maxStake = Math.min(1000, maxBalance);
 
   // Editable custom stake input synced cleanly with preset chips & +/- buttons
   const [draftStake, setDraftStake] = useState(String(currentAmt));

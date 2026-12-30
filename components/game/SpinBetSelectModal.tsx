@@ -55,7 +55,7 @@ export default function SpinBetSelectModal({
   const handleStep = (delta: number) => {
     try { playTickSound(); } catch {}
     haptics.tap();
-    setSelectedAmount(prev => Math.max(10, Math.min(10000, prev + delta)));
+    setSelectedAmount(prev => Math.max(10, Math.min(1000, prev + delta)));
   };
 
   const { user } = useAuth();

@@ -631,6 +631,13 @@ export default function SpinGameScreen() {
   const [showJoin5pConfirmModal, setShowJoin5pConfirmModal] = useState(false);
   const [languageMenuVisible, setLanguageMenuVisible] = useState(false);
   const [preSpinCountdown, setPreSpinCountdown] = useState<number | null>(null);
+  const isMountedRef = useRef(true);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   // Listen for real-time spin invitation from other players
   useEffect(() => {
@@ -1070,7 +1077,9 @@ export default function SpinGameScreen() {
           break;
         
         case "spin:countdown": {
-          const sec = payload.secondsLeft;
+          // Ignore stale countdown ticks once the round is locked, spinning, or finished
+          if (roundRef.current && roundRef.current.status !== "waiting") break;
+          const sec = Math.max(0, Number(payload.secondsLeft) || 0);
           targetEndTimeRef.current = Date.now() + sec * 1000;
           setCountdown(sec);
           break;
@@ -1332,9 +1341,11 @@ export default function SpinGameScreen() {
               setCountdown(0);
               // Active server sync on countdown expiry to prevent hanging at 0:00
               setTimeout(() => {
+                if (!isMountedRef.current) return;
                 const curRound = roundRef.current;
                 if (curRound?.roundId && !isSpinningRef.current) {
                   emitAck("spin:get_state", { roundId: curRound.roundId, token }).then((res: any) => {
+                    if (!isMountedRef.current) return;
                     if (res?.ok && res.data) {
                       const st = res.data;
                       if (st.status === "locked") {
@@ -1510,18 +1521,23 @@ export default function SpinGameScreen() {
     stopAllSounds();
     stopRecording();
     if (countdownTimerRef.current) { clearInterval(countdownTimerRef.current); countdownTimerRef.current = null; }
+    if (preSpinTimerRef.current) { clearInterval(preSpinTimerRef.current); preSpinTimerRef.current = null; }
+    targetEndTimeRef.current = null;
+    pendingResultDataRef.current = null;
+    isSpinningRef.current = false;
+    setPreSpinCountdown(null);
     voiceService.leaveChannel();
-    if (round) {
-      await emitAck("spin:leave", { roundId: round.roundId, token }).catch(() => {});
+    const leaveRoundId = round?.roundId;
+    if (leaveRoundId) {
+      await emitAck("spin:leave", { roundId: leaveRoundId, token }).catch(() => {});
     }
     setScreenState("browse");
     setRound(null);
     setCountdown(0);
-    targetEndTimeRef.current = null;
     setIsSpinning(false);
     setWinningSlice(null);
-        setPendingWinnerId(null);
-        pendingSpinDataRef.current = null;
+    setPendingWinnerId(null);
+    pendingSpinDataRef.current = null;
     setResultData(null);
     joinAttemptedRef.current = false;
     refreshProfile();
@@ -1783,6 +1799,17 @@ export default function SpinGameScreen() {
         setAddLoading(false);
         return;
       }
+      const myEntry = (roundRef.current?.players || []).find((p: any) => String(p.userId) === String(user?.id));
+      const myCurrentStake = Number(myEntry?.stake || 0);
+      if (myCurrentStake + Number(amount) > 1000) {
+        const capMsg = language === "am"
+          ? "ከፍተኛው የስፒን መደብ 1,000 ETB ነው።"
+          : "Maximum total stake in Spin is 1,000 ETB.";
+        showTopBanner("error", capMsg);
+        setError(capMsg);
+        setAddLoading(false);
+        return;
+      }
       const result = await emitAck("spin:add_stake", { amount, roundId: currentRoundId, token }, 5000);
       if (result.ok) {
         playAddMoney();
@@ -1795,6 +1822,8 @@ export default function SpinGameScreen() {
       } else {
         const errorMsg = result.error === "INSUFFICIENT_BALANCE"
           ? (language === "am" ? "በቂ ሂሳብ የለዎትም። እባክዎ መጀመሪያ ተቀማጭ ያድርጉ!" : "Insufficient balance. Please deposit first!")
+          : result.error === "STAKE_LIMIT_EXCEEDED"
+          ? (language === "am" ? "ከፍተኛው የስፒን መደብ 1,000 ETB ነው።" : "Maximum total stake in Spin is 1,000 ETB.")
           : result.error === "ROUND_LOCKED"
           ? (language === "am" ? "የዚህ ዙር ውርርድ ተዘግቷል።" : "Betting is closed for this round.")
           : (result.error || "Failed to add stake");

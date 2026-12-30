@@ -568,8 +568,8 @@ export const RailSpinDesktopRoom: React.FC<RailSpinDesktopRoomProps> = ({
                 <TouchableOpacity
                   onPress={() => {
                     playCoinSound();
-                    if (round) setAddAmount((prev) => Math.min(10000, prev + 10));
-                    else setBetAmount((prev) => Math.min(10000, prev + 10));
+                    if (round) setAddAmount((prev) => Math.min(1000, prev + 10));
+                    else setBetAmount((prev) => Math.min(1000, prev + 10));
                   }}
                   accessibilityRole="button"
                   accessibilityLabel="Increase stake by 10 ETB"
