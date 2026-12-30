@@ -1,6 +1,6 @@
 import React from "react";
-import { RouteLoadingSkeleton } from "../../../components/SkeletonLoading";
+import { LogoLoadingView } from "../../../components/ui/LogoLoadingView";
 
 export default function GamesLoading() {
-  return <RouteLoadingSkeleton />;
+  return <LogoLoadingView />;
 }
