@@ -91,27 +91,39 @@ interface ChoiceRowProps {
   selected: Choice | null;
   locked: boolean;
   disabled: boolean;
+  language?: string;
   onSelect: (choice: Choice) => void;
+  onConfirmLock?: (choice: Choice) => void;
 }
 
-const CHOICES: { id: Choice; label: string }[] = [
-  { id: 'rock', label: 'Rock' },
-  { id: 'paper', label: 'Paper' },
-  { id: 'scissors', label: 'Scissors' },
+const CHOICES: { id: Choice; labelEn: string; labelAm: string }[] = [
+  { id: 'rock', labelEn: 'Rock', labelAm: 'ድንጋይ' },
+  { id: 'paper', labelEn: 'Paper', labelAm: 'ወረቀት' },
+  { id: 'scissors', labelEn: 'Scissors', labelAm: 'መቀስ' },
 ];
 
 export const ChoiceRow: React.FC<ChoiceRowProps> = ({
   selected,
   locked,
   disabled,
+  language = 'en',
   onSelect,
+  onConfirmLock,
 }) => {
   const { width, height } = useWindowDimensions();
   const isDesktop = width >= 900;
   const isCompactH = height < 700;
+  const isAm = language === 'am';
   const discSize = isDesktop ? 66 : isCompactH ? 50 : 58;
   const handlePress = (choice: Choice) => {
     if (disabled || locked) return;
+    if (selected === choice && onConfirmLock) {
+      if (Platform.OS !== 'web') {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      }
+      onConfirmLock(choice);
+      return;
+    }
     if (Platform.OS !== 'web') {
       Haptics.selectionAsync().catch(() => {});
     }
@@ -122,6 +134,7 @@ export const ChoiceRow: React.FC<ChoiceRowProps> = ({
     <View style={styles.choiceRow} accessibilityRole="radiogroup">
       {CHOICES.map((item) => {
         const isSelected = selected === item.id;
+        const label = isAm ? item.labelAm : item.labelEn;
         return (
           <TouchableOpacity
             key={item.id}
@@ -130,51 +143,79 @@ export const ChoiceRow: React.FC<ChoiceRowProps> = ({
             onPress={() => handlePress(item.id)}
             style={[
               styles.choiceWrap,
-              !isDesktop && { width: isCompactH ? 72 : 80, minHeight: 74, gap: 4, paddingVertical: 2 },
-              (disabled || locked) && !isSelected && { opacity: 0.48 },
+              !isDesktop && { width: isCompactH ? 72 : 82, minHeight: 78, gap: 4, paddingVertical: 2 },
+              (disabled || locked) && !isSelected && { opacity: 0.45 },
             ]}
             accessibilityRole="radio"
             accessibilityState={{ selected: isSelected, disabled: disabled || locked }}
-            accessibilityLabel={item.label}
+            accessibilityLabel={
+              isSelected && !locked && onConfirmLock
+                ? `${label} — ${isAm ? 'ለማረጋገጥ እንደገና ይንኩ' : 'tap again to choose'}`
+                : label
+            }
           >
             <View
               style={[
                 styles.disc,
                 { width: discSize, height: discSize, borderRadius: discSize / 2 },
-                isSelected && {
+                isSelected && !locked && {
                   backgroundColor: '#E11D48',
-                  borderColor: '#FF667D',
+                  borderColor: '#FF8A98',
+                },
+                isSelected && locked && {
+                  backgroundColor: '#10B981',
+                  borderColor: '#6EE7B7',
                 },
               ]}
             >
               {item.id === 'rock' ? (
                 <Svg width={isDesktop ? 26 : isCompactH ? 21 : 24} height={isDesktop ? 26 : isCompactH ? 21 : 24} viewBox="0 0 24 24" fill="none">
-                  <Rect x="4.5" y="7.5" width="3.5" height="6" rx="1.75" stroke={rpsPalette.offwhite} strokeWidth={1.9} />
-                  <Rect x="8" y="6" width="3.75" height="7" rx="1.85" stroke={rpsPalette.offwhite} strokeWidth={1.9} />
-                  <Rect x="11.75" y="6.2" width="3.75" height="6.8" rx="1.85" stroke={rpsPalette.offwhite} strokeWidth={1.9} />
-                  <Rect x="15.5" y="7.5" width="3.5" height="5.8" rx="1.75" stroke={rpsPalette.offwhite} strokeWidth={1.9} />
+                  <Rect x="4.5" y="7.5" width="3.5" height="6" rx="1.75" stroke={locked && isSelected ? '#052017' : rpsPalette.offwhite} strokeWidth={1.9} />
+                  <Rect x="8" y="6" width="3.75" height="7" rx="1.85" stroke={locked && isSelected ? '#052017' : rpsPalette.offwhite} strokeWidth={1.9} />
+                  <Rect x="11.75" y="6.2" width="3.75" height="6.8" rx="1.85" stroke={locked && isSelected ? '#052017' : rpsPalette.offwhite} strokeWidth={1.9} />
+                  <Rect x="15.5" y="7.5" width="3.5" height="5.8" rx="1.75" stroke={locked && isSelected ? '#052017' : rpsPalette.offwhite} strokeWidth={1.9} />
                   <Path
                     d="M5 13.5V16.2C5 18.8 7.1 20.5 9.8 20.5H14.5C17.2 20.5 19 18.7 19 16V12.5"
-                    stroke={rpsPalette.offwhite}
+                    stroke={locked && isSelected ? '#052017' : rpsPalette.offwhite}
                     strokeWidth={1.9}
                     strokeLinecap="round"
                   />
                   <Path
                     d="M11 13.2H15.8C17.1 13.2 18 14.1 18 15.2"
-                    stroke={rpsPalette.offwhite}
+                    stroke={locked && isSelected ? '#052017' : rpsPalette.offwhite}
                     strokeWidth={1.9}
                     strokeLinecap="round"
                   />
                 </Svg>
               ) : item.id === 'paper' ? (
-                <Ionicons name="hand-left-outline" size={isDesktop ? 25 : isCompactH ? 20 : 23} color={rpsPalette.offwhite} />
+                <Ionicons name="hand-left-outline" size={isDesktop ? 25 : isCompactH ? 20 : 23} color={locked && isSelected ? '#052017' : rpsPalette.offwhite} />
               ) : (
-                <Feather name="scissors" size={isDesktop ? 24 : isCompactH ? 19 : 22} color={rpsPalette.offwhite} />
+                <Feather name="scissors" size={isDesktop ? 24 : isCompactH ? 19 : 22} color={locked && isSelected ? '#052017' : rpsPalette.offwhite} />
               )}
             </View>
-            <Text style={[styles.choiceLabel, isSelected && { color: '#ff667d' }]}>
-              {item.label}
-            </Text>
+            {isSelected && onConfirmLock ? (
+              <View
+                style={[
+                  styles.inlineConfirmPill,
+                  locked && { backgroundColor: '#10B981' },
+                ]}
+              >
+                <Feather name={locked ? 'check' : 'lock'} size={10} color={locked ? '#052017' : '#FFFFFF'} />
+                <Text style={[styles.inlineConfirmText, locked && { color: '#052017' }]}>
+                  {locked
+                    ? isAm
+                      ? 'ተረጋግጧል'
+                      : 'Locked'
+                    : isAm
+                    ? 'ምረጥ'
+                    : 'Choose'}
+                </Text>
+              </View>
+            ) : (
+              <Text style={[styles.choiceLabel, isSelected && { color: '#ff667d' }]}>
+                {label}
+              </Text>
+            )}
           </TouchableOpacity>
         );
       })}
@@ -317,6 +358,21 @@ const styles = StyleSheet.create({
     color: '#CBD5E1',
     fontSize: 12,
     fontWeight: '600',
+  },
+  inlineConfirmPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 999,
+    backgroundColor: '#E11D48',
+  },
+  inlineConfirmText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '700',
   },
   primaryBtn: {
     minHeight: 48,

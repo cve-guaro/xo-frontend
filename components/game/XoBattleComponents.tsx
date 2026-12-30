@@ -148,6 +148,7 @@ export interface XoRoomTopBarProps {
   isDesktop?: boolean;
   onToggleSound: () => void;
   onToggleLanguage: () => void;
+  onOpenGuide?: () => void;
 }
 
 export const XoRoomTopBar: React.FC<XoRoomTopBarProps> = React.memo(
@@ -159,6 +160,7 @@ export const XoRoomTopBar: React.FC<XoRoomTopBarProps> = React.memo(
     isDesktop = false,
     onToggleSound,
     onToggleLanguage,
+    onOpenGuide,
   }) => {
     const reducedMotion = useReducedMotion();
     const isAm = language === "am";
@@ -211,6 +213,26 @@ export const XoRoomTopBar: React.FC<XoRoomTopBarProps> = React.memo(
         </View>
 
         <View style={topStyles.roomRight}>
+          {onOpenGuide && (
+            <Pressable
+              onPress={onOpenGuide}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="How to play XO"
+              style={({ pressed }) => [
+                topStyles.microBtn,
+                isDesktop && topStyles.microBtnDesktop,
+                pressed && { opacity: 0.72 },
+              ]}
+            >
+              <Ionicons
+                name="help-outline"
+                size={isDesktop ? 16 : 14}
+                color={XO_PALETTE.onSurfaceVariant}
+              />
+            </Pressable>
+          )}
+
           <Pressable
             onPress={onToggleSound}
             hitSlop={8}
@@ -890,6 +912,7 @@ export interface XoMatchHeaderProps {
   onToggleMic: () => void;
   onToggleSound: () => void;
   onToggleLanguage: () => void;
+  onOpenGuide?: () => void;
 }
 
 export const XoMatchHeader: React.FC<XoMatchHeaderProps> = React.memo(
@@ -916,6 +939,7 @@ export const XoMatchHeader: React.FC<XoMatchHeaderProps> = React.memo(
     onToggleMic,
     onToggleSound,
     onToggleLanguage,
+    onOpenGuide,
   }) => {
     const reducedMotion = useReducedMotion();
     const isAm = language === "am";
@@ -979,6 +1003,7 @@ export const XoMatchHeader: React.FC<XoMatchHeaderProps> = React.memo(
           bgMusicOn={bgMusicOn}
           onToggleSound={onToggleSound}
           onToggleLanguage={onToggleLanguage}
+          onOpenGuide={onOpenGuide}
         />
 
         {/* Unified Split VS Card + Overlapping Prize/Winner Pill */}

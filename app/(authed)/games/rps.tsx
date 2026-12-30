@@ -48,6 +48,7 @@ import DesktopRpsArena from '../../../components/rps/DesktopRpsArena';
 import FriendMatchModal from '../../../components/game/FriendMatchModal';
 import SearchingView from '../../../components/game/SearchingView';
 import RpsBetSelectModal from '../../../components/game/RpsBetSelectModal';
+import GameHowToPlayModal from '../../../components/game/GameHowToPlayModal';
 import { isAccountBanned } from '../../../components/BannedAccountBanner';
 
 export default function RPSScreen() {
@@ -104,6 +105,8 @@ export default function RPSScreen() {
   const showFinalSheetRef = useRef<boolean>(false);
   showFinalSheetRef.current = showFinalSheet;
   const [showLeaveConfirm, setShowLeaveConfirm] = useState<boolean>(false);
+  const [showGuide, setShowGuide] = useState<boolean>(false);
+  const [noChoiceSide, setNoChoiceSide] = useState<'you' | 'opponent' | 'both' | null>(null);
   const [friendModalVisible, setFriendModalVisible] = useState<boolean>(false);
   const [inviteResult, setInviteResult] = useState<any>(null);
 
@@ -367,12 +370,22 @@ export default function RPSScreen() {
             setIsLocked(false);
             setOpponentLocked(false);
             setRoundBanner(null);
+            setNoChoiceSide(null);
             if (msg.payload?.round) {
               setMatch((prev) => prev ? { ...prev, currentRound: msg.payload.round } : null);
             }
             setSecondsRemaining(Math.round((msg.payload?.duration || 10000) / 1000));
             startChooseTimer(Math.round((msg.payload?.duration || 10000) / 1000));
           } else if (nextPhase === 'reveal') {
+            const rawNoChoice = msg.payload?.noChoiceSide;
+            if (rawNoChoice === 'both') {
+              setNoChoiceSide('both');
+            } else if (rawNoChoice === 'p1' || rawNoChoice === 'p2') {
+              const isP1 = (matchRef.current?.youAre || params.youAre) === 'p1';
+              setNoChoiceSide((rawNoChoice === 'p1') === isP1 ? 'you' : 'opponent');
+            } else {
+              setNoChoiceSide(null);
+            }
             setPhase('reveal');
             clearChooseTimer();
           } else if (nextPhase === 'roundResult') {
@@ -437,9 +450,27 @@ export default function RPSScreen() {
             };
           });
 
+          const rawNoChoice = p.noChoiceSide;
+          let mappedNoChoice: 'you' | 'opponent' | 'both' | null = null;
+          if (rawNoChoice === 'both') {
+            mappedNoChoice = 'both';
+          } else if (rawNoChoice === 'p1' || rawNoChoice === 'p2') {
+            mappedNoChoice = (rawNoChoice === 'p1') === isP1 ? 'you' : 'opponent';
+          }
+          setNoChoiceSide(mappedNoChoice);
+
+          const isAm = language === 'am';
+          const moveDesc = mappedNoChoice === 'opponent'
+            ? (isAm ? 'ተጋጣሚው ምርጫ አላደረገም — ዙሩን አሸንፈዋል!' : 'Opponent did not choose — you win this round!')
+            : mappedNoChoice === 'you'
+            ? (isAm ? 'በሰዓቱ አልመረጡም — ዙሩን ተሸንፈዋል።' : 'You did not choose in time — round lost.')
+            : mappedNoChoice === 'both'
+            ? (isAm ? 'ሁለቱም ምርጫ አላደረጉም — ዙሩ ይደገማል።' : 'Neither player chose — replaying round.')
+            : getMoveDescription(yourChoice, oppChoice);
+
           setRoundBanner({
             outcome,
-            desc: getMoveDescription(yourChoice, oppChoice),
+            desc: moveDesc,
           });
           break;
         }
@@ -780,8 +811,11 @@ export default function RPSScreen() {
           setSelectedChoice(choice);
           setSelectionPulse((v) => v + 1);
         }}
-        onLockChoice={() => handleLockChoice()}
+        onLockChoice={(choice) => handleLockChoice(choice)}
         onLeaveGame={handleLeaveGame}
+        language={language || 'en'}
+        noChoiceSide={noChoiceSide}
+        onOpenGuide={() => setShowGuide(true)}
         emojis={RPS_EMOJIS}
         onSendEmoji={handleSendEmoji}
         youReaction={youReaction}
@@ -821,8 +855,15 @@ export default function RPSScreen() {
         onExit={() => {
           setShowFinalSheet(false);
           resetToLobby();
-          safeGoBack();
+          router.replace('/(authed)/home/gameplay' as any);
         }}
+      />
+
+      <GameHowToPlayModal
+        visible={showGuide}
+        game="rps"
+        language={language || 'en'}
+        onClose={() => setShowGuide(false)}
       />
     </StageRoot>
   );

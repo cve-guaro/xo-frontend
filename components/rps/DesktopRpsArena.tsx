@@ -52,8 +52,11 @@ interface RpsBattleStageProps {
   roundOutcome?: RoundOutcome | null;
   roundMoveDesc?: string;
   onSelectChoice: (choice: Choice) => void;
-  onLockChoice: () => void;
+  onLockChoice: (choice?: Choice) => void;
   onLeaveGame: () => void;
+  language?: string;
+  noChoiceSide?: 'you' | 'opponent' | 'both' | null;
+  onOpenGuide?: () => void;
   emojis?: readonly string[];
   onSendEmoji?: (emoji: string) => void;
   youReaction?: { key: number; emoji: string } | null;
@@ -201,6 +204,9 @@ export const DesktopRpsArena: React.FC<RpsBattleStageProps> = ({
   onSelectChoice,
   onLockChoice,
   onLeaveGame,
+  language = 'en',
+  noChoiceSide = null,
+  onOpenGuide,
   emojis = [],
   onSendEmoji,
   youReaction,
@@ -410,15 +416,30 @@ export const DesktopRpsArena: React.FC<RpsBattleStageProps> = ({
           <Feather name="arrow-left" size={18} color={rpsPalette.offwhite} />
         </TouchableOpacity>
 
+        {onOpenGuide && (
+          <TouchableOpacity
+            onPress={onOpenGuide}
+            style={[
+              styles.backBtn,
+              isDesktop ? { top: isCompactH ? 16 : 24, left: 76 } : { top: 14, left: 66 },
+            ]}
+            activeOpacity={0.75}
+            accessibilityRole="button"
+            accessibilityLabel="How to play"
+          >
+            <Feather name="help-circle" size={17} color={rpsPalette.offwhite} />
+          </TouchableOpacity>
+        )}
+
         {/* Hand Stage (always ABOVE court arcs zIndex:1, BELOW center VS zIndex:22 & HUD zIndex:30) */}
         <View style={[StyleSheet.absoluteFillObject, { zIndex: 4 }]} pointerEvents="none">
           <HandFigure
             side="top"
             isBlue={oppIsBlue}
             pose={opponentPose}
-            phase={phase}
+            phase={noChoiceSide === 'opponent' || noChoiceSide === 'both' ? 'choose' : phase}
             locked={opponentLocked}
-            bothLocked={bothLocked}
+            bothLocked={bothLocked && !noChoiceSide}
             outcome={roundOutcome}
             handWidth={activeHandW}
             handHeight={activeHandH}
@@ -433,9 +454,9 @@ export const DesktopRpsArena: React.FC<RpsBattleStageProps> = ({
             side="bottom"
             isBlue={!playerIsRed}
             pose={playerPose}
-            phase={phase}
+            phase={noChoiceSide === 'you' || noChoiceSide === 'both' ? 'choose' : phase}
             locked={isLocked}
-            bothLocked={bothLocked}
+            bothLocked={bothLocked && !noChoiceSide}
             outcome={roundOutcome}
             handWidth={activeHandW}
             handHeight={activeHandH}
@@ -761,20 +782,14 @@ export const DesktopRpsArena: React.FC<RpsBattleStageProps> = ({
                 </View>
                 <View style={styles.hudActionsDesktop}>
                   {phase !== 'countdown' && (
-                    <>
-                      <ChoiceRow
-                        selected={selectedChoice}
-                        locked={isLocked}
-                        disabled={phase !== 'choose'}
-                        onSelect={onSelectChoice}
-                      />
-                      <LockInButton
-                        phase={phase}
-                        selected={selectedChoice}
-                        locked={isLocked}
-                        onLock={onLockChoice}
-                      />
-                    </>
+                    <ChoiceRow
+                      selected={selectedChoice}
+                      locked={isLocked}
+                      disabled={phase !== 'choose'}
+                      language={language}
+                      onSelect={onSelectChoice}
+                      onConfirmLock={(c) => onLockChoice(c)}
+                    />
                   )}
                 </View>
               </View>
@@ -785,7 +800,9 @@ export const DesktopRpsArena: React.FC<RpsBattleStageProps> = ({
                     selected={selectedChoice}
                     locked={isLocked}
                     disabled={phase !== 'choose'}
+                    language={language}
                     onSelect={onSelectChoice}
+                    onConfirmLock={(c) => onLockChoice(c)}
                   />
                 )}
                 {/* Bottom Corner Row: Your Avatar (left) | Lock In (center) | Mic (right) */}

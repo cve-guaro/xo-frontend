@@ -51,6 +51,7 @@ import {
   XoReactionBar,
   XoRoomTopBar,
 } from "../../../components/game/XoBattleComponents";
+import GameHowToPlayModal from "../../../components/game/GameHowToPlayModal";
 import { colors } from "../../../theme/tokens";
 import { useReducedMotion } from "../../../lib/motion";
 
@@ -221,6 +222,7 @@ export default function GameRoom() {
 
   // Leave game confirmation
   const [leaveConfirmVisible, setLeaveConfirmVisible] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
 
   useEffect(() => {
     setIsGameActive(true);
@@ -1333,6 +1335,7 @@ export default function GameRoom() {
                 isDesktop
                 onToggleSound={handleToggleSound}
                 onToggleLanguage={handleLanguageToggle}
+                onOpenGuide={() => setShowGuide(true)}
               />
 
               {/* DESKTOP 3-COLUMN ARENA: Opponent | Board + Prize Pill + Reactions | You */}
@@ -1471,6 +1474,7 @@ export default function GameRoom() {
                 onToggleMic={toggleMic}
                 onToggleSound={handleToggleSound}
                 onToggleLanguage={handleLanguageToggle}
+                onOpenGuide={() => setShowGuide(true)}
               />
 
               {/* MOBILE CENTER: Clean Tile XO Board + Concave Bridges + Strike Line + Quick Reaction Bar */}
@@ -1604,6 +1608,12 @@ export default function GameRoom() {
           stakeAmount={stakeNum}
           potAmount={displayPrize}
           opponentName={oppName}
+        />
+        <GameHowToPlayModal
+          visible={showGuide}
+          game="xo"
+          language={language}
+          onClose={() => setShowGuide(false)}
         />
       </MainWrapper>
     </View>
