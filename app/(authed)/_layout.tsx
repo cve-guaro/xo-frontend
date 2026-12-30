@@ -20,6 +20,7 @@ import BannedAccountBanner, { isAccountBanned } from "../../components/BannedAcc
 import SystemTopBanner from "../../components/SystemTopBanner";
 import { useReducedMotion } from "../../lib/motion/useReducedMotion";
 import { colors as themeColors } from "../../theme/tokens";
+import { requestWebNotificationPermission, showWebNotification } from "../../lib/webNotifications";
 
 // Lazy load heavy components on web to optimize bundle size, evaluations, and TBT
 const WebDepositModal = Platform.OS === 'web'
@@ -249,26 +250,47 @@ function GlobalInvitesGate() {
       if (pathname.includes('/game/room')) return;
 
       if (msg.type === 'rematch_offer') {
+        const from = msg.payload?.fromUsername || 'Opponent';
+        const amt = msg.payload?.amount;
         setRematchOffer({
           visible: true,
-          fromName: msg.payload?.fromUsername || 'Opponent',
-          amount: msg.payload?.amount,
+          fromName: from,
+          amount: amt,
           fromUserId: msg.payload?.fromUserId,
         });
+        void showWebNotification(
+          'Rematch Offer',
+          `${from} wants a rematch${amt ? ` (${amt} ETB)` : ''}.`,
+          { tag: 'xoet-rematch', url: '/home/gameplay' }
+        );
       } else if (msg.type === 'rematch_cancelled' || msg.type === 'match_started') {
         setRematchOffer(null);
       } else if (msg.type === 'friend_invite_received') {
+        const from = msg.payload?.fromUsername || 'A friend';
+        const amt = msg.payload?.betAmount;
+        const gType = msg.payload?.gameType || 'xo';
         setIncomingInvite({
           id: msg.payload?.fromUserId,
-          username: msg.payload?.fromUsername,
-          amount: msg.payload?.betAmount,
-          gameType: msg.payload?.gameType || 'xo',
+          username: from,
+          amount: amt,
+          gameType: gType,
         });
+        void showWebNotification(
+          'Game Invite',
+          `${from} invited you to ${String(gType).toUpperCase()}${amt ? ` (${amt} ETB)` : ''}.`,
+          { tag: 'xoet-invite', url: '/home/gameplay' }
+        );
       } else if (msg.type === 'friend_invite_declined') {
         setIncomingInvite(null);
       } else if (msg.type === 'spin:invite_received') {
         if (!userBanned) {
           setIncomingSpinInvite(msg.payload);
+          const from = msg.payload?.fromUsername || 'A friend';
+          void showWebNotification(
+            'Spin Invite',
+            `${from} invited you to a Spin room.`,
+            { tag: 'xoet-spin-invite', url: '/home/gameplay' }
+          );
         }
       }
     });
@@ -818,7 +840,10 @@ export default function AuthedLayout() {
                       color="#cbd5e1"
                       unreadCount={unreadCount}
                       style={{ width: 44, height: 44 }}
-                      onPress={() => setNotificationsVisible(true)}
+                      onPress={() => {
+                        void requestWebNotificationPermission();
+                        setNotificationsVisible(true);
+                      }}
                     />
                   </View>
                 </View>

@@ -1,6 +1,6 @@
 // XO ET — Service Worker (PWA offline support + caching)
-// v13: Flush v12 caches, cache-first for content-hashed /_expo/static/ bundles, network-first for HTML.
-const CACHE_NAME = "xoet-v13";
+// v14: Flush v13 caches, add push & notificationclick handlers for installed PWA notifications.
+const CACHE_NAME = "xoet-v14";
 const STATIC_ASSETS = [
   "/",
   "/manifest.json",
@@ -199,6 +199,53 @@ self.addEventListener("fetch", (event) => {
         return offlineSpaFallback();
       }
       return new Response("", { status: 503, statusText: "Service Unavailable" });
+    })
+  );
+});
+
+// Show phone/OS notification when a push message arrives (for installed PWA)
+self.addEventListener("push", (event) => {
+  let payload = { title: "XO Ethiopia", body: "You have a new update.", url: "/home/gameplay", tag: "xoet-push" };
+  try {
+    if (event.data) {
+      const parsed = event.data.json();
+      payload = {
+        title: parsed.title || payload.title,
+        body: parsed.body || parsed.message || payload.body,
+        url: parsed.url || payload.url,
+        tag: parsed.tag || payload.tag,
+      };
+    }
+  } catch {
+    try {
+      const txt = event.data && event.data.text();
+      if (txt) payload.body = txt;
+    } catch {}
+  }
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: "/icon-192.png",
+      badge: "/icon-192.png",
+      tag: payload.tag,
+      data: { url: payload.url },
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || "/home/gameplay";
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientsList) => {
+      for (const client of clientsList) {
+        if ("focus" in client) {
+          client.focus();
+          if ("navigate" in client) client.navigate(targetUrl).catch(() => {});
+          return;
+        }
+      }
+      if (self.clients.openWindow) return self.clients.openWindow(targetUrl);
     })
   );
 });
