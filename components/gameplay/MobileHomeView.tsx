@@ -475,7 +475,7 @@ export const MobileHomeView: React.FC<MobileHomeViewProps> = memo(function Mobil
                 accessibilityState={{ disabled: accountBanned }}
                 style={[s.liveActionBtn, accountBanned && s.disabledBtn]}
               >
-                <Text style={s.liveActionText}>{railHasLive ? (isEN ? "Join" : "ግባ") : (isEN ? "Open" : "ክፈት")}</Text>
+                <Text style={s.liveActionText}>{railHasLive ? (isEN ? "Join" : "ግባ") : (isEN ? "Play Now" : "አሁን ተጫወት")}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -494,7 +494,7 @@ export const MobileHomeView: React.FC<MobileHomeViewProps> = memo(function Mobil
             <View style={s.liveCardMeta}>
               <View style={s.liveTopRow}>
                 <Text style={s.liveTitle} numberOfLines={1}>
-                  {isEN ? "5P Spin" : "5P ስፒን"}
+                  {isEN ? "5 People Spin New" : "5 ሰው ስፒን አዲስ"}
                 </Text>
               </View>
               <Text style={s.liveSubtitle} numberOfLines={1}>
@@ -516,7 +516,7 @@ export const MobileHomeView: React.FC<MobileHomeViewProps> = memo(function Mobil
                 accessibilityState={{ disabled: accountBanned }}
                 style={[s.liveActionBtn, accountBanned && s.disabledBtn]}
               >
-                <Text style={s.liveActionText}>{fiveHasLive ? (isEN ? "Join" : "ግባ") : (isEN ? "Open" : "ክፈት")}</Text>
+                <Text style={s.liveActionText}>{fiveHasLive ? (isEN ? "Join" : "ግባ") : (isEN ? "Play Now" : "አሁን ተጫወት")}</Text>
               </TouchableOpacity>
             </View>
           </View>

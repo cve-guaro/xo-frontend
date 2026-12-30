@@ -1062,9 +1062,9 @@ export default function DesktopLayout(props: DesktopLayoutProps) {
                                   activeOpacity={0.86}
                                   style={[s.liveHorizBtn, accountBanned && { opacity: 0.45 }]}
                                   accessibilityRole="button"
-                                  accessibilityLabel={railHasLive ? (isEN ? "Join Real Spin" : "ሪል ስፒን ግባ") : (isEN ? "Open Real Spin" : "ሪል ስፒን ክፈት")}
+                                  accessibilityLabel={railHasLive ? (isEN ? "Join Real Spin" : "ሪል ስፒን ግባ") : (isEN ? "Play Now" : "አሁን ተጫወት")}
                                 >
-                                  <Text style={s.liveHorizBtnText}>{railHasLive ? (isEN ? "Join" : "ግባ") : (isEN ? "Open" : "ክፈት")}</Text>
+                                  <Text style={s.liveHorizBtnText}>{railHasLive ? (isEN ? "Join" : "ግባ") : (isEN ? "Play Now" : "አሁን ተጫወት")}</Text>
                                 </TouchableOpacity>
                               </View>
                             </View>
@@ -1083,7 +1083,7 @@ export default function DesktopLayout(props: DesktopLayoutProps) {
                               </View>
                               <View style={s.liveHorizBody}>
                                 <Text style={s.liveHorizTitle} numberOfLines={1}>
-                                  {isEN ? "5P Spin" : "5P ስፒን"}
+                                  {isEN ? "5 People Spin New" : "5 ሰው ስፒን አዲስ"}
                                 </Text>
                                 <Text style={s.liveHorizSub} numberOfLines={1}>
                                   {fiveHasLive
@@ -1110,7 +1110,7 @@ export default function DesktopLayout(props: DesktopLayoutProps) {
                                   accessibilityRole="button"
                                   accessibilityLabel={fiveHasLive ? (isEN ? "Join 5P Spin" : "5P ስፒን ግባ") : (isEN ? "Open 5P Spin" : "5P ስፒን ክፈት")}
                                 >
-                                  <Text style={s.liveHorizBtnText}>{fiveHasLive ? (isEN ? "Join" : "ግባ") : (isEN ? "Open" : "ክፈት")}</Text>
+                                  <Text style={s.liveHorizBtnText}>{fiveHasLive ? (isEN ? "Join" : "ግባ") : (isEN ? "Play Now" : "አሁን ተጫወት")}</Text>
                                 </TouchableOpacity>
                               </View>
                             </View>
@@ -1172,8 +1172,8 @@ export default function DesktopLayout(props: DesktopLayoutProps) {
                               buttonLabel={isEN ? "Play Now" : "አሁን ተጫወት"}
                               highlighted={highlightedGame === "XO_GAME"}
                               accountBanned={accountBanned}
-                              secondaryLabel={isEN ? "Friend" : "ጓደኛ"}
-                              footerLabel={isEN ? "Friend" : "ጓደኛ"}
+                              secondaryLabel={isEN ? "Play with Friend" : "ከጓደኛ ጋር"}
+                              footerLabel={isEN ? "Play with Friend" : "ከጓደኛ ጋር"}
                               onPlay={() => {
                                 if (accountBanned) return;
                                 try { playTickSound(); } catch {}
@@ -1203,8 +1203,8 @@ export default function DesktopLayout(props: DesktopLayoutProps) {
                               buttonLabel={isEN ? "Play Now" : "አሁን ተጫወት"}
                               highlighted={highlightedGame === "RPS"}
                               accountBanned={accountBanned}
-                              secondaryLabel={isEN ? "Friend" : "ጓደኛ"}
-                              footerLabel={isEN ? "Friend" : "ጓደኛ"}
+                              secondaryLabel={isEN ? "Play with Friend" : "ከጓደኛ ጋር"}
+                              footerLabel={isEN ? "Play with Friend" : "ከጓደኛ ጋር"}
                               onPlay={() => {
                                 if (accountBanned) return;
                                 try { playTickSound(); } catch {}
